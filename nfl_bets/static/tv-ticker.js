@@ -158,7 +158,8 @@ function tvTickGateOn() {
   return document.body.classList.contains("needs-member") && !!(gate && gate.parentElement && gate.parentElement.id === "desk-glass-in");
 }
 
-function tvTickOn() { return tvTickMenuOn() || tvTickGateOn(); }
+// Logged-out TV stays on the sign-in form. The slides stay in this file for later.
+function tvTickOn() { return tvTickMenuOn(); }
 
 function tvTickLaw() { return window.lawText ? lawText() : ""; }
 

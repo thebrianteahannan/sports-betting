@@ -30,7 +30,7 @@ function loginWhen(stamp) {
 }
 
 function showAdminTab(name) {
-  ["members", "notes", "laws", "errors", "fantasy", "sliders", "strategies"].forEach((id) => {
+  ["members", "notes", "laws", "errors", "fantasy", "sliders", "strategies", "sell"].forEach((id) => {
     const pane = document.getElementById(`admin-${id}`);
     if (pane) pane.hidden = id !== name;
     const button = document.querySelector(`[data-admin-tab="${id}"]`);

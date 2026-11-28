@@ -1,6 +1,6 @@
 const memberFetch = window.fetch.bind(window);
 
-function showGateMode(mode) {
+function showGateMode(mode, opts) {
   const wait = document.getElementById("gate-wait"); if (wait) wait.hidden = true;
   const trial = document.getElementById("gate-trial");
   const forgot = document.getElementById("forgot-form"), reset = document.getElementById("reset-form"), pass = document.getElementById("pass-form");
@@ -24,7 +24,9 @@ function showGateMode(mode) {
     if (err) err.textContent = "";
     ["pass-new", "pass-new2"].forEach((id) => { const field = document.getElementById(id); if (field) field.value = ""; });
   }
-  if (mode === "join" || mode === "login" || mode === "forgot" || mode === "reset" || mode === "pass" || mode === "trial") { goFull(); if (window.tvTickStay) tvTickStay(); }
+  const filling = mode === "join" || mode === "login" || mode === "forgot" || mode === "reset" || mode === "pass" || mode === "trial";
+  if (filling && !(opts && opts.stay)) { goFull(); if (window.tvTickStay) tvTickStay(); }
+  else if (filling) { if (window.tvTickStay) tvTickStay(); }
   else if (window.tvTickRelease) tvTickRelease();
 }
 
@@ -87,7 +89,8 @@ function showGate() {
   if (window.state) window.state.showLive = false;
   const who = document.getElementById("who");
   if (who) { who.hidden = false; if (who.parentElement !== document.body) document.body.append(who); who.innerHTML = `<button type="button" id="gate-profile" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg></button>`; }
-  if (!gateFormOpen()) showGateMode("pick");
+  const trialOn = document.getElementById("gate-trial");
+  if (!gateFormOpen() && !(trialOn && !trialOn.hidden)) showGateMode("login", { stay: true });
   if (typing) return;
   if (window.deskGate) window.deskGate();
 }

@@ -122,6 +122,12 @@
 :is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab > i.desk-tab-n { margin-left: 0.28rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #e7c15a; font-size: 12px; font-style: normal; font-weight: 800; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; vertical-align: 0.05em; }
 :is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab.on > i.desk-tab-n { background: rgba(7, 9, 14, 0.18); color: #07090e; }
 #profile-admin .admin-history { margin: 0 0 1.4rem; max-width: 34rem; }
+#admin-sell { display: flex; flex-direction: column; gap: 0.65rem; max-width: 36rem; }
+#admin-sell p { margin: 0; color: #f4f7fb; font-size: 15px; font-weight: 650; line-height: 1.4; }
+#admin-sell .sell-when { color: #9fb3c8; font-size: 12px; font-weight: 700; }
+#admin-sell .sell-money { color: #3dff6e; }
+#admin-sell .sell-now { color: #ffc56b; }
+#admin-sell .sell-wait { color: #d7e2ee; }
 :is(.find-board .find-start, #profile-admin .admin-history) .find-start-stats { margin: 0.35rem 0 0.8rem; max-width: 34rem; }
 :is(.find-board .find-start, #profile-admin .admin-history) .find-start-stats-load { margin: 0; }
 :is(.find-board .find-start, #profile-admin .admin-history) .find-start-stats-score { display: grid; gap: 0.85rem; color: #f4f7fb; }

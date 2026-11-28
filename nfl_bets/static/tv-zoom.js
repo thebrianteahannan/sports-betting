@@ -18,7 +18,7 @@ function tvZoomShut() {
   glow.after(glass);
   document.body.classList.remove("tv-zoom-on");
   const open = typeof gateFormOpen === "function" ? gateFormOpen() : (() => { const login = document.getElementById("login-form"), join = document.getElementById("member-form"); return (login && !login.hidden) || (join && !join.hidden); })();
-  if (document.body.classList.contains("needs-member") && open && window.showGateMode) showGateMode("pick");
+  if (document.body.classList.contains("needs-member") && open && window.showGateMode) showGateMode("login", { stay: true });
 }
 
 window.tvZoomOpen = tvZoomOpen;
