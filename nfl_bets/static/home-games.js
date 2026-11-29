@@ -449,8 +449,8 @@ function homePickSport(pick) {
 }
 
 function homeLeagueList(games) {
-  const order = ["NFL", "NBA", "NHL", "MLB", "WNBA", "PGA"];
-  return [...new Set([...games.map((game) => game.sport), ...((homeRecs && homeRecs.picks) || []).map(homePickSport)].filter(Boolean))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99) || a.localeCompare(b));
+  const order = ["NFL", "NBA", "NHL", "MLB", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
+  return [...new Set([...games.map((game) => game.sport), ...((homeRecs && homeRecs.picks) || []).map(homePickSport)].filter((sport) => sport && (typeof GOLF_ON !== "undefined" && GOLF_ON || sport !== "PGA")))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99) || a.localeCompare(b));
 }
 
 function homeLeagueClearNote(box, text) {
@@ -646,7 +646,7 @@ function homeGameRows(games, box) {
 
 function homeGamesLeft() {
   const now = Date.now();
-  return homeGamesList.some((game) => { const kick = Date.parse(game.kickoff || ""); return kick > now || (game.sport === "PGA" && kick > now - 5 * 24 * 60 * 60 * 1000); });
+  return homeGamesList.some((game) => { const kick = Date.parse(game.kickoff || ""); if (!(typeof GOLF_ON !== "undefined" && GOLF_ON) && game.sport === "PGA") return false; return kick > now || (game.sport === "PGA" && kick > now - 5 * 24 * 60 * 60 * 1000); });
 }
 
 function homeGamesMe() {
@@ -759,7 +759,7 @@ function homeGamesPaint() {
   if (!box) { box = document.createElement("div"); box.id = "desk-games"; box.hidden = true; desk.append(box); homeGamesGrow(box); }
   if (typeof startFiltersTuck === "function") startFiltersTuck(box);
   const guest = document.body.classList.contains("needs-member");
-  const now = Date.now(), open = (game) => { const kick = Date.parse(game.kickoff || ""); return kick > now || (game.sport === "PGA" && kick > now - 5 * 24 * 60 * 60 * 1000); }, left = homeGamesList.filter(open), fresh = typeof sharedUnopened === "function" ? sharedUnopened() : [];
+  const now = Date.now(), open = (game) => { const kick = Date.parse(game.kickoff || ""); if (!(typeof GOLF_ON !== "undefined" && GOLF_ON) && game.sport === "PGA") return false; return kick > now || (game.sport === "PGA" && kick > now - 5 * 24 * 60 * 60 * 1000); }, left = homeGamesList.filter(open), fresh = typeof sharedUnopened === "function" ? sharedUnopened() : [];
   if (!left.length && !guest) homeLaterLoad();
   const games = left.length ? left : [...homeLater.live.map((game) => ({ match: `${game.away.name} @ ${game.home.name}`, kickoff: game.when, sport: game.sport })), ...homeLater.tomorrow];
   if (homeGamesTab === "rec" && (!homeRecs || homeRecs.guest !== guest)) homeRecsLoad();

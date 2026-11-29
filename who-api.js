@@ -1,5 +1,7 @@
 /** Player names on the slate Build a bet is using. */
 
+const GOLF_ON = false; // Same switch as GOLF_ON in index.html. The golf card stays in pga-script.js.
+
 function who(leg) {
   return String(leg.runner || leg.label || "").split(/\d/)[0].replace(/\s+(over|under)\b.*$/i, "").replace(/[\s\-–—:]+$/, "").trim().toLowerCase();
 }
@@ -162,8 +164,9 @@ function inSpan(game, span) {
   const today = etDay(Date.now());
   if (span === "slate") return Number.isFinite(kick) && kick > Date.now() - 18 * 60 * 60 * 1000 && day <= etDay(Date.now() + 8 * 24 * 60 * 60 * 1000);
   const recent = Number.isFinite(kick) && (day === today || kick > Date.now() - 18 * 60 * 60 * 1000);
-  if (!Number.isFinite(kick) || (!recent && !game.kept && !(game.sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000))) return false;
-  if (game.sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000) return true;
+  if (!GOLF_ON && game.sport === "PGA") return false;
+  if (!Number.isFinite(kick) || (!recent && !game.kept && !(GOLF_ON && game.sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000))) return false;
+  if (GOLF_ON && game.sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000) return true;
   if (span === "open") return true;
   if (span !== "today" && span !== "week") return true;
   if (span === "today") return day === today || kick <= Date.now();

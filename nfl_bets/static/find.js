@@ -187,7 +187,7 @@ function loadedGames(people, span) {
     const kick = Date.parse(bet.kickoff || "");
     if (!bet.match || kick !== kick) return;
     const fresh = fmt.format(kick) === today || kick > now - 18 * 60 * 60 * 1000;
-    if ((!fresh && bet.sport !== "PGA" && !(typeof saveSeekGame === "string" && findSameGame(bet.match, saveSeekGame))) || (bet.sport === "PGA" && kick <= now - 5 * 24 * 60 * 60 * 1000) || !keep.test(bet.sport || "")) return;
+    if ((!(typeof GOLF_ON !== "undefined" && GOLF_ON) && bet.sport === "PGA") || (!fresh && bet.sport !== "PGA" && !(typeof saveSeekGame === "string" && findSameGame(bet.match, saveSeekGame))) || (bet.sport === "PGA" && kick <= now - 5 * 24 * 60 * 60 * 1000) || !keep.test(bet.sport || "")) return;
     const day = fmt.format(kick), key = `${bet.match}|${bet.kickoff}`;
     const bucket = day === today || kick <= now ? buckets.today : day > today && day <= end ? buckets.week : null;
     if (bucket && !bucket.has(key)) bucket.set(key, bet);
@@ -310,7 +310,7 @@ function fillFind(board, data) {
     const head = document.createElement("summary");
     head.textContent = `${box.dataset.span === "today" ? "Today" : "This week"}, ${rows.length} ${rows.length === 1 ? "game" : "games"}`;
     box.replaceChildren(head); box.hidden = rows.length === 0;
-    const usa = ["NFL", "NBA", "MLB", "NHL", "WNBA", "PGA"];
+    const usa = ["NFL", "NBA", "MLB", "NHL", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
     [...bySport.entries()].sort((a, b) => ((usa.indexOf(a[0]) + 1) || 99) - ((usa.indexOf(b[0]) + 1) || 99) || a[0].localeCompare(b[0])).forEach(([sport, games]) => {
       const group = document.createElement("details");
       const summary = document.createElement("summary");

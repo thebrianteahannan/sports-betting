@@ -294,7 +294,8 @@ function priceMoveDeez(row) {
 
 function priceMoveDraw(box, rows) {
   const order = ["NFL", "NBA", "NHL", "MLB", "WNBA", "PGA"];
-  const clocks = box.priceClocks || [];
+  if (!(typeof GOLF_ON !== "undefined" && GOLF_ON)) rows = (rows || []).filter((row) => row.sport !== "PGA");
+  const clocks = (box.priceClocks || []).filter((row) => typeof GOLF_ON !== "undefined" && GOLF_ON || row.sport !== "PGA");
   const leagues = [...new Set(rows.concat(clocks).map((row) => row.sport).filter(Boolean))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99) || a.localeCompare(b));
   if (priceMoveLeague && !leagues.includes(priceMoveLeague)) priceMoveLeague = "";
   const pool = priceMoveLeague ? rows.filter((row) => row.sport === priceMoveLeague) : rows;

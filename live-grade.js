@@ -187,7 +187,7 @@ async function gradeTally() {
     });
     return out;
   };
-  const history = rows.slice().sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff)).map((row) => ({ id: row.id, match: row.match, kickoff: row.kickoff, picks: row.picks || [], review: row.review || null }));
+  const history = rows.slice().sort((a, b) => Date.parse(b.kickoff) - Date.parse(a.kickoff)).map((row) => ({ id: row.id, match: row.match, kickoff: row.kickoff, sport: row.sport || "", picks: row.picks || [], review: row.review || null }));
   const mine = rows.filter((row) => row.day === today);
   const empty = { won: 0, lost: 0, history: [] };
   const metals = await require("./golden-log").metals().catch(() => ({ golden: empty, silver: empty, bronze: empty }));

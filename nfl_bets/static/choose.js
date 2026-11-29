@@ -1,4 +1,4 @@
-const CHOICE_SPORTS = ["NFL", "MLB", "NBA", "NHL", "WNBA", "PGA"];
+const CHOICE_SPORTS = ["NFL", "MLB", "NBA", "NHL", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
 function kindLabel(name) { return name ? name.replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) : "Any player prop"; }
 function kindBucket(name) { const text = String(name || ""); if (/touchdown|2pt conversion/.test(text)) return "Touchdowns"; if (/reception/.test(text)) return "Receptions"; if (/yard/.test(text)) return "Yards"; if (/three/.test(text)) return "Threes"; if (/rebound|assist/.test(text)) return "Rebounds and assists"; if (/shot/.test(text)) return "Shots"; if (/save/.test(text)) return "Saves"; if (/goal/.test(text)) return "Goals"; if (/point/.test(text)) return "Points"; return "Other"; }
 function riskWord(stake, profit) { const ratio = profit / stake; return !(profit > 0) ? "" : ratio <= 0.3 ? "Safest" : ratio <= 0.8 ? "Safe" : ratio <= 1.6 ? "Moderate" : ratio <= 3.2 ? "Risky" : "Riskiest"; }
@@ -44,13 +44,13 @@ function liveSports() {
   return list.filter((sport) => !block || (sport !== "NCAAF" && sport !== "NCAAB"));
 }
 
-function sportOn(name) { const games = (window.state && window.state.board && window.state.board.games) || []; return games.some((game) => { const kick = Date.parse(game.kickoff || ""); return (!name || game.sport === name) && Number.isFinite(kick) && (game.sport === "PGA" ? kick > Date.now() - 5 * 24 * 60 * 60 * 1000 : choiceWindow(kick)); }); }
+function sportOn(name) { const games = (window.state && window.state.board && window.state.board.games) || []; return games.some((game) => { const kick = Date.parse(game.kickoff || ""); return (!name || game.sport === name) && Number.isFinite(kick) && (typeof GOLF_ON !== "undefined" && GOLF_ON && game.sport === "PGA" ? kick > Date.now() - 5 * 24 * 60 * 60 * 1000 : choiceWindow(kick)); }); }
 function chosenSports() { const open = liveSports().filter(sportOn); return choice.sports.length ? choice.sports.filter((sport) => open.includes(sport)) : open; }
 
 function gameRows() {
   const board = window.state && window.state.board; if (!board) return [];
   const sports = new Set(choice.sports.length ? chosenSports() : liveSports());
-  return (board.games || []).filter((game) => { const kick = Date.parse(game.kickoff || ""); return sports.has(game.sport) && Number.isFinite(kick) && (game.sport === "PGA" ? kick > Date.now() - 5 * 24 * 60 * 60 * 1000 : kick > Date.now() && choiceWindow(kick)); }).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+  return (board.games || []).filter((game) => { const kick = Date.parse(game.kickoff || ""); if (!(typeof GOLF_ON !== "undefined" && GOLF_ON) && game.sport === "PGA") return false; return sports.has(game.sport) && Number.isFinite(kick) && (game.sport === "PGA" ? kick > Date.now() - 5 * 24 * 60 * 60 * 1000 : kick > Date.now() && choiceWindow(kick)); }).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
 }
 function gameLabel(game) { const clock = typeof when === "function" ? when(game.kickoff) : ""; return `${choice.sports.length === 1 ? "" : `${game.sport} · `}${game.match}${clock ? `, ${clock}` : ""}`; }
 function paintGames() {

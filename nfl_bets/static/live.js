@@ -192,7 +192,7 @@ const liveRecOpen = new Set(), liveHistOpen = new Set();
 document.addEventListener("toggle", (event) => { const key = event.target.dataset && event.target.dataset.hk; if (key) { if (event.target.open) liveHistOpen.add(key); else liveHistOpen.delete(key); } }, true);
 
 function liveLeagueBar(data, count) {
-  const order = ["NBA", "NFL", "NHL", "MLB", "WNBA", "PGA"], have = new Set([...(data.live || []), ...(data.done || []), ...(data.next || []), ...(data.week || [])].map((game) => game.sport));
+  const order = ["NBA", "NFL", "NHL", "MLB", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []), have = new Set([...(data.live || []), ...(data.done || []), ...(data.next || []), ...(data.week || [])].map((game) => game.sport).filter((sport) => typeof GOLF_ON !== "undefined" && GOLF_ON || sport !== "PGA"));
   const leagues = order.filter((sport) => have.has(sport) || liveLeagues.has(sport));
   const chips = leagues.length < 2 && !liveLeagues.size ? "" : `<button type="button" data-league="" class="${liveLeagues.size ? "" : "on"}">All</button>${leagues.map((sport) => `<button type="button" data-league="${liveEsc(sport)}" class="${liveLeagues.has(sport) ? "on" : ""}">${liveEsc(sport)}</button>`).join("")}`;
   const games = (n) => `${n} ${n === 1 ? "game" : "games"}`;
@@ -426,7 +426,7 @@ function livePaint(data, quiet) {
   const keep = (game) => !liveLeagues.size || liveLeagues.has(game.sport);
   const liveAll = (data.live || []).filter(keep), doneAll = (data.done || []).filter(keep);
   const board = (data.week || []).filter(keep), today = liveDayKey(Date.now()), tomorrowKey = liveDayKey(Date.now() + 24 * 60 * 60 * 1000);
-  const pgaOn = (game) => game.sport === "PGA" && Date.parse(game.kickoff) <= Date.now();
+  const pgaOn = (game) => typeof GOLF_ON !== "undefined" && GOLF_ON && game.sport === "PGA" && Date.parse(game.kickoff) <= Date.now();
   const pgaAll = board.filter((game) => pgaOn(game) && liveDayKey(game.kickoff) === today);
   const soonAll = board.filter((game) => liveDayKey(game.kickoff) === today && Date.parse(game.kickoff) > Date.now());
   const nextAll = (data.week || []).length ? [] : (data.next || []).filter(keep);

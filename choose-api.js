@@ -45,7 +45,8 @@ function fewList(body) {
   });
 }
 const AK = "FhMFpcPWXMeyZxOx";
-const SPORTS = ["NFL", "MLB", "NBA", "NHL", "WNBA", "PGA"];
+const GOLF_ON = false; // Same switch as GOLF_ON in index.html and _GOLF_ON in fanduel.py. pga-board.js stays.
+const SPORTS = ["NFL", "MLB", "NBA", "NHL", "WNBA"].concat(GOLF_ON ? ["PGA"] : []);
 function propFamily(leg) {
   const market = String(leg.market || "");
   let source = market.split(" - ").pop();
@@ -93,7 +94,7 @@ function etKey(date) {
 function inWindow(iso, span, sport) {
   const kick = Date.parse(iso || "");
   if (!Number.isFinite(kick)) return false;
-  if (sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000) return true;
+  if (GOLF_ON && sport === "PGA" && kick > Date.now() - 5 * 24 * 60 * 60 * 1000) return true;
   if (kick <= Date.now()) return false;
   const kickDay = etKey(new Date(kick));
   const nowDay = etKey(new Date());
@@ -305,7 +306,7 @@ async function keptProps(id) {
 }
 
 async function offerLegs(game) {
-  if (game.sport === "PGA") {
+  if (GOLF_ON && game.sport === "PGA") {
     const got = await pgaOffer(game);
     logPrices(game, got.rows);
     return got;

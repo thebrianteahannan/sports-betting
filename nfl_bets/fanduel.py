@@ -20,6 +20,8 @@ _PAGES = (
     6423, 7522, 7511, 7524, 3,
 )
 _KEEP = {"NFL", "NBA", "MLB", "NHL", "WNBA"}
+# Golf stays in this file. Flip this, and GOLF_ON in index.html, to put tournaments back on the board.
+_GOLF_ON = False
 _SPREADS = ("Spread", "Run Line", "Puck Line", "Spread Betting", "Spread (60 Min)")
 _MONEYS = (
     "Moneyline",
@@ -116,7 +118,7 @@ def _games(data: dict[str, Any], event_type: int) -> list[dict[str, Any]]:
         game = _event_game(event, comps, by_event, event_type)
         if game:
             games.append(game)
-    if event_type == 3:
+    if event_type == 3 and _GOLF_ON:
         games.extend(_golf(events, comps, markets))
     return games
 

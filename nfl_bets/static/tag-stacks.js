@@ -206,7 +206,7 @@ function tagStackHtml(history) {
     mixed = mixed || mix;
     const note = tagStackNote(row.name, escHtml);
     const rowHtml = `<b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}`;
-    return `<li class="${tone(lead)}${start ? " mix" : ""}">${note ? `<details><summary>${rowHtml}</summary><p class="tag-stack-say">${note}</p></details>` : rowHtml}</li>`;
+    return `<li class="${tone(lead)}${start ? " mix" : ""}"><details><summary>${rowHtml}</summary>${note ? `<p class="tag-stack-say">${note}</p>` : ""}</details></li>`;
   }).join("");
   return `<section class="tag-stacks"><h3>Which tags are paying</h3><ul>${items}</ul></section>`;
 }

@@ -13,7 +13,7 @@ from nfl_bets.cross_four import build_cross_four
 from nfl_bets.band import build_band
 from nfl_bets.week_bet import build_week
 from nfl_bets.espn_context import fetch_context
-from nfl_bets.fanduel import fetch_board
+from nfl_bets.fanduel import _GOLF_ON, fetch_board
 from nfl_bets.indicators import build_flags, score_flags
 from nfl_bets.store import load_bank, load_board, now_iso, public_bank, record_quote, save_board
 from nfl_bets.teams import nick
@@ -79,7 +79,7 @@ def _run() -> dict[str, Any]:
     games = [
         _decorate(raw, index, articles)
         for raw in raw_games
-        if str(raw.get("sport") or "") == "PGA" or _still_bettable(str(raw.get("kickoff") or ""), now)
+        if (str(raw.get("sport") or "") == "PGA" and _GOLF_ON) or _still_bettable(str(raw.get("kickoff") or ""), now)
     ]
     games.sort(key=lambda game: (-int(game.get("lookScore") or 0), game.get("kickoff") or ""))
     weeks = sorted({

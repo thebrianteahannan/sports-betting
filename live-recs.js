@@ -254,9 +254,10 @@ async function sportMap() {
 }
 
 function oneEach(ranked, sports) {
-  const order = ["NFL", "NBA", "NHL", "MLB", "WNBA", "PGA"], seen = new Set(), picks = [];
+  const order = ["NFL", "NBA", "NHL", "MLB", "WNBA"], seen = new Set(), picks = [];
   ranked.forEach((pick) => {
     const sport = (sports && (sports.get(`${pick.match}|${pick.kickoff}`) || sports.get(pick.match))) || "";
+    if (sport === "PGA") return;
     if (!sport || seen.has(sport)) return;
     seen.add(sport);
     picks.push({ ...pick, sport });
@@ -323,7 +324,7 @@ async function withSport(picks) {
   return (picks || []).map((pick) => {
     const sport = pick.sport || (sports.get(`${pick.match}|${pick.kickoff}`) || sports.get(pick.match) || "");
     return sport ? { ...pick, sport } : { ...pick };
-  });
+  }).filter((pick) => pick.sport !== "PGA");
 }
 
 async function recTop(count, when) {
