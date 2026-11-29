@@ -447,7 +447,7 @@ function bankCard(card, row) {
   if (!kelly) bankWatchRecords();
   const stake = typeof saveRowStake === "function" ? saveRowStake(row) : (Number(row.stake) > 0 ? Number(row.stake) : 5);
   const said = bankSay(kelly, stake);
-  const call = row.locked ? bankLockedCall(row) : bankCall(kelly);
+  const call = row.locked ? (bankLockedCall(row) || { kind: "locked", text: "Locked" }) : bankCall(kelly);
   if (!row.locked && kelly && kelly.edge && kelly.bet > 0 && typeof findCash === "function") {
     const cash = findCash(kelly.odds, kelly.bet);
     if (cash) card.querySelectorAll(".pay").forEach((node) => { node.textContent = `$${bankMoney(kelly.bet)} profits ${cash}`; });
