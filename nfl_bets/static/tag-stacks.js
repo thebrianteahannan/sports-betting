@@ -29,6 +29,23 @@ function tagStackAdd(bag, cash, won) {
 }
 
 const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion"];
+const TAG_SAY = {
+  Safe: "The price is −150 or shorter. Picked to hit, and judged by how often it wins.",
+  Balanced: "The price runs from −149 to +100. Near even money, judged by the wins and the dollars.",
+  Payout: "The price is longer than +100. Picked for the payout, and judged by the dollars over many bets.",
+  "Good bet": "The record clears the price. A short record, an edge that looks too big, or a long price keeps it off the recommended list.",
+  Math: "His record beats the price.",
+  Script: "The game script points to it.",
+  "Steady role": "He starts, or he plays 28 minutes off the bench. His minutes look locked in.",
+  "Thin role": "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him.",
+  Cushion: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash.",
+};
+
+function tagStackNote(name, escHtml) {
+  const parts = String(name || "").split(" · ").filter((part) => TAG_SAY[part]);
+  if (parts.length === 1) return escHtml(TAG_SAY[parts[0]]);
+  return parts.map((part) => `<span><b>${escHtml(part)}.</b> ${escHtml(TAG_SAY[part])}</span>`).join("");
+}
 
 function tagStackTags(pick) {
   const tags = [];
@@ -144,10 +161,20 @@ function tagStackHtml(history) {
     const mix = row.tags.length > 1;
     const start = mix && !mixed;
     mixed = mixed || mix;
-    return `<li class="${tone(lead)}${start ? " mix" : ""}"><b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}</li>`;
+    const note = tagStackNote(row.name, escHtml);
+    const rowHtml = `<b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}`;
+    return `<li class="${tone(lead)}${start ? " mix" : ""}">${note ? `<details><summary>${rowHtml}</summary><p class="tag-stack-say">${note}</p></details>` : rowHtml}</li>`;
   }).join("");
   return `<section class="tag-stacks"><h3>Which tags are paying</h3><ul>${items}</ul></section>`;
 }
+
+if (typeof document !== "undefined") document.addEventListener("toggle", (event) => {
+  const details = event.target;
+  if (!details.open || !details.closest || !details.closest(".tag-stacks")) return;
+  const list = details.closest("ul");
+  if (!list) return;
+  list.querySelectorAll("details[open]").forEach((node) => { if (node !== details) node.open = false; });
+}, true);
 
 const tagStackRoot = typeof window === "undefined" ? globalThis : window;
 tagStackRoot.tagStackRecent = tagStackRecent;
