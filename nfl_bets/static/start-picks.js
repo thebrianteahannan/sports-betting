@@ -592,9 +592,12 @@ function startRecFeed(board, box, root) {
   if (pool.status === "loading") return { recs: [...recs, Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "Looking up the picks." })], picks: [], all: [] };
   if (pool.status === "tonight") return { recs: [...recs, typeof homeWeekNote === "function" ? homeWeekNote(box, pool.league || "") : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "No picks tonight." })], picks: [], all: [] };
   if (pool.status === "empty" || !pool.picks.length) {
-    const say = pool.league
-      ? (typeof homeLeagueClearNote === "function" ? homeLeagueClearNote(box, `No ${pool.league} picks ${when}.`) : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: `No ${pool.league} picks ${when}.` }))
-      : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: pool.held ? "None of these picks are on a tag that's up." : startKinds.size ? "No picks match these filters. Tap Clear for the rest." : startPickGames.size ? "No picks in the games you picked." : `No picks ${when}.` });
+    const heldSay = pool.league ? `No ${pool.league} picks are on a tag that's up.` : "None of these picks are on a tag that's up.";
+    const say = pool.held
+      ? Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: heldSay })
+      : pool.league
+        ? (typeof homeLeagueClearNote === "function" ? homeLeagueClearNote(box, `No ${pool.league} picks ${when}.`) : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: `No ${pool.league} picks ${when}.` }))
+        : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: startKinds.size ? "No picks match these filters. Tap Clear for the rest." : startPickGames.size ? "No picks in the games you picked." : `No picks ${when}.` });
     return { recs: [...recs, say], picks: [], all: [] };
   }
   const wrap = document.createElement("div");
@@ -1241,8 +1244,8 @@ function startRecRecord() {
     const leagueChips = tagLeagues.length > 1 ? ["", ...tagLeagues].map((name) => `<button type="button" class="desk-games-league${name === startTagLeague ? " on" : ""}" data-tag-league="${escHtml(name)}" aria-pressed="${name === startTagLeague}">${escHtml(name || "All")}</button>`).join("") : "";
     const enoughChip = `<button type="button" class="desk-games-league${startTagEnough ? " on" : ""}" data-tag-enough aria-pressed="${startTagEnough}">${enoughN} bets or more</button>`;
     const leagueBar = `<span class="desk-games-leagues">${leagueChips}${enoughChip}</span>`;
-    const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div>`;
-    const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
+    const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}${metal("Anytime TD", tally.tdSingles, "golden", "td-single")}</div>`;
+    const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}${metal("TD parlay", tally.tdParlays, "golden", "td-parlay")}</div>`;
     const tagEmpty = startTagEnough ? `No tag has ${enoughN} bets yet.` : (startTagLeague ? `No ${escHtml(startTagLeague)} tags have settled yet.` : "No tags have settled yet.");
     const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${tagEmpty}</p>`}` : singles;
     const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");

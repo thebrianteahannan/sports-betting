@@ -366,7 +366,9 @@ function homeRecRow(pick, index, opts) {
         ? `<i class="desk-rec-bronze-tag" title="${esc(bronzeTip)}" data-tip="${esc(bronzeTip)}">Bronze Ticket</i>`
         : "";
   const tags = [ticketTag, edgeTag, typeof scriptKindTag === "function" ? scriptKindTag(pick) : "", typeof scriptRoleTag === "function" ? scriptRoleTag(pick) : "", typeof scriptCushionTag === "function" ? scriptCushionTag(pick) : ""].filter(Boolean).join("");
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(`${pick.match}. Hit in ${pick.hits} of his last ${pick.n}.`)}</span>`;
+  const stack = typeof tagStackSay === "function" ? tagStackSay(pick) : null;
+  const stackHtml = stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "";
+  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(`${pick.match}. Hit in ${pick.hits} of his last ${pick.n}.`)}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const moving = event.target.closest(".k-move");

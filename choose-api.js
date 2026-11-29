@@ -1,15 +1,18 @@
 /** Build a bet on the website. Same rules as the local desk. */
 
-const { execFile, spawn } = require("child_process");
+const { spawn } = require("child_process");
 const { addSway } = require("./sway-api"); const { onePick, markPlayer, whyPlayer } = require("./single-find"); const { onesList } = require("./ones-find"); const { playerNames, nameBook, playerClub, teamRoster, outList } = require("./who-api"); const { gameRead } = require("./game-read");
 const fewMemo = new Map();
 function tdLockList(body) {
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 80) : [];
   const roll = Math.round(Number(body.roll) * 100) / 100;
   const bank = Number.isFinite(roll) && roll > 0 && roll <= 1000000 ? roll : 100;
-  const key = `${bank}|` + rows.map((row) => `${row && row.name}|${row && row.odds}|${(row && row.match) || ""}`).join("~");
+  const key = `edge|${bank}|` + rows.map((row) => `${row && row.name}|${row && row.odds}|${(row && row.match) || ""}`).join("~");
   const hit = fewMemo.get(key);
-  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return Promise.resolve(hit.data);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
+    require("./td-log").noteParlays(hit.data).catch(() => {});
+    return Promise.resolve(hit.data);
+  }
   return new Promise((resolve) => {
     const child = spawn("python3", ["-m", "nfl_bets.td_lock"], { cwd: __dirname });
     let out = "";
@@ -20,6 +23,7 @@ function tdLockList(body) {
       try {
         const data = JSON.parse(out);
         if (!data.miss) fewMemo.set(key, { at: Date.now(), data });
+        require("./td-log").noteParlays(data).catch((error) => console.error("td parlay note failed:", error));
         resolve(data);
       } catch (parseError) { resolve({ roll: bank, twos: [], threes: [] }); }
     });
@@ -29,19 +33,29 @@ function tdLockList(body) {
 }
 
 function fewList(body) {
-  const rows = Array.isArray(body.rows) ? body.rows.slice(0, 40) : [];
-  const key = rows.map((row) => `${row && row.name}|${row && row.odds}|${(row && row.match) || ""}`).join("~");
+  const rows = Array.isArray(body.rows) ? body.rows.slice(0, 80) : [];
+  const key = `edge|` + rows.map((row) => `${row && row.name}|${row && row.odds}|${(row && row.match) || ""}`).join("~");
   const hit = fewMemo.get(key);
-  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return Promise.resolve(hit.data);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
+    require("./td-log").noteSingles(hit.data && hit.data.picks).catch(() => {});
+    return Promise.resolve(hit.data);
+  }
   return new Promise((resolve) => {
-    execFile("python3", ["-m", "nfl_bets.td_few"], { input: JSON.stringify({ rows }), encoding: "utf8", timeout: 90000, cwd: __dirname, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => {
-      if (error) { resolve({ picks: [] }); return; }
+    const child = spawn("python3", ["-m", "nfl_bets.td_few"], { cwd: __dirname });
+    let out = "";
+    const timer = setTimeout(() => child.kill(), 90000);
+    child.stdout.on("data", (buf) => { out += buf; });
+    child.on("close", () => {
+      clearTimeout(timer);
       try {
-        const data = JSON.parse(stdout);
+        const data = JSON.parse(out);
         fewMemo.set(key, { at: Date.now(), data });
+        require("./td-log").noteSingles(data && data.picks).catch((error) => console.error("td note failed:", error));
         resolve(data);
       } catch (parseError) { resolve({ picks: [] }); }
     });
+    child.stdin.write(JSON.stringify({ rows }));
+    child.stdin.end();
   });
 }
 const AK = "FhMFpcPWXMeyZxOx";

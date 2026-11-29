@@ -65,9 +65,25 @@ function dayOf(when) {
   return new Date(new Date(when).getTime() - 6 * 3600000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
 
+function gradeAnytime(teams, who) {
+  let seen = false, tds = 0;
+  for (const team of teams) for (const group of team.groups || []) {
+    const row = (group.rows || []).find((one) => fold(one.name) === who);
+    if (!row) continue;
+    seen = true;
+    (group.labels || []).forEach((key, i) => {
+      if (!/^td$/i.test(String(key || ""))) return;
+      tds += Number(String((row.stats || [])[i] || "0").split("-")[0]) || 0;
+    });
+  }
+  if (!seen) return { result: "void" };
+  return tds >= 1 ? { result: "won", got: tds } : { result: "lost", got: 0 };
+}
+
 function grade(teams, pick) {
   const label = String(pick.label || ""), market = String(pick.market || "");
   const who = fold(label.split(/\s+(?=\d+\+|Over\b|Under\b)/)[0].replace(/\s+-$/, ""));
+  if (/anytime|any time/.test(`${market} ${label}`.toLowerCase()) && /touchdown/.test(`${market} ${label}`.toLowerCase())) return gradeAnytime(teams, who);
   const plus = market.match(/^(\d+)\+\s+(.+)$/), named = market.match(/\s-\s(?:Alt\s+)?(.+)$/), line = label.match(/\b(Over|Under)\s+(\d+(?:\.\d+)?)/i);
   const plusLabel = !plus && label.match(/(\d+(?:\.\d+)?)\s*\+/);
   const stat = statName(((plus && plus[2]) || (named && named[1]) || (label.match(/\b(?:Over|Under)\s+\d+(?:\.\d+)?\s+(.+)$/i) || [])[1] || ""));
@@ -149,6 +165,7 @@ async function gradeTick() {
   await gradeTagFill(listed).catch((error) => console.error("live recs tags failed:", error));
   await require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
   await require("./parlay-log").settle().catch((error) => console.error("parlay grade failed:", error));
+  await require("./td-log").settle().catch((error) => console.error("td grade failed:", error));
 }
 
 async function gradeFill() {
@@ -192,7 +209,8 @@ async function gradeTally() {
   const empty = { won: 0, lost: 0, history: [] };
   const metals = await require("./golden-log").metals().catch(() => ({ golden: empty, silver: empty, bronze: empty }));
   const parlays = await require("./parlay-log").metals().catch(() => ({ golden: empty, silver: empty, bronze: empty }));
-  return { today: count(mine), all: count(rows), kinds: { today: kinds(mine), all: kinds(rows) }, history, golden: metals.golden, silver: metals.silver, bronze: metals.bronze, parlayGolden: parlays.golden, parlaySilver: parlays.silver, parlayBronze: parlays.bronze };
+  const td = await require("./td-log").metals().catch(() => ({ singles: empty, parlays: empty }));
+  return { today: count(mine), all: count(rows), kinds: { today: kinds(mine), all: kinds(rows) }, history, golden: metals.golden, silver: metals.silver, bronze: metals.bronze, parlayGolden: parlays.golden, parlaySilver: parlays.silver, parlayBronze: parlays.bronze, tdSingles: td.singles, tdParlays: td.parlays };
 }
 
 module.exports = { gradeTick, gradeTally, gradeSaved, gradeTagFill };

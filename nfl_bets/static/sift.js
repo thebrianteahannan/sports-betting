@@ -164,19 +164,23 @@ function tdRecWho(name, match) {
   const fold = (text) => typeof plainName === "function" ? plainName(text) : String(text || "").toLowerCase();
   const who = fold(name);
   if (!who) return false;
+  const td = (label, market) => {
+    const mine = fold(label) === who || fold(label).startsWith(`${who} `) || fold(label).startsWith(who);
+    return mine && /touchdown|anytime/i.test(`${label || ""} ${market || ""}`);
+  };
   if (match && match.scriptRec) {
-    if (match.scriptRec.names && match.scriptRec.names.has(who)) return true;
+    if (match.scriptRec.names && match.scriptRec.names.has(who) && [...(match.scriptRec.bets || [])].some((key) => td(key, key))) return true;
     for (const key of match.scriptRec.bets || []) {
-      if (fold(key).startsWith(who) && /touchdown/i.test(key)) return true;
+      if (td(key, key)) return true;
     }
   }
   if (typeof scriptRecAll !== "undefined") {
     for (const key of scriptRecAll.keys()) {
-      if (fold(key).startsWith(who) && /touchdown|anytime/i.test(key)) return true;
+      if (td(key, key)) return true;
     }
   }
   if (typeof homeRecs !== "undefined" && homeRecs && Array.isArray(homeRecs.picks)) {
-    if (homeRecs.picks.some((pick) => fold(pick.who || "") === who || fold(pick.label || "").startsWith(who))) return true;
+    if (homeRecs.picks.some((pick) => td(pick.label || pick.who || "", pick.market || ""))) return true;
   }
   return false;
 }
@@ -382,7 +386,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     }
     (button.closest(".td-pick-wrap") || button).after(more);
   };
-  const paint = (kind) => { head.textContent = kind === "Anytime TD" ? "Most likely to score an anytime touchdown" : kind === "2 Anytime TDs" ? "Most likely to score 2 anytime touchdowns" : "Most likely to score 3 anytime touchdowns"; allBox.replaceChildren(); const three = books.get("3 Anytime TDs") || new Map(); const rows = [...((books.get(kind) || new Map()).values())].sort((a, b) => b.chance - a.chance); if (!rows.length) { const empty = document.createElement("p"); empty.className = "find-empty"; empty.textContent = `FanDuel has no ${kind.toLowerCase()} touchdown prices up.`; allBox.append(empty); refreshTeams(); return; } rows.forEach((row) => { const button = document.createElement("button"); button.type = "button"; button.dataset.who = row.person.name; button._person = row.person; button.dataset.match = row.match || ""; button.dataset.kickoff = row.kickoff || ""; button.dataset.odds = String(row.odds); button.dataset.chance = String(Math.round(row.chance * 100)); if (row.person.team) button.dataset.club = row.person.team; if (row.here) button.dataset.here = "1"; button.dataset.tds = teamTd(people, row.person.name, row.match, row.kickoff); if (tdRecWho(row.person.name, null)) { button.dataset.rec = "1"; button.classList.add("find-td-rec"); } button.textContent = `${row.person.name}, ${Number(row.odds) > 0 ? `+${row.odds}` : row.odds}, ${Math.round(row.chance * 100)}%${findCash(row.odds) ? `, $5 profits ${findCash(row.odds)}` : ""}`; if (row.here && !team) button.classList.add("on"); if (kind === "Anytime TD" && three.has(row.person.name)) button.dataset.three = "1"; allBox.append(wrapRow(button, row, kind)); }); markTd(allBox); tagTeams(); fillTeam(people, allBox); loadZone(people, allBox); showFew(kind); syncPick(); refreshTeams(); };
+  const paint = (kind) => { head.textContent = kind === "Anytime TD" ? "Most likely to score an anytime touchdown" : kind === "2 Anytime TDs" ? "Most likely to score 2 anytime touchdowns" : "Most likely to score 3 anytime touchdowns"; allBox.replaceChildren(); const three = books.get("3 Anytime TDs") || new Map(); const rows = [...((books.get(kind) || new Map()).values())].sort((a, b) => b.chance - a.chance); if (!rows.length) { const empty = document.createElement("p"); empty.className = "find-empty"; empty.textContent = `FanDuel has no ${kind.toLowerCase()} touchdown prices up.`; allBox.append(empty); refreshTeams(); return; } rows.forEach((row) => { const button = document.createElement("button"); button.type = "button"; button.dataset.who = row.person.name; button._person = row.person; button.dataset.match = row.match || ""; button.dataset.kickoff = row.kickoff || ""; button.dataset.odds = String(row.odds); button.dataset.chance = String(Math.round(row.chance * 100)); if (row.person.team) button.dataset.club = row.person.team; if (row.here) button.dataset.here = "1"; button.dataset.tds = teamTd(people, row.person.name, row.match, row.kickoff); button.textContent = `${row.person.name}, ${Number(row.odds) > 0 ? `+${row.odds}` : row.odds}, ${Math.round(row.chance * 100)}%${findCash(row.odds) ? `, $5 profits ${findCash(row.odds)}` : ""}`; if (row.here && !team) button.classList.add("on"); if (kind === "Anytime TD" && three.has(row.person.name)) button.dataset.three = "1"; allBox.append(wrapRow(button, row, kind)); }); markTd(allBox); tagTeams(); fillTeam(people, allBox); loadZone(people, allBox); showFew(kind); syncPick(); refreshTeams(); };
   let picking = false;
   const picked = new Map();
   const tools = document.createElement("div");
@@ -513,6 +517,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       }
     }
   };
+  let showPart = () => {};
   const filterRows = () => {
     const fold = (text) => typeof plainName === "function" ? plainName(text) : String(text || "").toLowerCase().trim();
     const clubOk = (button) => {
@@ -521,27 +526,8 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       if (!club) return false;
       return typeof tdClubSame === "function" ? tdClubSame(club, clubPick) : fold(club) === fold(clubPick);
     };
-    // Few cards are the researched TD shortlist — keep them visible under Recommended only.
-    [...few.querySelectorAll(".rec-bet")].forEach((card) => {
-      const who = card.dataset.who || (card.querySelector(".rec-gist .who") || {}).textContent || "";
-      const live = [...allBox.querySelectorAll("button")].find((node) => fold(node.dataset.who) === fold(who));
-      if (live) { live.dataset.rec = "1"; live.classList.add("find-td-rec"); }
-      card.dataset.who = who;
-      card.classList.add("find-td-rec");
-      if (!card.querySelector(".find-td-rec-tag")) {
-        const tag = document.createElement("i");
-        tag.className = "find-td-rec-tag";
-        tag.textContent = "Recommended";
-        const whoNode = card.querySelector(".rec-gist .who");
-        if (whoNode) whoNode.after(tag);
-      }
-      card.hidden = !!(clubPick && live && !clubOk(live));
-    });
-    const inFew = new Set(
-      [...few.querySelectorAll(".rec-bet")].map((card) => fold(card.dataset.who || (card.querySelector(".rec-gist .who") || {}).textContent || "")).filter(Boolean)
-    );
     [...allBox.querySelectorAll("button[data-who]")].forEach((button) => {
-      const hide = button.dataset.rec !== "1" || inFew.has(fold(button.dataset.who)) || !clubOk(button);
+      const hide = !clubOk(button);
       button.hidden = hide;
       const wrap = button.closest(".td-pick-wrap");
       if (wrap) wrap.hidden = hide;
@@ -550,10 +536,11 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     if (empty) empty.remove();
     const shown = [...few.querySelectorAll(".rec-bet")].some((card) => !card.hidden) || [...allBox.querySelectorAll("button[data-who]")].some((button) => !button.hidden);
     if (!shown) {
-      const say = list.dataset.tdWait === "1" ? "Looking up the touchdowns." : clubPick ? `No touchdowns for ${clubPick.split(/\s+/).pop()} on this slate.` : "No recommended touchdowns on this slate.";
+      const say = list.dataset.tdWait === "1" ? "Looking up the touchdowns." : clubPick ? `No touchdowns for ${clubPick.split(/\s+/).pop()} on this slate.` : "No touchdowns on this slate.";
       allBox.append(Object.assign(document.createElement("p"), { className: "find-td-empty find-empty", textContent: say }));
     }
     markBest();
+    showPart();
   };
   ["Anytime TD", "2 Anytime TDs", "3 Anytime TDs"].forEach((kind) => {
     const button = document.createElement("button");
@@ -602,6 +589,33 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
   }
   const locks = document.createElement("div");
   locks.className = "find-td-locks";
+  const parts = document.createElement("div");
+  parts.className = "find-hits find-td-span";
+  list.dataset.tdPart = "singles";
+  [["singles", "Single bets"], ["parlays", "Parlays"]].forEach(([id, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.classList.toggle("on", id === "singles");
+    button.addEventListener("click", () => {
+      if (list.dataset.tdPart === id) return;
+      list.dataset.tdPart = id;
+      parts.querySelectorAll("button").forEach((node) => node.classList.toggle("on", node === button));
+      showPart();
+    });
+    parts.append(button);
+  });
+  showPart = () => {
+    const parlays = list.dataset.tdPart === "parlays";
+    locks.hidden = !parlays;
+    few.hidden = parlays;
+    allBox.hidden = parlays;
+    tools.hidden = parlays;
+    picks.hidden = parlays;
+    head.hidden = parlays;
+    when.hidden = parlays;
+    if (parlays) teamsBar.hidden = true;
+  };
   few = document.createElement("div");
   few.className = "find-td-all find-td-page find-td-few";
   let fewKey = "";
@@ -609,6 +623,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
   const showFew = (kind) => {
     const apply = (picks) => {
       (picks || []).forEach((pick) => {
+        if (!pick || !pick.edge) return;
         const live = [...allBox.querySelectorAll("button")].find((node) => node.dataset.who === pick.name);
         if (!live) return;
         live.dataset.rec = "1";
@@ -619,7 +634,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     };
     if (kind !== "Anytime TD") { list.dataset.tdWait = ""; few.replaceChildren(); fewKey = ""; locks.replaceChildren(); filterRows(); return; }
     if (typeof tdLockShow === "function") tdLockShow(locks);
-    const rows = [...allBox.querySelectorAll("button")].filter((button) => button.dataset.three === "1").map((button) => ({ name: button.dataset.who, odds: Number(button.dataset.odds), match: button.dataset.match || "" }));
+    const rows = [...allBox.querySelectorAll("button[data-who]")].map((button) => ({ name: button.dataset.who, odds: Number(button.dataset.odds), match: button.dataset.match || "", kickoff: button.dataset.kickoff || "" }));
     const key = rows.map((row) => `${row.name}|${row.odds}`).join(",");
     if (!rows.length) { list.dataset.tdWait = ""; fewPicks = []; filterRows(); return; }
     if (key === fewKey) {
@@ -630,7 +645,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     fewKey = key;
     few.replaceChildren();
     let cached = null;
-    try { cached = JSON.parse(sessionStorage.getItem(`td-few:${key}`) || "null"); } catch (error) {}
+    try { cached = JSON.parse(sessionStorage.getItem(`td-few-edge:${key}`) || "null"); } catch (error) {}
     if (cached && Array.isArray(cached.picks) && Date.now() - Number(cached.at) < 10 * 60 * 1000) {
       list.dataset.tdWait = "";
       fewPicks = cached.picks;
@@ -644,7 +659,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     filterRows();
     fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "few", rows }) }).then((res) => res.json()).then((data) => {
       const picks = data && Array.isArray(data.picks) ? data.picks : [];
-      if (picks.length) { try { sessionStorage.setItem(`td-few:${key}`, JSON.stringify({ at: Date.now(), picks })); } catch (error) {} }
+      if (picks.length) { try { sessionStorage.setItem(`td-few-edge:${key}`, JSON.stringify({ at: Date.now(), picks })); } catch (error) {} }
       if (!few.isConnected || fewKey !== key) return;
       fewPicks = picks;
       apply(picks);
@@ -656,7 +671,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       refreshTeams();
     });
   };
-  list.append(head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, locks, few, allBox); syncPick();
+  list.append(parts, head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, locks, few, allBox); syncPick();
   list._tdTeamState = teamState();
   paint("Anytime TD");
   const glass = document.getElementById("desk-glass-in");

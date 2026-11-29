@@ -407,7 +407,7 @@ function recParlayDialCounts(rows) {
   const metal = rows.filter((row) => row.place === "golden" || row.place === "silver" || row.place === "bronze").length;
   const close = rows.filter((row) => row.place === "known" || row.place === "close").length;
   const hot = rows.filter((row) => row.place === "edge").length;
-  return { golden, silver, metal, close, hot, all: metal + close };
+  return { golden, silver, metal, close, hot, all: metal + close + hot };
 }
 
 function recParlayTune(box) {

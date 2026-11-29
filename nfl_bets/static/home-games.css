@@ -90,6 +90,10 @@ body.home-games-on #who { top: var(--home-games-top); right: 16px; bottom: auto;
 :is(#desk-games, #rec-page, .find-start) .desk-rec-pay i.pct { color: #e7c15a; font-weight: 700; }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-pay i.pay { color: #3dff6e; font-weight: 700; }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-how { grid-area: how; font-size: 13px; font-weight: 700; line-height: 1.35; }
+:is(#desk-games, #rec-page, .find-start) .desk-rec-stack { display: block; margin-top: 0.28rem; font-size: 13px; font-weight: 750; line-height: 1.35; }
+:is(#desk-games, #rec-page, .find-start) .desk-rec-stack.up { color: #3dff6e; }
+:is(#desk-games, #rec-page, .find-start) .desk-rec-stack.down { color: #ff8f8f; }
+:is(#desk-games, #rec-page, .find-start) .desk-rec-stack.flat { color: #e7c15a; }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-golden { border-color: #e7c15a !important; box-shadow: 0 0 0 1px rgba(231, 193, 90, 0.35); }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-silver { border-color: #d5deea !important; box-shadow: 0 0 0 1px rgba(213, 222, 234, 0.35); }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-bronze { border-color: #d0894f !important; box-shadow: 0 0 0 1px rgba(208, 137, 79, 0.35); }

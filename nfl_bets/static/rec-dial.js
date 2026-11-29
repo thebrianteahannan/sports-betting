@@ -384,7 +384,7 @@ function recDialCountOf(picks) {
   const metal = cool.filter((pick) => pick.golden || pick.silver || pick.bronze).length;
   const close = cool.filter((pick) => recDialClose(pick)).length;
   const hot = rows.filter((pick) => pick && recDialHot(pick)).length;
-  return { golden, silver, metal, close, hot, all: metal + close };
+  return { golden, silver, metal, close, hot, all: metal + close + hot };
 }
 
 function recDialCountPaint(counts) {

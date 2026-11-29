@@ -49,7 +49,7 @@ def few(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
         if odds == 0:
             continue
         seen.add(name.casefold())
-        wanted.append({"name": name, "odds": odds, "match": str(row.get("match") or "")})
+        wanted.append({"name": name, "odds": odds, "match": str(row.get("match") or ""), "kickoff": str(row.get("kickoff") or "")})
     if not wanted:
         return []
     cache = _load()
@@ -60,11 +60,14 @@ def few(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
     _save(cache)
     by_name = {fact["name"]: fact for fact in facts if fact}
     ordered = [by_name[row["name"]] for row in wanted if row["name"] in by_name]
-    try:
-        from nfl_bets.td_dive import dive
-        return dive(ordered)
-    except Exception:  # noqa: BLE001
-        return [{"name": row["name"], "line": row["line"], "summary": row["line"], "parts": []} for row in ordered]
+    edge = {fact["name"]: _beats(fact) for fact in ordered}
+    src = {row["name"].casefold(): row for row in wanted}
+    out = []
+    for fact in ordered:
+        got = src.get(str(fact.get("name") or "").casefold()) or {}
+        line = fact.get("line") or ""
+        out.append({"name": fact["name"], "line": line, "summary": line, "parts": [], "edge": bool(edge.get(fact["name"])), "odds": got.get("odds"), "match": got.get("match") or "", "kickoff": got.get("kickoff") or ""})
+    return out
 
 
 def _fact(row: dict[str, Any], cache: dict[str, Any]) -> dict[str, Any] | None:
@@ -85,6 +88,16 @@ def _fact(row: dict[str, Any], cache: dict[str, Any]) -> dict[str, Any] | None:
     back = _returning(name, cache) if kind == "rush" else ""
     asked = round(100 * _implied(odds))
     return {"name": name, "line": _line(name, recent, prior, played, asked, back), "back": back, "kind": kind, "team": str(pack.get("team") or ""), "played": played, "asked": asked, "match": row["match"], "recent": recent, "prior": prior, "index": index}
+
+
+def _beats(fact: dict[str, Any]) -> bool:
+    window = list(fact.get("recent") or [])[:4]
+    if len(window) < 4:
+        return False
+    hits = sum(1 for game in window if game.get("td"))
+    recent = round(100 * hits / len(window))
+    asked = int(fact.get("asked") or 0)
+    return asked + 8 <= recent
 
 
 def _line(name: str, recent: list[dict[str, Any]], prior: list[dict[str, Any]], played: int, asked: int, back: str) -> str:

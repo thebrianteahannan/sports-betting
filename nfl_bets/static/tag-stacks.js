@@ -147,25 +147,38 @@ function tagStackRows(history) {
 }
 
 let tagStackPay = null;
-let tagStackKnown = null;
 let tagStackPayMiss = false;
 
 function tagStackPayReady() {
   return tagStackPay != null || tagStackPayMiss;
 }
 
-function tagStackPayFill(history) {
-  const up = new Set();
-  const known = new Set();
-  tagStackRows(history).forEach((row) => {
-    if (!row.all.n) return;
-    known.add(row.name);
-    if (row.all.cash > 0.004) up.add(row.name);
+function tagStackBooks(history) {
+  const books = new Map();
+  const groups = new Map();
+  (history || []).forEach((row) => {
+    const sport = String((row && row.sport) || "").toUpperCase();
+    if (!sport) return;
+    if (!groups.has(sport)) groups.set(sport, []);
+    groups.get(sport).push(row);
   });
-  tagStackPay = up;
-  tagStackKnown = known;
+  groups.forEach((rows, sport) => {
+    const up = new Set();
+    const byName = new Map();
+    tagStackRows(rows).forEach((row) => {
+      if (!row.all.n) return;
+      byName.set(row.name, row);
+      if (row.all.cash > 0.004) up.add(row.name);
+    });
+    books.set(sport, { up, byName });
+  });
+  return books;
+}
+
+function tagStackPayFill(history) {
+  tagStackPay = tagStackBooks(history);
   tagStackPayMiss = false;
-  return up;
+  return tagStackPay;
 }
 
 function tagStackPayLoad() {
@@ -183,12 +196,40 @@ function tagStackPayLoad() {
   return tagStackPayLoad.wait;
 }
 
+function tagStackName(pick) {
+  return tagStackTags(pick).join(" · ");
+}
+
+function tagStackBook(pick) {
+  if (!tagStackPay || !pick) return null;
+  const sport = tagStackSport(pick);
+  return sport ? tagStackPay.get(sport) || null : null;
+}
+
+function tagStackOf(pick) {
+  const book = tagStackBook(pick);
+  const name = pick ? tagStackName(pick) : "";
+  return book && name ? book.byName.get(name) || null : null;
+}
+
 function tagStackPays(pick) {
   if (tagStackPayMiss || !tagStackPay || !pick) return !tagStackPay;
-  const name = tagStackTags(pick).join(" · ");
+  const name = tagStackName(pick);
   if (!name) return false;
-  if (tagStackKnown && !tagStackKnown.has(name)) return true;
-  return tagStackPay.has(name);
+  const book = tagStackBook(pick);
+  return !!(book && book.up.has(name));
+}
+
+function tagStackSay(pick) {
+  const row = tagStackOf(pick);
+  if (!row || !row.all || !row.all.n) return null;
+  const sport = tagStackSport(pick);
+  const cash = row.all.cash;
+  const tone = cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat";
+  const money = typeof startMoney === "function" ? startMoney(cash) : `${cash < 0 ? "-" : cash > 0 ? "+" : ""}$${Math.abs(cash).toFixed(2)}`;
+  const bets = `${row.all.n} bet${row.all.n === 1 ? "" : "s"}`;
+  const where = sport && !row.name.endsWith(` - ${sport}`) ? ` in the ${sport}` : "";
+  return { name: row.name, cash, tone, text: `${row.name}${where} is ${money} all time on ${bets}, $5 on each` };
 }
 
 function tagStackHtml(history, min) {
@@ -226,5 +267,6 @@ tagStackRoot.tagStackRecent = tagStackRecent;
 tagStackRoot.tagStackHtml = tagStackHtml;
 tagStackRoot.tagStackEnough = TAG_ENOUGH;
 tagStackRoot.tagStackPays = tagStackPays;
+tagStackRoot.tagStackSay = tagStackSay;
 tagStackRoot.tagStackPayReady = tagStackPayReady;
 tagStackRoot.tagStackPayLoad = tagStackPayLoad;

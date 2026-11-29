@@ -68,7 +68,7 @@ def _edge(group: tuple[dict[str, Any], ...], roll: float) -> dict[str, Any] | No
         "need": round(_implied(odds), 4),
         "bet": bet,
         "ev": round(ev, 4),
-        "legs": [{"name": row["name"], "odds": int(row["odds"]), "hits": int(row["hits"]), "n": int(row["n"]), "match": row.get("match") or ""} for row in group],
+        "legs": [{"name": row["name"], "odds": int(row["odds"]), "hits": int(row["hits"]), "n": int(row["n"]), "match": row.get("match") or "", "kickoff": row.get("kickoff") or ""} for row in group],
     }
 
 
@@ -102,7 +102,7 @@ def _one(row: dict[str, Any], cache: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if not odds:
         return None
-    return {"name": str(row.get("name") or ""), "odds": odds, "match": str(row.get("match") or ""), "team": str(pack.get("team") or ""), "hits": int(pack.get("hits") or 0), "n": int(pack.get("n") or 0)}
+    return {"name": str(row.get("name") or ""), "odds": odds, "match": str(row.get("match") or ""), "kickoff": str(row.get("kickoff") or ""), "team": str(pack.get("team") or ""), "hits": int(pack.get("hits") or 0), "n": int(pack.get("n") or 0)}
 
 
 def lock_board(rows: list[dict[str, Any]], roll: float) -> dict[str, Any]:

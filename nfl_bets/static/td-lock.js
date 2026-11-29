@@ -116,19 +116,19 @@ function tdLockShow(box) {
   tdLockStyle();
   const list = box.closest(".find-list");
   const all = list && list.querySelector(".find-td-all:not(.find-td-few)");
-  const rows = all ? [...all.querySelectorAll("button[data-who]")].map((button) => ({ name: button.dataset.who, odds: Number(button.dataset.odds), match: button.dataset.match || "" })).filter((row) => row.name && row.odds) : [];
+  const rows = all ? [...all.querySelectorAll("button[data-who]")].map((button) => ({ name: button.dataset.who, odds: Number(button.dataset.odds), match: button.dataset.match || "", kickoff: button.dataset.kickoff || "" })).filter((row) => row.name && row.odds) : [];
   if (rows.length < 2) { box.replaceChildren(); return; }
   const roll = tdLockRoll();
   const key = `${roll}|` + rows.map((row) => `${row.name}|${row.odds}|${row.match}`).join(",");
   if (box.dataset.key === key && box.childElementCount) return;
   box.dataset.key = key;
   let cached = null;
-  try { cached = JSON.parse(sessionStorage.getItem(`td-lock:${key}`) || "null"); } catch (error) {}
+  try { cached = JSON.parse(sessionStorage.getItem(`td-lock-kick:${key}`) || "null"); } catch (error) {}
   if (cached && Date.now() - Number(cached.at) < 10 * 60 * 1000) { tdLockPaint(box, cached.data); return; }
   box.replaceChildren(Object.assign(document.createElement("p"), { className: "td-lock-empty", textContent: "Looking up which parlays lock in." }));
   fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "tdlock", rows, roll }) }).then((res) => res.json()).then((data) => {
     if (!box.isConnected || box.dataset.key !== key) return;
-    try { sessionStorage.setItem(`td-lock:${key}`, JSON.stringify({ at: Date.now(), data })); } catch (error) {}
+    try { sessionStorage.setItem(`td-lock-kick:${key}`, JSON.stringify({ at: Date.now(), data })); } catch (error) {}
     tdLockPaint(box, data || {});
   }).catch(() => {
     if (!box.isConnected || box.dataset.key !== key) return;
