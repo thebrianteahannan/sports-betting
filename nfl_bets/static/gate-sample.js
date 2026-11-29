@@ -32,9 +32,10 @@ function sampleShareText(pick, price, win, when) {
 
 function sampleParlayShareText(parlay, price, win, when) {
   const game = [parlay.match, when].filter(Boolean).join(" · ");
-  const legs = (parlay.bets || []).map((bet) => `${bet.label} ${samplePrice(bet.odds)}`).join("\n");
+  const legs = (parlay.bets || []).map((bet) => `${bet.show || bet.label} ${samplePrice(bet.odds)}`).join("\n");
+  const head = parlay.metal ? `Parlay of the Day — ${parlay.metalName || "parlay"}, ${(parlay.bets || []).length} legs` : "Parlay of the Day — free 4-leg (3 players + game bet)";
   return [
-    "Parlay of the Day — free 4-leg (3 players + game bet)",
+    head,
     `${price} · $5 wins $${win}.`,
     game,
     "",

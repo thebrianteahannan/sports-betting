@@ -8,6 +8,16 @@
 #desk-games .desk-games-who { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; padding: 0.35rem 0.7rem; border: 1px solid rgba(61, 255, 110, 0.85); border-radius: 8px; background: rgba(4, 16, 12, 0.95); box-shadow: 0 0 14px rgba(61, 255, 110, 0.35); color: #f4f7fb; font-family: Rajdhani, sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.99px; line-height: 24.75px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 #desk-games .desk-games-who:empty { display: none; }
 body.home-games-on #who { top: var(--home-games-top); right: 16px; bottom: auto; }
+#desk-games .desk-games-me { display: none; }
+@media (max-width: 760px) {
+  body.home-games-on #desk-games .desk-games-tabs { position: relative; z-index: 2; flex: 0 0 auto; max-width: 100%; }
+  body.home-games-on #desk-games .desk-games-me { display: flex; flex: 1 0 100%; align-items: center; justify-content: flex-end; gap: 0.45rem; min-width: 0; margin: 0; }
+  body.home-games-on #desk-games .desk-games-me .desk-games-who { width: auto; min-height: 0; margin-left: 0; max-width: min(14rem, 58%); cursor: pointer; }
+  body.home-games-on #desk-games .desk-games-mine { flex: none; width: auto; min-height: 0; margin: 0; padding: 0.15rem 0.55rem; border: 1px solid #04140c; border-radius: 999px; background: #3dff6e; box-shadow: 0 0 10px rgba(61, 255, 110, 0.45); color: #04140c; font-family: Rajdhani, sans-serif; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.35; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+  body.home-games-on #desk-games .desk-games-mine b { display: inline-block; min-width: 1.1rem; margin-left: 0.25rem; padding: 0 0.3rem; border-radius: 999px; background: #04140c; color: #3dff6e; text-align: center; }
+  body.home-games-on #who #member-profile[data-name]::before { content: none !important; display: none !important; }
+  body.home-games-on #who > .who-bets { display: none !important; }
+}
 :is(#desk-games, #rec-page, .find-start) .desk-game { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "sport match match" ". when until"; column-gap: 8px; row-gap: 3px; align-items: center; width: 100%; min-height: 0; margin: 0 0 8px; padding: 10px 12px; border: 1px solid rgba(61, 255, 110, 0.35); border-radius: 12px; background: #041018; box-shadow: none; color: #f4f7fb; font: inherit; text-align: left; text-transform: none; letter-spacing: normal; cursor: pointer; }
 :is(#desk-games, #rec-page, .find-start) .desk-game:active { border-color: #3dff6e; }
 :is(#desk-games, #rec-page, .find-start) .desk-games-tabs { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; border: 1px solid #2a3a48; border-radius: 10px; }

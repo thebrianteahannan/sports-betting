@@ -649,6 +649,36 @@ function homeGamesLeft() {
   return homeGamesList.some((game) => { const kick = Date.parse(game.kickoff || ""); return kick > now || (game.sport === "PGA" && kick > now - 5 * 24 * 60 * 60 * 1000); });
 }
 
+function homeGamesMe() {
+  const name = window.memberName || "";
+  const count = typeof saveList === "function" ? saveList().length : 0;
+  if (!name && !count) return null;
+  const row = document.createElement("span");
+  row.className = "desk-games-me";
+  if (count) {
+    const mine = document.createElement("button");
+    mine.type = "button";
+    mine.className = "desk-games-mine";
+    mine.innerHTML = `My Bets <b>${count}</b>`;
+    mine.setAttribute("aria-label", `My Bets, ${count}`);
+    mine.addEventListener("click", () => {
+      window.asking = true;
+      if (window.goFull) goFull();
+      if (window.birdMenu) birdMenu("find");
+    });
+    row.append(mine);
+  }
+  if (name) {
+    const who = document.createElement("button");
+    who.type = "button";
+    who.className = "desk-games-who";
+    who.textContent = name;
+    who.addEventListener("click", () => { const profile = document.getElementById("member-profile"); if (profile) profile.click(); });
+    row.append(who);
+  }
+  return row;
+}
+
 function startStrip(box) {
   const tab = homeGamesTab === "games" ? "games" : "rec";
   const board = homePickBoardNow();
@@ -677,6 +707,8 @@ function startStrip(box) {
     tabs.append(button);
   });
   head.append(tabs);
+  const me = homeGamesMe();
+  if (me) head.append(me);
   const gamesNow = typeof leftGames === "function" ? leftGames() : [];
   if (typeof startFilterSay === "function" && typeof startFilterPack === "function") {
     const leagues = typeof homeLeagues === "function" ? homeLeagues(box, gamesNow) : [];
@@ -754,7 +786,8 @@ function homeGamesPaint() {
   const favOn = typeof startFavOnly !== "undefined" && startFavOnly ? "f" : "";
   const peopleN = homePickBoard && (homePickBoard.people || []).length;
   const gamesPick = typeof startPickGames !== "undefined" ? [...startPickGames].sort().join(",") : "";
-  const sig = `${homeLeagueOpen}|${homeLeague}|${homeGamesTab}|${startSpan}|${gamesPick}|${startWeekLoading ? "w" : ""}|${startWeekAt}|${favOn}|${kinds}|${peopleN}|${(window.memberTeams || []).join(",")}|${homeRecs ? `${homeRecs.at}${homeRecs.loading ? "…" : ""}:${(homeRecs.picks || []).length}` : ""}|${fresh.length ? `shared:${fresh.map((item) => item.id).join(";")}` : games.map((game) => `${game.match}|${game.kickoff}`).join(";")}${left.length ? "" : `|${homeLater.at}`}`;
+  const meN = typeof saveList === "function" ? saveList().length : 0;
+  const sig = `${window.memberName || ""}|${meN}|${homeLeagueOpen}|${homeLeague}|${homeGamesTab}|${startSpan}|${gamesPick}|${startWeekLoading ? "w" : ""}|${startWeekAt}|${favOn}|${kinds}|${peopleN}|${(window.memberTeams || []).join(",")}|${homeRecs ? `${homeRecs.at}${homeRecs.loading ? "…" : ""}:${(homeRecs.picks || []).length}` : ""}|${fresh.length ? `shared:${fresh.map((item) => item.id).join(";")}` : games.map((game) => `${game.match}|${game.kickoff}`).join(";")}${left.length ? "" : `|${homeLater.at}`}`;
   if (box.dataset.sig === sig) { if (wasHidden) homeGamesWake(box); return; }
   box.dataset.sig = sig;
   if (!fresh.length && typeof startRecs === "function") { startStrip(box); homeGamesWake(box); return; }
@@ -773,7 +806,10 @@ function homeGamesPaint() {
     row.append(td);
     leagues.push(row);
   }
-  head.append(fresh.length ? said : homeGamesTabs(box, games), ...leagues);
+  head.append(fresh.length ? said : homeGamesTabs(box, games));
+  const me = homeGamesMe();
+  if (me) head.append(me);
+  head.append(...leagues);
   box.replaceChildren(head, ...(fresh.length ? fresh.map(homeSharedRow) : homeGamesTab === "rec" ? homeRecRows(games, box) : homeGameRows(games, box)));
   if (homeGamesTab === "rec" && typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
   homeGamesWake(box);

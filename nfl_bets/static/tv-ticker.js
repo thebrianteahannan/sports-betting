@@ -47,65 +47,46 @@ function tvTickCardHtml(pick, guest) {
     const hit = pool[at];
     return rows.findIndex((bet) => bet === hit || (`${bet.label}|${bet.odds}` === `${hit.label}|${hit.odds}`));
   })();
-  const legs = isParlay ? `<ul class="gate-sample-legs">${pick.bets.map((bet, at) => `<li><span class="gate-sample-role">${at === juiceAt || /anytime|touchdown|goal/i.test(`${bet.rung || ""} ${bet.label || ""}`) ? "Pays" : "Anchor"}</span><span class="gate-sample-leg">${esc(bet.label)}</span><b>${esc(Number(bet.odds) > 0 ? `+${bet.odds}` : String(bet.odds))}</b></li>`).join("")}</ul>` : "";
+  const metal = !!pick.metal;
+  const legParts = (bet, at) => {
+    if (!metal) return { role: at === juiceAt || /anytime|touchdown|goal/i.test(`${bet.rung || ""} ${bet.label || ""}`) ? "Pays" : "Anchor", leg: bet.show || bet.label };
+    const raw = String(bet.show || bet.label || "").replace(/\s+/g, " ").trim();
+    const team = raw.match(/^(.*?)\s+(?:alternate|alt)\s+total[^:]*:\s*(over|under)\s*\(?([\d.]+)\)?/i);
+    if (!team) return { role: "", leg: raw };
+    const name = team[1].replace(/^[A-Z]{2,3}\s+/, "").trim();
+    return { role: `${team[2]} ${team[3]}`, leg: name ? `${name} total` : team[1] };
+  };
+  const legs = isParlay ? `<ul class="gate-sample-legs">${pick.bets.map((bet, at) => { const part = legParts(bet, at); return `<li>${part.role ? `<span class="gate-sample-role">${esc(part.role)}</span>` : ""}<span class="gate-sample-leg">${esc(part.leg)}</span><b>${esc(Number(bet.odds) > 0 ? `+${bet.odds}` : String(bet.odds))}</b></li>`; }).join("")}</ul>` : "";
   const head = isParlay ? "Parlay of the Day" : "Today's free pick";
-  const bet = isParlay ? `4-leg · 3 players + game bet <b>${esc(price)}</b>` : `${esc(pick.label)} <b>${esc(price)}</b>`;
+  const bet = metal ? `${esc(pick.metalName || "Parlay")} · ${pick.bets.length} ${pick.bets.length === 1 ? "leg" : "legs"} <b>${esc(price)}</b>` : isParlay ? `4-leg · 3 players + game bet <b>${esc(price)}</b>` : `${esc(pick.label)} <b>${esc(price)}</b>`;
   return `<div class="tv-tick-stack"><div class="tv-tick-card">${betIt}<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${bet}</p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${legs}<p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 wins $${win}.</p>${acts}</div>${more}</div>`;
 }
 
-function tvTickHit(board, pick) {
-  const match = pick.match || pick.game || "";
-  const people = (board && board.people) || [];
-  const index = typeof legBoostFind === "function" ? legBoostFind(people) : new Map();
-  const keyed = index.get(`${pick.label}|${pick.market || ""}|${match}`);
-  if (keyed) return keyed;
-  const soft = [...index.values()].find((row) => row.bet.label === pick.label && row.bet.match === match);
-  if (soft) return soft;
-  let found = null;
-  people.some((person) => (person.bets || []).some((bet) => {
-    if (bet.label !== pick.label || (match && bet.match !== match)) return false;
-    if (pick.market && bet.market !== pick.market) return false;
-    found = { person, bet };
-    return true;
-  }));
-  return found;
-}
-
-function tvTickBet(pick) {
-  if (!pick) return;
-  const rows = Array.isArray(pick.bets) && pick.bets.length
-    ? pick.bets.map((bet) => ({ ...bet, match: bet.match || bet.game || pick.match, market: bet.market || "" }))
-    : [pick];
-  window.asking = true;
-  if (window.goFull) goFull();
-  if (window.birdMenu) birdMenu("find");
-  let tries = 0;
-  const wait = setInterval(() => {
-    const board = document.querySelector("#desk-glass-in .find-board"), give = ++tries > 80;
-    if (!give && (!board || !(board.people || []).length)) return;
-    const hits = rows.map((row) => tvTickHit(board, row)).filter(Boolean);
-    if (hits.length < rows.length && !give) return;
-    clearInterval(wait);
-    if (!hits.length) { tvTickOpen(pick); return; }
-    if (parlayLeg.size && typeof saveNew === "function") saveNew();
-    if (typeof betFromSay === "function") betFromSay(Array.isArray(pick.bets) && pick.bets.length ? "Parlay of the Day" : "Today's free pick", true);
-    hits.forEach(({ person, bet }) => {
-      if (typeof legSwapAdd === "function") legSwapAdd(person && person.kind === "player" ? person : null, bet);
-      else {
-        parlayLeg.set(parlayKey(bet), bet);
-        if (person && person.kind === "player" && !parlayPick.has(person.key)) parlayPick.set(person.key, person);
-      }
-    });
-    if (typeof trayRoster === "function") trayRoster();
-    window.saveGone = false;
-    window.saveShut = false;
-    try { localStorage.setItem("savedShut", "0"); } catch (error) {}
-    if (typeof saveNow === "function") saveNow();
-    if (typeof paintParlay === "function") paintParlay();
-    document.querySelectorAll(".find-tray.find-shut").forEach((tray) => { const fold = tray.querySelector(".find-fold"); if (fold) fold.click(); });
-    const glass = document.getElementById("desk-glass-in");
-    if (glass) glass.scrollTop = 0;
-  }, 150);
+function tvTickBet(pick, button) {
+  if (!pick || typeof startRandomAdd !== "function") return;
+  const rows = (Array.isArray(pick.bets) && pick.bets.length ? pick.bets : [pick]).map((row) => ({
+    label: row.label,
+    odds: row.odds,
+    market: row.market || "",
+    match: row.match || row.game || pick.match || pick.open || "",
+    who: row.who || "",
+    kickoff: row.kickoff || pick.kickoff || "",
+  })).filter((row) => row.label);
+  if (!rows.length) return;
+  const want = rows.map((row) => row.label).sort().join("~");
+  const already = typeof saveList === "function" && saveList().some((row) => (row.legs || []).map((leg) => leg.label).sort().join("~") === want);
+  if (already) {
+    if (button) { button.textContent = "Added"; button.classList.add("on"); button.setAttribute("aria-label", "Added to My Bets"); }
+    return;
+  }
+  const board = document.querySelector(".find-board") || { people: [] };
+  const legs = rows.map((row) => (typeof recParlayHit === "function"
+    ? recParlayHit(board, row)
+    : { person: { key: String(row.label).toLowerCase(), name: row.who || row.label, bets: [] }, bet: row })).filter((leg) => leg && leg.bet && leg.bet.label);
+  if (!legs.length) return;
+  if (typeof betFromSay === "function") betFromSay(rows.length > 1 ? "Parlay of the Day" : "Today's free pick", true);
+  if (!startRandomAdd(board, legs, 5, true)) return;
+  if (button) { button.textContent = "Added"; button.classList.add("on"); button.setAttribute("aria-label", "Added to My Bets"); }
 }
 
 function tvTickMetKey() {
@@ -228,7 +209,8 @@ function tvTickBox() {
       sampleShare(payload).then((state) => { if (window.sampleShareMark) sampleShareMark(share, state); });
       return;
     }
-    if (event.target.closest("[data-tick-bet]") && payload) { event.stopPropagation(); tvTickBet(payload); return; }
+    const bet = event.target.closest("[data-tick-bet]");
+    if (bet && payload) { event.stopPropagation(); tvTickBet(payload, bet); return; }
     if (event.target.closest("[data-tick-find]")) { event.stopPropagation(); tvTickFind(); return; }
     const open = event.target.closest("[data-tick-open]");
     if (open && payload) { event.stopPropagation(); tvTickOpen(payload); return; }
@@ -243,30 +225,34 @@ function tvTickBox() {
 }
 
 function tvTickOpen(pick) {
-  const leg = `${pick.label}|${pick.market || ""}`;
+  const legs = (Array.isArray(pick.bets) && pick.bets.length ? pick.bets : [pick]).map((bet) => `${bet.label || ""}|${bet.market || ""}`).filter((key) => !key.startsWith("|"));
+  const game = pick.open || pick.match || "";
   window.asking = true;
   if (window.goFull) goFull();
   if (window.birdMenu) birdMenu("find");
-  let tries = 0, opened = false;
+  let tries = 0, opened = false, parked = false;
   const wait = setInterval(() => {
-    if (++tries > 120) { clearInterval(wait); console.log("[tv-ticker] could not open the pick", pick.match); return; }
-    const board = document.querySelector(".find-board");
+    if (++tries > 80) { clearInterval(wait); if (!opened) console.log("[tv-ticker] could not open the pick", game); return; }
+    const board = document.querySelector("#desk-glass-in .find-board");
     if (!board) return;
     if (!opened) {
-      const hit = [...board.querySelectorAll(".find-games button")].find((node) => node.textContent.startsWith(pick.match));
-      if (hit) { opened = true; hit.click(); }
-      return;
+      const hit = [...board.querySelectorAll(".find-games button")].find((node) => game && node.textContent.startsWith(game));
+      if (!hit) return;
+      opened = true;
+      hit.click();
     }
-    const rowOf = () => [...board.querySelectorAll(".find-match > .find-bets .find-script-leg")].find((node) => `${node.dataset.label}|${node.dataset.market}` === leg);
-    const box = board.querySelector(".find-match > .find-bets");
-    if (!box || (!rowOf() && tries < 80)) return;
+    const match = board.querySelector(".find-teams .find-match");
+    if (!match) return;
+    if (!parked) {
+      parked = true;
+      match.style.scrollMarginTop = "5.5rem";
+      if (typeof gameScrollTo === "function") gameScrollTo(match); else match.scrollIntoView({ block: "start" });
+    }
+    const box = match.querySelector(":scope > .find-bets");
+    if (!box) return;
     clearInterval(wait);
-    if (typeof scriptRecJump === "function") scriptRecJump(box.parentElement, (info) => String(info.legs || "").split("||").includes(leg)); else box.open = true;
-    setTimeout(() => {
-      const row = [...board.querySelectorAll(".find-match > .find-bets .find-script-leg")].find((node) => node.getClientRects().length && `${node.dataset.label}|${node.dataset.market}` === leg) || board.querySelector(".find-match > .find-bets");
-      if (!row) return;
-      row.classList.add("find-flash"); setTimeout(() => row.classList.remove("find-flash"), 4400);
-    }, 900);
+    if (typeof scriptRecJump === "function") scriptRecJump(match, (info) => legs.some((leg) => String(info.legs || "").split("||").includes(leg)));
+    else { box.open = true; box.style.scrollMarginTop = "5.5rem"; if (typeof gameScrollTo === "function") gameScrollTo(box); }
   }, 150);
 }
 
@@ -293,9 +279,82 @@ function tvTickPaintCards(force) {
   tvTickDots();
 }
 
+function tvTickMetalRow() {
+  if (typeof recParlayBuild !== "function") return null;
+  let built = null;
+  try { built = recParlayBuild({ people: [] }); } catch (error) { return null; }
+  const rows = (built && built.rows) || [];
+  return rows.find((row) => row.place === "golden") || rows.find((row) => row.place === "silver") || rows.find((row) => row.place === "bronze") || null;
+}
+
+function tvTickFromMetal(row) {
+  const names = { golden: "Golden parlay", silver: "Silver parlay", bronze: "Bronze parlay" };
+  const games = [...new Set(row.legs.map((leg) => String((leg.pick && leg.pick.match) || "")).filter(Boolean))];
+  const kicks = row.legs.map((leg) => Date.parse((leg.pick && leg.pick.kickoff) || "")).filter(Number.isFinite).sort((a, b) => a - b);
+  const gap = Number(row.gap);
+  const need = row.need == null ? "" : `${(row.need * 100).toFixed(1)}%`;
+  const ours = row.ours == null ? "" : `${(row.ours * 100).toFixed(1)}%`;
+  const how = Number.isFinite(gap) && need && ours
+    ? `We have it at ${ours}, ${Math.abs(gap).toFixed(1)} points ${gap > 0 ? "over" : "short of"} the ${need} this price has to hit.`
+    : (row.read || "");
+  return {
+    metal: row.place,
+    metalName: names[row.place] || "Parlay",
+    match: games.length === 1 ? games[0] : (typeof gameShortList === "function" ? gameShortList(games.map((match) => ({ match }))) : games.join(", ")),
+    open: games[0] || "",
+    kickoff: kicks.length ? new Date(kicks[0]).toISOString() : "",
+    odds: row.price,
+    how,
+    bets: row.legs.map((leg) => ({
+      label: leg.pick.label,
+      show: typeof homeRecTitle === "function" ? homeRecTitle(leg.pick) : (leg.pick.label || ""),
+      who: leg.pick.who || "",
+      text: leg.pick.text || "",
+      odds: leg.pick.odds,
+      market: leg.pick.market || "",
+      match: leg.pick.match || "",
+    })),
+  };
+}
+
+function tvTickMetalWatch() {
+  if (tvTick.metalWatch) return;
+  tvTick.metalWatch = true;
+  let tries = 0;
+  let stratsReady = false;
+  const step = async () => {
+    if (++tries > 40) return;
+    if (!(typeof homeRecs !== "undefined" && homeRecs && (homeRecs.picks || []).length) && typeof homeRecsLoad === "function") { try { homeRecsLoad(); } catch (error) {} }
+    if (!stratsReady && typeof gameStackData === "function" && typeof recParlayStrategies === "function") {
+      try {
+        const data = await gameStackData();
+        if (data && data.found) recParlayStrats = recParlayStrategies(data);
+      } catch (error) { /* the player parlays still count */ }
+      stratsReady = true;
+    }
+    const picks = typeof homeRecs !== "undefined" && homeRecs && Array.isArray(homeRecs.picks) ? homeRecs.picks : [];
+    const ready = picks.length && !homeRecs.loading;
+    const row = ready ? tvTickMetalRow() : null;
+    if (row) {
+      const card = tvTickFromMetal(row);
+      const key = card && `${card.metal}|${card.bets.map((bet) => bet.label).join("~")}`;
+      if (card && key && tvTick.metalKey !== key && Number.isFinite(Number(card.odds))) {
+        tvTick.metalKey = key;
+        tvTick.parlay = card;
+        tvTick.cardsOn = false;
+        tvTickPaintCards(true);
+        tvTickDots();
+      }
+    }
+    if (ready && stratsReady) return;
+    setTimeout(step, 600);
+  };
+  step();
+}
+
 async function tvTickLoad() {
   if (tvTick.loading) return;
-  if (tvTick.pick || tvTick.parlay) { tvTickPaintCards(); return; }
+  if (tvTick.pick || tvTick.parlay) { tvTickPaintCards(); tvTickMetalWatch(); return; }
   tvTick.loading = true;
   try {
     const res = await fetch("/api/sample", { cache: "no-store" });
@@ -303,9 +362,10 @@ async function tvTickLoad() {
     const parlay = data && data.parlay, single = data && data.pick;
     tvTick.parlay = parlay && Array.isArray(parlay.bets) && parlay.bets.length && Number.isFinite(Number(parlay.odds)) ? parlay : null;
     tvTick.pick = single && Number.isFinite(Number(single.odds)) ? single : null;
-    if (!tvTick.parlay && !tvTick.pick) return;
+    if (!tvTick.parlay && !tvTick.pick) { tvTickMetalWatch(); return; }
     tvTick.cardsOn = false;
     tvTickPaintCards(true);
+    tvTickMetalWatch();
   } catch (error) { console.log("[tv-ticker] could not load tonight's pick", error); } finally { tvTick.loading = false; }
 }
 
