@@ -740,7 +740,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === "/api/fantasy/matchups") {
         try {
-          sendJson(res, await require("./fantasy-api").matchups(body || {}));
+          sendJson(res, await require("./fantasy-api").matchups(body || {}, await board().catch(() => ({}))));
         } catch (error) {
           sendJson(res, { error: String((error && error.message) || error) }, 400);
         }

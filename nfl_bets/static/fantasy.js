@@ -247,14 +247,63 @@ async function fantasyAskMatchups() {
 }
 
 let fantasyRootWhen = "";
+let fantasyRootTab = "for";
+let fantasyRootZoom = 0;
+const ROOT_ORDER = ["pass_yd", "rush_yd", "rec", "rec_yd", "pass_td", "rush_td", "rec_td"];
+const ROOT_VOLUME = new Set(["pass_yd", "rush_yd", "rec", "rec_yd"]);
+function fantasyRootRepaint() {
+  const open = !!document.querySelector(".fantasy-root[open]");
+  const live = fantasyBoard();
+  if (live) paintFantasy(live);
+  if (open) {
+    const fold = document.querySelector(".fantasy-root");
+    if (fold) fold.open = true;
+  }
+}
+function fantasyRootNum(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "";
+  if (Math.abs(n - Math.round(n)) < 0.05) return String(Math.round(n));
+  return n.toFixed(1);
+}
+function fantasyRootSay(row) {
+  const n = fantasyRootNum(row.amount);
+  if (!n || n === "0") return "";
+  const one = n === "1";
+  const word = {
+    rec: one ? "catch" : "catches",
+    rec_yd: "rec yds",
+    rush_yd: "rush yds",
+    pass_yd: "pass yds",
+    pass_td: one ? "pass TD" : "pass TDs",
+    rush_td: one ? "rush TD" : "rush TDs",
+    rec_td: one ? "rec TD" : "rec TDs",
+  }[row.key] || "";
+  return word ? `${n} ${word}` : "";
+}
+function fantasyRootBits(lines, zoom) {
+  const rows = (lines || []).filter((row) => row && row.key);
+  if (!zoom || !rows.length) return [];
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  let keys;
+  if (zoom === 1) {
+    if (byKey.has("pass_yd")) keys = ["pass_yd"];
+    else if (byKey.has("rec")) keys = ["rec"];
+    else if (byKey.has("rush_yd")) keys = ["rush_yd"];
+    else keys = [];
+  } else if (zoom === 2) keys = ROOT_ORDER.filter((key) => ROOT_VOLUME.has(key) && byKey.has(key));
+  else keys = ROOT_ORDER.filter((key) => byKey.has(key));
+  return keys.map((key) => fantasyRootSay(byKey.get(key))).filter(Boolean);
+}
 function fantasyRootingLists() {
   const add = (bag, player, league) => {
     if (!player || !player.id || !player.name) return;
-    const hit = bag.get(player.id) || { id: player.id, name: player.name, team: player.team || "", out: !!player.out, when: player.when || "", kick: Number(player.kick) || 0, leagues: [] };
+    const hit = bag.get(player.id) || { id: player.id, name: player.name, team: player.team || "", out: !!player.out, when: player.when || "", kick: Number(player.kick) || 0, leagues: [], lines: [] };
     if (player.out) hit.out = true;
     if (player.when && !hit.when) hit.when = player.when;
     if (player.kick && !hit.kick) hit.kick = Number(player.kick) || 0;
     if (league && !hit.leagues.includes(league)) hit.leagues.push(league);
+    if (Array.isArray(player.lines) && player.lines.length && !hit.lines.length) hit.lines = player.lines;
     bag.set(player.id, hit);
   };
   const mine = new Map();
@@ -279,6 +328,7 @@ function fantasyRootingLists() {
       kick: player.kick || other.kick || 0,
       forLeagues: player.leagues,
       againstLeagues: other.leagues,
+      lines: (player.lines && player.lines.length) ? player.lines : (other.lines || []),
     });
   });
   both.sort((a, b) => (b.forLeagues.length + b.againstLeagues.length) - (a.forLeagues.length + a.againstLeagues.length) || a.name.localeCompare(b.name));
@@ -325,68 +375,87 @@ function fantasyRootingBlock() {
     btn.addEventListener("click", () => {
       if (fantasyRootWhen === when) return;
       fantasyRootWhen = when;
-      const live = fantasyBoard();
-      const open = !!document.querySelector(".fantasy-root[open]");
-      if (live) paintFantasy(live);
-      if (open) {
-        const fold = document.querySelector(".fantasy-root");
-        if (fold) fold.open = true;
-      }
+      fantasyRootRepaint();
     });
     times.append(btn);
   });
   box.append(times);
-  const column = (title, tone, people) => {
-    const col = document.createElement("section");
-    col.className = tone;
-    const head = document.createElement("h3");
-    head.textContent = title;
-    col.append(head);
-    const shown = pick(people);
-    if (!shown.length) {
-      const none = document.createElement("p");
-      none.className = "fantasy-root-none";
-      none.textContent = fantasyRootWhen ? `None at ${fantasyRootWhen}.` : "None this week.";
-      col.append(none);
-      return col;
-    }
+  const bar = document.createElement("div");
+  bar.className = "fantasy-zoom fantasy-root-zoom";
+  const less = document.createElement("span");
+  less.textContent = "Less";
+  const more = document.createElement("span");
+  more.textContent = "More";
+  const range = document.createElement("input");
+  range.type = "range";
+  range.min = "0";
+  range.max = "3";
+  range.step = "1";
+  range.value = String(fantasyRootZoom);
+  range.setAttribute("aria-label", "Show the catches, yards, and touchdowns Vegas expects");
+  range.addEventListener("input", () => {
+    fantasyRootZoom = Math.max(0, Math.min(3, Math.round(Number(range.value) || 0)));
+    document.querySelectorAll(".fantasy-board").forEach((node) => { node.dataset.rootZoom = String(fantasyRootZoom); });
+  });
+  bar.append(less, range, more);
+  if (typeof rowSlide === "function") rowSlide(range);
+  box.append(bar);
+  const tabs = document.createElement("div");
+  tabs.className = "fantasy-root-tabs";
+  [["for", "Rooting for"], ["against", "Rooting against"], ["both", "Rooting both ways"]].forEach(([id, label]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `fantasy-root-tab ${id}${fantasyRootTab === id ? " on" : ""}`;
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", String(fantasyRootTab === id));
+    btn.addEventListener("click", () => {
+      if (fantasyRootTab === id) return;
+      fantasyRootTab = id;
+      fantasyRootRepaint();
+    });
+    tabs.append(btn);
+  });
+  box.append(tabs);
+  const tab = fantasyRootTab === "against" || fantasyRootTab === "both" ? fantasyRootTab : "for";
+  const people = tab === "against" ? root.against : tab === "both" ? root.both : root.for;
+  const col = document.createElement("section");
+  col.className = tab;
+  const shown = pick(people);
+  if (!shown.length) {
+    const none = document.createElement("p");
+    none.className = "fantasy-root-none";
+    none.textContent = fantasyRootWhen ? `None at ${fantasyRootWhen}.` : "None this week.";
+    col.append(none);
+  } else {
     const list = document.createElement("ul");
     shown.forEach((player) => {
       const item = document.createElement("li");
-      const n = player.leagues.length;
       const team = player.team ? ` · ${player.team}` : "";
       const sitting = player.out ? " · Out" : "";
-      item.textContent = `${player.name}${team}${sitting} · ${n} ${n === 1 ? "league" : "leagues"}`;
-      item.title = player.leagues.join(", ");
+      const name = document.createElement("span");
+      if (tab === "both") {
+        const say = (n) => `${n} ${n === 1 ? "league" : "leagues"}`;
+        name.textContent = `${player.name}${team}${sitting} · for ${say(player.forLeagues.length)}, against ${say(player.againstLeagues.length)}`;
+        item.title = `For: ${player.forLeagues.join(", ")}. Against: ${player.againstLeagues.join(", ")}.`;
+      } else {
+        const n = player.leagues.length;
+        name.textContent = `${player.name}${team}${sitting} · ${n} ${n === 1 ? "league" : "leagues"}`;
+        item.title = player.leagues.join(", ");
+      }
+      item.append(name);
+      [1, 2, 3].forEach((zoom) => {
+        const bits = fantasyRootBits(player.lines, zoom);
+        if (!bits.length) return;
+        const line = document.createElement("span");
+        line.className = `fantasy-root-line z${zoom}`;
+        line.textContent = bits.join(" · ");
+        item.append(line);
+      });
       list.append(item);
     });
     col.append(list);
-    return col;
-  };
-  const split = (people) => {
-    const shown = pick(people);
-    if (!shown.length) return null;
-    const col = document.createElement("section");
-    col.className = "both";
-    const head = document.createElement("h3");
-    head.textContent = "Both ways";
-    col.append(head);
-    const list = document.createElement("ul");
-    shown.forEach((player) => {
-      const item = document.createElement("li");
-      const team = player.team ? ` · ${player.team}` : "";
-      const sitting = player.out ? " · Out" : "";
-      const say = (n) => `${n} ${n === 1 ? "league" : "leagues"}`;
-      item.textContent = `${player.name}${team}${sitting} · for ${say(player.forLeagues.length)}, against ${say(player.againstLeagues.length)}`;
-      item.title = `For: ${player.forLeagues.join(", ")}. Against: ${player.againstLeagues.join(", ")}.`;
-      list.append(item);
-    });
-    col.append(list);
-    return col;
-  };
-  box.append(column("Rooting for", "for", root.for), column("Rooting against", "against", root.against));
-  const both = split(root.both);
-  if (both) box.append(both);
+  }
+  box.append(col);
   return box;
 }
 
@@ -937,6 +1006,7 @@ function paintFantasy(keep, opts) {
   board.replaceChildren();
   board.dataset.fantasyZoom = String(fantasyZoom);
   board.dataset.matchZoom = String(fantasyMatchZoom);
+  board.dataset.rootZoom = String(fantasyRootZoom);
   fantasyHead(board);
 
   if (opts && opts.loading) {

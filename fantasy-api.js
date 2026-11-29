@@ -564,6 +564,7 @@ function clearCaches() {
   projCache = { key: "", at: 0, data: null };
   statsCache = { key: "", at: 0, data: null };
   ownCache = { key: "", at: 0, data: null };
+  vegasPeopleCache = { at: 0, people: null };
 }
 
 function benchCanFill(slot, holder, scored, startIds) {
@@ -978,6 +979,41 @@ function playoffOdds(rosters, mineId, league) {
   return { record, playoff: Math.round(Math.min(99, Math.max(1, (made / trials) * 100))) };
 }
 
+const LINE_SCORE = { pass_yd: 0.04, pass_td: 4, rush_yd: 0.1, rush_td: 6, rec: 1, rec_yd: 0.1, rec_td: 6 };
+let vegasPeopleCache = { at: 0, people: null };
+
+function vegasLine(person, pos) {
+  const marked = projectPlayer(person || { bets: [] }, LINE_SCORE, pos);
+  return (marked.stats || [])
+    .filter((row) => row && row.have && Number(row.amount) > 0.04)
+    .map((row) => ({ key: row.key, amount: row.amount }));
+}
+
+function stampLines(list, people) {
+  (list || []).forEach((player) => {
+    const person = findPerson(people, player.name);
+    if (!person) return;
+    const lines = vegasLine(person, player.pos);
+    if (lines.length) player.lines = lines;
+  });
+}
+
+async function loadVegasPeople(board) {
+  if (vegasPeopleCache.people && Date.now() - vegasPeopleCache.at < 5 * 60 * 1000) return vegasPeopleCache.people;
+  const peopleBook = await require("./choose-api").chooseBet({ list: "lookup", when: "slate", sports: ["NFL"] }, board || {}).catch(() => null);
+  const games = peopleBook && peopleBook.pack === 1 && Array.isArray(peopleBook.games) ? peopleBook.games : null;
+  const people = ((peopleBook && peopleBook.people) || []).filter((person) => person.kind === "player").map((person) => ({
+    name: person.name,
+    bets: (person.bets || []).map((bet) => {
+      if (!games || !Array.isArray(bet)) return bet;
+      const game = games[bet[2]] || ["", "", ""];
+      return { label: bet[0], odds: bet[1], match: game[0], sport: game[1], kickoff: game[2], market: bet[3] || "" };
+    }),
+  }));
+  if (people.length) vegasPeopleCache = { at: Date.now(), people };
+  return people;
+}
+
 function sideNames(ids, map, kicks) {
   const seen = new Set();
   const out = [];
@@ -1006,7 +1042,7 @@ function sideNames(ids, map, kicks) {
 
 let matchupCache = { key: "", at: 0, data: null };
 
-async function matchups(body) {
+async function matchups(body, board) {
   const state = await nflState();
   const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
   const week = fantasyWeek(state) || null;
@@ -1020,6 +1056,7 @@ async function matchups(body) {
   const names = live ? await loadPlayers().catch(() => ({})) : {};
   const weekInfo = live ? await loadNflWeek(week).catch(() => null) : null;
   const kicks = weekInfo && weekInfo.kick;
+  const people = live ? await loadVegasPeople(board) : [];
   const rows = await mapPool(leagues, 3, async (league) => {
     if (league.status !== "in_season" || !week) {
       return { league_id: league.league_id, name: league.name, skip: true };
@@ -1044,6 +1081,10 @@ async function matchups(body) {
       const scoring = (settings && settings.scoring_settings) || {};
       const me = sideScore(mineGame, scoring, projections, stats);
       const them = sideScore(oppGame, scoring, projections, stats);
+      const rootFor = sideNames(mineGame.starters, names, kicks);
+      const rootAgainst = sideNames(oppGame.starters, names, kicks);
+      stampLines(rootFor, people);
+      stampLines(rootAgainst, people);
       return {
         league_id: league.league_id,
         name: league.name,
@@ -1053,8 +1094,8 @@ async function matchups(body) {
         oppPts: them.pts,
         oppProj: them.proj,
         win: winPct(me.proj, them.proj),
-        rootFor: sideNames(mineGame.starters, names, kicks),
-        rootAgainst: sideNames(oppGame.starters, names, kicks),
+        rootFor,
+        rootAgainst,
         ...season,
       };
     } catch (error) {
