@@ -86,6 +86,27 @@ function liveTotalNow(game, pick) {
   return away + home;
 }
 
+function liveSit(game, pick) {
+  const frac = liveFrac(game);
+  if (frac === null || frac >= 1) return "";
+  const want = liveFold(pick.who);
+  let row = null;
+  (game.teams || []).some((team) => (team.groups || []).some((group) => (group.rows || []).some((one) => {
+    if (liveFold(one.name) !== want) return false;
+    row = one;
+    return true;
+  })));
+  const off = row && !row.on ? Math.round(Number(row.off) || 0) : 0;
+  if (off < 3) return "";
+  const blowout = /blowout/.test((liveScript(game, pick, frac).why) || "");
+  if (!blowout && off < 8) return "";
+  const side = liveSideOf(game, pick);
+  const away = Number(game.away.score) || 0, home = Number(game.home.score) || 0, gap = Math.abs(home - away);
+  const ahead = side && gap > 0 && (side === "home") === (home > away);
+  const lead = blowout && gap ? (ahead ? `, up ${gap}` : `, down ${gap}`) : "";
+  return `off ${off} min${lead}`;
+}
+
 function liveLegState(game, pick) {
   const spread = /spread/i.test(pick.market || "") && pick.label.match(/\(([+-]?\d+(?:\.\d+)?)\)/);
   if (spread) return liveSpread(game, pick, Number(spread[1]));
@@ -96,7 +117,9 @@ function liveLegState(game, pick) {
   const goal = pick.under ? pick.need : pick.plus ? pick.need : Math.floor(pick.need) + 1;
   const state = pick.under ? (now > pick.need ? "lost" : game.final ? "hit" : "") : now >= goal ? "hit" : game.final ? "lost" : "";
   const pace = state ? null : livePace(game, pick, now, goal);
-  return { state, say: pick.under ? `${now}, stays under ${pick.need}` : `${now} of ${goal}`, level: pace ? pace.level : "", tip: pace ? pace.tip : "" };
+  const sit = state ? "" : liveSit(game, pick);
+  const count = pick.under ? `${now}, stays under ${pick.need}` : `${now} of ${goal}`;
+  return { state, say: sit ? `${count} · ${sit}` : count, level: pace ? pace.level : "", tip: pace ? pace.tip : "" };
 }
 
 function liveParlayCount(legs, games) {

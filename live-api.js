@@ -40,6 +40,47 @@ function boxOf(data) {
   }));
 }
 
+const LIVE_LEN = { NBA: [4, 720], WNBA: [4, 600], NFL: [4, 900], NHL: [3, 1200] };
+const LIVE_OT = { NBA: 300, WNBA: 300, NFL: 600, NHL: 300 };
+
+function playedAt(sport, period, left) {
+  const reg = LIVE_LEN[sport];
+  if (!reg || !period || left == null || left < 0) return null;
+  const [count, secs] = reg;
+  if (period <= count) return (period - 1) * secs + (secs - Math.min(secs, left));
+  const ot = LIVE_OT[sport] || 300;
+  return count * secs + (period - count - 1) * ot + (ot - Math.min(ot, left));
+}
+
+function clockLeft(clock) {
+  const text = clock && (clock.displayValue || clock);
+  const hit = String(text || "").match(/(\d+):(\d{2})/);
+  return hit ? Number(hit[1]) * 60 + Number(hit[2]) : null;
+}
+
+function markOff(sport, data, teams, period, left) {
+  const now = playedAt(sport, period, left);
+  if (now == null) return;
+  const seen = new Map();
+  (data.plays || []).forEach((play) => {
+    const at = playedAt(sport, Number((play.period || {}).number) || 0, clockLeft(play.clock));
+    if (at == null) return;
+    (play.participants || []).forEach((one) => {
+      const id = String((one.athlete || {}).id || "");
+      if (!id) return;
+      const prev = seen.get(id);
+      if (prev == null || at > prev) seen.set(id, at);
+    });
+  });
+  teams.forEach((team) => team.groups.forEach((group) => group.rows.forEach((row) => {
+    if (row.on || !row.id) return;
+    const at = seen.get(row.id);
+    if (at == null || now < at) return;
+    const mins = Math.round((now - at) / 60);
+    if (mins >= 1) row.off = mins;
+  })));
+}
+
 function inPlay(data, teams) {
   const rows = teams.flatMap((team) => team.groups.flatMap((group) => group.rows));
   if (rows.some((row) => row.on)) return;
@@ -76,7 +117,7 @@ async function liveBoard(all) {
     else if (type.state === "pre" && Date.parse(ev.date || "") - now < 12 * 3600000) next.push(row);
   }));
   await Promise.all([...live, ...done].map(async (row) => {
-    try { const data = await json(`${BASE}/${row.path}/summary?event=${row.id}`, row.final ? 600000 : KEEP); row.teams = boxOf(data); if (!row.final) inPlay(data, row.teams); row.hurt = hurtOf(data, row.when); if (!row.last) row.last = lastPlay(data); } catch (error) { row.teams = []; }
+    try { const data = await json(`${BASE}/${row.path}/summary?event=${row.id}`, row.final ? 600000 : KEEP); row.teams = boxOf(data); if (!row.final) { inPlay(data, row.teams); markOff(row.sport, data, row.teams, row.period, row.left); } row.hurt = hurtOf(data, row.when); if (!row.last) row.last = lastPlay(data); } catch (error) { row.teams = []; }
   }));
   [...live, ...next, ...done].forEach((row) => { delete row.path; });
   [next, done].forEach((list) => list.sort((a, b) => Date.parse(a.when) - Date.parse(b.when)));
