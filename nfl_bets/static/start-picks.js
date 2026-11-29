@@ -1239,7 +1239,7 @@ function startRecRecord() {
     const enoughN = typeof tagStackEnough === "number" ? tagStackEnough : 8;
     const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tagged, startTagEnough ? enoughN : 0) : "";
     const leagueChips = tagLeagues.length > 1 ? ["", ...tagLeagues].map((name) => `<button type="button" class="desk-games-league${name === startTagLeague ? " on" : ""}" data-tag-league="${escHtml(name)}" aria-pressed="${name === startTagLeague}">${escHtml(name || "All")}</button>`).join("") : "";
-    const enoughChip = `<button type="button" class="desk-games-league${startTagEnough ? " on" : ""}" data-tag-enough aria-pressed="${startTagEnough}">${enoughN} or more</button>`;
+    const enoughChip = `<button type="button" class="desk-games-league${startTagEnough ? " on" : ""}" data-tag-enough aria-pressed="${startTagEnough}">${enoughN} bets or more</button>`;
     const leagueBar = `<span class="desk-games-leagues">${leagueChips}${enoughChip}</span>`;
     const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div>`;
     const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
