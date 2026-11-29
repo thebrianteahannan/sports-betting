@@ -122,10 +122,17 @@ def _join(names: list[str]) -> str:
     return ", ".join(names[:-1]) + f", and {names[-1]}"
 
 
+def _rate(now: list[dict[str, Any]], last: list[dict[str, Any]]) -> tuple[int, int]:
+    games = list(now) if len(now) >= 5 else (list(now) + list(last))[:10]
+    qb = any(float(game.get("pass") or 0) >= 100 for game in games)
+    hits = sum(1 for game in games if (game.get("rush") or 0) > 0) if qb else sum(1 for game in games if game.get("td"))
+    return hits, len(games)
+
+
 def _player(name: str, cache: dict[str, Any]) -> dict[str, Any] | None:
     bag = cache.setdefault("players", {})
     saved = bag.get(name)
-    if isinstance(saved, dict) and saved.get("year") == _season() and time() - float(saved.get("at") or 0) < _TTL and saved.get("recent") is not None:
+    if isinstance(saved, dict) and saved.get("year") == _season() and time() - float(saved.get("at") or 0) < _TTL and saved.get("recent") is not None and saved.get("n") is not None:
         return saved
     try:
         data = get_json(f"https://site.web.api.espn.com/apis/common/v3/search?query={quote(name)}&limit=5&type=player", referer=_REFERER, timeout=12)
@@ -140,7 +147,8 @@ def _player(name: str, cache: dict[str, Any]) -> dict[str, Any] | None:
         rest = now[4:]
         last = _games(athlete_id, _season() - 1) if len(rest) < 3 else []
         prior = rest if len(rest) >= 3 else last if len(last) >= 5 else []
-        saved = {"at": time(), "year": _season(), "team": _ALIAS.get(team, team), "played": len(now), "recent": now[:4], "prior": prior}
+        hits, n = _rate(now, last)
+        saved = {"at": time(), "year": _season(), "team": _ALIAS.get(team, team), "played": len(now), "recent": now[:4], "prior": prior, "hits": hits, "n": n}
     except Exception:  # noqa: BLE001
         return None
     bag[name] = saved
@@ -260,6 +268,7 @@ def _games(athlete_id: str, year: int) -> list[dict[str, Any]]:
         return []
     rush_i = names.index("rushingTouchdowns") if "rushingTouchdowns" in names else -1
     rec_i = names.index("receivingTouchdowns") if "receivingTouchdowns" in names else -1
+    pass_i = names.index("passingYards") if "passingYards" in names else -1
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     for season in log.get("seasonTypes") or []:
@@ -276,7 +285,8 @@ def _games(athlete_id: str, year: int) -> list[dict[str, Any]]:
                 stats = item.get("stats") or []
                 rush = _num(stats[rush_i]) if 0 <= rush_i < len(stats) else 0
                 rec = _num(stats[rec_i]) if 0 <= rec_i < len(stats) else 0
-                rows.append({"td": rush + rec > 0, "rush": rush, "rec": rec})
+                passed = _num(stats[pass_i]) if 0 <= pass_i < len(stats) else 0
+                rows.append({"td": rush + rec > 0, "rush": rush, "rec": rec, "pass": passed})
     return rows
 
 

@@ -74,11 +74,24 @@ function liveSpread(game, pick, line) {
   return { state: "", say, level, tip: `${mine}-${other} with ${line > 0 ? "+" : ""}${line}` };
 }
 
+function liveTotalNow(game, pick) {
+  const blob = `${pick.market || ""} ${pick.stat || ""} ${pick.label || ""}`;
+  const team = /team total/i.test(blob);
+  const who = String(pick.who || "");
+  const gameTotal = !team && /^(over|under)\b/i.test(who) && /total/i.test(`${pick.market || ""} ${pick.stat || ""}`);
+  if (!team && !gameTotal) return null;
+  const away = Number(game.away && game.away.score), home = Number(game.home && game.home.score);
+  if (!Number.isFinite(away) || !Number.isFinite(home)) return null;
+  if (team) { const side = liveSideOf(game, pick); return side === "home" ? home : side === "away" ? away : null; }
+  return away + home;
+}
+
 function liveLegState(game, pick) {
   const spread = /spread/i.test(pick.market || "") && pick.label.match(/\(([+-]?\d+(?:\.\d+)?)\)/);
   if (spread) return liveSpread(game, pick, Number(spread[1]));
   if (/moneyline/i.test(pick.market || "")) return liveMoney(game, pick);
-  const { now } = liveNow(game, pick);
+  let { now } = liveNow(game, pick);
+  if (now === null) now = liveTotalNow(game, pick);
   if (now === null || pick.need === null) return { state: "", say: "", level: "" };
   const goal = pick.under ? pick.need : pick.plus ? pick.need : Math.floor(pick.need) + 1;
   const state = pick.under ? (now > pick.need ? "lost" : game.final ? "hit" : "") : now >= goal ? "hit" : game.final ? "lost" : "";

@@ -1,5 +1,7 @@
 /** Friends and bets they send you. The share card gets a "Send to a friend" button; the saved row gets a Shared panel. */
 
+if (typeof esc !== "function") window.esc = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 window.friendsData = window.friendsData || { friends: [], incoming: [], outgoing: [] };
 window.sharedItems = window.sharedItems || [];
 window.sharedOpen = window.sharedOpen || false;
@@ -120,7 +122,7 @@ function friendsButton(label, fn, cls) {
 }
 
 async function friendsAct(body, note) {
-  try { window.friendsData = await friendsCall("/api/friends", body); if (note) note.textContent = ""; paintParlay(); } catch (error) { if (note) note.textContent = error.message; }
+  try { window.friendsData = await friendsCall("/api/friends", body); if (note) note.textContent = ""; if (typeof paintParlay === "function") paintParlay(); } catch (error) { if (note) note.textContent = error.message; }
 }
 
 function friendsAdd() {
@@ -143,7 +145,7 @@ function friendsAdd() {
         const said = { friends: "Friends", sent: "Requested" }[one.status];
         if (said) row.insertAdjacentHTML("beforeend", `<span class="find-friends-tag">${said}</span>`);
         else row.append(friendsButton(one.status === "asked" ? "Accept" : "Add friend", async () => {
-          try { window.friendsData = await friendsCall("/api/friends", { action: "ask", id: one.id }); note.textContent = one.status === "asked" ? `You and ${one.name} are friends.` : `Request sent to ${one.name}.`; input.value = ""; hits.replaceChildren(); paintParlay(); } catch (error) { note.textContent = error.message; }
+          try { window.friendsData = await friendsCall("/api/friends", { action: "ask", id: one.id }); note.textContent = one.status === "asked" ? `You and ${one.name} are friends.` : `Request sent to ${one.name}.`; input.value = ""; hits.replaceChildren(); if (typeof paintParlay === "function") paintParlay(); } catch (error) { note.textContent = error.message; }
         }));
         return row;
       }));

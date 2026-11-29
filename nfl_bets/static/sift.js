@@ -382,7 +382,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
     }
     (button.closest(".td-pick-wrap") || button).after(more);
   };
-  const paint = (kind) => { head.textContent = kind === "Anytime TD" ? "Most likely to score an anytime touchdown" : kind === "2 Anytime TDs" ? "Most likely to score 2 anytime touchdowns" : "Most likely to score 3 anytime touchdowns"; allBox.replaceChildren(); const three = books.get("3 Anytime TDs") || new Map(); const rows = [...((books.get(kind) || new Map()).values())].sort((a, b) => b.chance - a.chance); if (!rows.length) { const empty = document.createElement("p"); empty.className = "find-empty"; empty.textContent = `FanDuel has no ${kind.toLowerCase()} touchdown prices up.`; allBox.append(empty); refreshTeams(); return; } rows.forEach((row) => { const button = document.createElement("button"); button.type = "button"; button.dataset.who = row.person.name; button.dataset.match = row.match || ""; button.dataset.kickoff = row.kickoff || ""; button.dataset.odds = String(row.odds); button.dataset.chance = String(Math.round(row.chance * 100)); if (row.person.team) button.dataset.club = row.person.team; if (row.here) button.dataset.here = "1"; button.dataset.tds = teamTd(people, row.person.name, row.match, row.kickoff); if (tdRecWho(row.person.name, null)) { button.dataset.rec = "1"; button.classList.add("find-td-rec"); } button.textContent = `${row.person.name}, ${Number(row.odds) > 0 ? `+${row.odds}` : row.odds}, ${Math.round(row.chance * 100)}%${findCash(row.odds) ? `, $5 profits ${findCash(row.odds)}` : ""}`; if (row.here && !team) button.classList.add("on"); if (kind === "Anytime TD" && three.has(row.person.name)) button.dataset.three = "1"; allBox.append(wrapRow(button, row, kind)); }); markTd(allBox); tagTeams(); fillTeam(people, allBox); loadZone(people, allBox); showFew(kind); syncPick(); refreshTeams(); };
+  const paint = (kind) => { head.textContent = kind === "Anytime TD" ? "Most likely to score an anytime touchdown" : kind === "2 Anytime TDs" ? "Most likely to score 2 anytime touchdowns" : "Most likely to score 3 anytime touchdowns"; allBox.replaceChildren(); const three = books.get("3 Anytime TDs") || new Map(); const rows = [...((books.get(kind) || new Map()).values())].sort((a, b) => b.chance - a.chance); if (!rows.length) { const empty = document.createElement("p"); empty.className = "find-empty"; empty.textContent = `FanDuel has no ${kind.toLowerCase()} touchdown prices up.`; allBox.append(empty); refreshTeams(); return; } rows.forEach((row) => { const button = document.createElement("button"); button.type = "button"; button.dataset.who = row.person.name; button._person = row.person; button.dataset.match = row.match || ""; button.dataset.kickoff = row.kickoff || ""; button.dataset.odds = String(row.odds); button.dataset.chance = String(Math.round(row.chance * 100)); if (row.person.team) button.dataset.club = row.person.team; if (row.here) button.dataset.here = "1"; button.dataset.tds = teamTd(people, row.person.name, row.match, row.kickoff); if (tdRecWho(row.person.name, null)) { button.dataset.rec = "1"; button.classList.add("find-td-rec"); } button.textContent = `${row.person.name}, ${Number(row.odds) > 0 ? `+${row.odds}` : row.odds}, ${Math.round(row.chance * 100)}%${findCash(row.odds) ? `, $5 profits ${findCash(row.odds)}` : ""}`; if (row.here && !team) button.classList.add("on"); if (kind === "Anytime TD" && three.has(row.person.name)) button.dataset.three = "1"; allBox.append(wrapRow(button, row, kind)); }); markTd(allBox); tagTeams(); fillTeam(people, allBox); loadZone(people, allBox); showFew(kind); syncPick(); refreshTeams(); };
   let picking = false;
   const picked = new Map();
   const tools = document.createElement("div");
@@ -600,6 +600,8 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       when.append(button);
     });
   }
+  const locks = document.createElement("div");
+  locks.className = "find-td-locks";
   few = document.createElement("div");
   few.className = "find-td-all find-td-page find-td-few";
   let fewKey = "";
@@ -615,7 +617,8 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
         if (typeof dressTdRow === "function") dressTdRow(live);
       });
     };
-    if (kind !== "Anytime TD") { list.dataset.tdWait = ""; few.replaceChildren(); fewKey = ""; filterRows(); return; }
+    if (kind !== "Anytime TD") { list.dataset.tdWait = ""; few.replaceChildren(); fewKey = ""; locks.replaceChildren(); filterRows(); return; }
+    if (typeof tdLockShow === "function") tdLockShow(locks);
     const rows = [...allBox.querySelectorAll("button")].filter((button) => button.dataset.three === "1").map((button) => ({ name: button.dataset.who, odds: Number(button.dataset.odds), match: button.dataset.match || "" }));
     const key = rows.map((row) => `${row.name}|${row.odds}`).join(",");
     if (!rows.length) { list.dataset.tdWait = ""; fewPicks = []; filterRows(); return; }
@@ -653,7 +656,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       refreshTeams();
     });
   };
-  list.append(head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, few, allBox); syncPick();
+  list.append(head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, locks, few, allBox); syncPick();
   list._tdTeamState = teamState();
   paint("Anytime TD");
   const glass = document.getElementById("desk-glass-in");

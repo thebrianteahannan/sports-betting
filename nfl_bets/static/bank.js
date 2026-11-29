@@ -409,9 +409,13 @@ function bankStamp(parent, text) {
 function bankMark(parent, text, call) {
   bankStamp(parent, text);
   if (!parent || !call || parent.querySelector(":scope > .bank-call")) return;
-  const tag = document.createElement("i");
-  tag.className = `bank-call c-${call.kind}`;
-  tag.textContent = call.text;
+  const tag = document.createElement("button");
+  tag.type = "button"; tag.className = `bank-call c-${call.kind}`; tag.textContent = call.text;
+  const why = parent.querySelector(":scope > .bank-kelly");
+  if (why && (call.kind === "bet" || call.kind === "leave")) {
+    tag.title = "Why"; tag.setAttribute("aria-expanded", "false");
+    tag.addEventListener("click", (event) => { event.stopPropagation(); tag.setAttribute("aria-expanded", why.classList.toggle("on") ? "true" : "false"); });
+  }
   const pay = parent.querySelector(":scope > .pay");
   const price = parent.querySelector(":scope > .manage-bet-price");
   if (pay) pay.after(tag);
