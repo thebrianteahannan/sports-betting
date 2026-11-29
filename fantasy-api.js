@@ -695,8 +695,10 @@ function buildLineup(pack, ctx) {
     const status = markStatus({ ...row, taxi: taxiIds.has(String(row.id)) }, reserveIds, weekInfo);
     const owned = ownershipFor(row, ownership);
     const teamId = teamKey(row.team);
-    const proj = projections[row.id] || projections[teamId] || null;
-    const played = weekStats[row.id] || weekStats[String(row.id)] || weekStats[teamId] || null;
+    // Week stats keyed by team are the defense. A skill player with no line did not play.
+    const defense = row.pos === "DEF" || (row.fantasy || []).includes("DEF");
+    const proj = projections[row.id] || (defense ? projections[teamId] : null) || null;
+    const played = weekStats[row.id] || weekStats[String(row.id)] || (defense ? weekStats[teamId] : null) || null;
     let sleeperScore = sleeperPts(proj, scoring);
     let livePts = hasPlayed(played) ? sleeperPts(played, scoring) : null;
     let score = marked.score;
