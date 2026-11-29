@@ -379,6 +379,32 @@
   font-weight: 700 !important;
 }
 
+.fantasy-board .fantasy-clear {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #3dff6e;
+  border-radius: 12px;
+  background: rgba(61, 255, 110, 0.14);
+  justify-self: stretch;
+}
+
+.fantasy-board .fantasy-clear b {
+  color: #3dff6e;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.fantasy-board .fantasy-clear span {
+  color: #d8ffe4;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 .fantasy-board .fantasy-lead,
 .fantasy-board .fantasy-note,
 .fantasy-board .fantasy-empty,
@@ -638,13 +664,21 @@
   gap: 0.18rem;
 }
 
-.fantasy-board .fantasy-root li {
+#desk-glass .fantasy-board .fantasy-root li,
+#desk.tv-full #desk-glass .fantasy-board .fantasy-root li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.08rem;
+  width: 100%;
   color: #f4f7fb;
   font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
+}
+
+.fantasy-board .fantasy-root li > span {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .fantasy-board .fantasy-root-line { display: none; color: #e7c15a; font-size: 13px; font-weight: 700; }
