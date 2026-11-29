@@ -196,13 +196,43 @@ function manageBankRoll(span) {
   return typeof bankRoll === "function" ? bankRoll() : 0;
 }
 
+function manageBankRollSave(rolls) {
+  try { localStorage.setItem("pod-bank-rolls", JSON.stringify(rolls)); } catch (error) {}
+}
+
 function manageBankRollSet(span, roll) {
   const n = Math.round(Number(roll) * 100) / 100;
   if (!Number.isFinite(n) || n < 0 || n > 1000000) return;
   const rolls = manageBankRolls();
   rolls[span] = n;
-  try { localStorage.setItem("pod-bank-rolls", JSON.stringify(rolls)); } catch (error) {}
+  rolls.at = Date.now();
+  manageBankRollSave(rolls);
+  if (window.saveWho) {
+    fetch("/api/bank", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "rolls", rolls: { today: rolls.today, week: rolls.week }, at: rolls.at }) }).catch(() => {});
+  }
   if (typeof bankPaint === "function") bankPaint();
+}
+
+function manageBankRollsSync(data) {
+  const local = manageBankRolls();
+  const remoteAt = Number(data && data.rollsAt) || 0;
+  const localAt = Number(local.at) || 0;
+  const remote = data && data.rolls && typeof data.rolls === "object" ? data.rolls : null;
+  if (remote && remoteAt > localAt) {
+    const next = { at: remoteAt };
+    ["today", "week"].forEach((span) => {
+      const n = Number(remote[span]);
+      if (Number.isFinite(n) && n >= 0) next[span] = n;
+    });
+    manageBankRollSave(next);
+    return;
+  }
+  const hasLocal = local.today != null || local.week != null;
+  if (hasLocal && window.saveWho && (localAt > remoteAt || (!localAt && !remoteAt))) {
+    const at = localAt || Date.now();
+    if (!localAt) { local.at = at; manageBankRollSave(local); }
+    fetch("/api/bank", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "rolls", rolls: { today: local.today, week: local.week }, at }) }).catch(() => {});
+  }
 }
 
 function manageClubs(rows) {

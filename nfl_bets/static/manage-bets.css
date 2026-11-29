@@ -1075,7 +1075,7 @@ body > .manage-lock-pop:not(.grid-bg):not(.aurora):not(.scan) { position: fixed;
 .manage-board .bank-line input.bank-roll::-webkit-outer-spin-button,
 .manage-board .bank-line input.bank-roll::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .manage-board .bank-line input.bank-cash { color: #3dff6e !important; }
-.manage-board .bank-line input.bank-roll { color: #c9d4dd !important; }
+.manage-board .bank-line input.bank-roll { color: #3dff6e !important; }
 .manage-board .bank-line .bank-note { flex: 1 0 100%; color: #ffb45a; }
 .manage-board .bank-kelly, .manage-board .bank-result, .manage-board .bank-marks { grid-column: 2; margin: 0; font-size: 13px; font-weight: 700; }
 .manage-board .bank-kelly { color: #3dff6e; font-style: normal; font-weight: 800; white-space: normal; }

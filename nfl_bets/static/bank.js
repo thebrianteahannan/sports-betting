@@ -283,7 +283,8 @@ async function bankLoad() {
     const res = await fetch("/api/bank");
     if (!res.ok) { bankPaint(); return bankBook; }
     const data = await res.json();
-    if (local && Number(local.at) > Number(data.at || 0)) return bankBook;
+    if (typeof manageBankRollsSync === "function") manageBankRollsSync(data);
+    if (local && Number(local.at) > Number(data.at || 0)) { bankPaint(); return bankBook; }
     bankStoreLocal(data);
   } catch (error) {}
   bankPaint();
@@ -363,15 +364,9 @@ function bankPaintTicket() {
 
 function bankBit(span, label) {
   const roll = typeof manageBankRoll === "function" ? manageBankRoll(span) : bankRoll();
-  const hold = typeof manageBankPlan === "function" ? manageBankPlan(span) : 0;
-  const left = Math.round((roll - hold) * 100) / 100;
-  const field = document.createElement("input");
-  field.type = "number"; field.step = "1"; field.readOnly = true; field.className = "bank-cash";
-  field.setAttribute("aria-label", `${label} left to bet`);
-  field.value = bankMoney(left);
   const total = document.createElement("input");
   total.type = "number"; total.min = "0"; total.step = "1"; total.className = "bank-roll";
-  total.setAttribute("aria-label", `${label} bankroll before these bets`);
+  total.setAttribute("aria-label", `${label} bankroll`);
   total.value = bankMoney(roll);
   total.addEventListener("click", (event) => event.stopPropagation());
   total.addEventListener("change", () => { if (typeof manageBankRollSet === "function") manageBankRollSet(span, total.value); });
@@ -383,10 +378,7 @@ function bankBit(span, label) {
   const buck = document.createElement("span");
   buck.className = "bank-buck";
   buck.textContent = "$";
-  const word = document.createElement("span");
-  word.className = "bank-of";
-  word.textContent = "of $";
-  wrap.append(buck, field, word, total);
+  wrap.append(buck, total);
   const bit = document.createElement("span");
   bit.className = "bank-span";
   bit.append(name, wrap);

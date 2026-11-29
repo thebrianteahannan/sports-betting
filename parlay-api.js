@@ -75,11 +75,19 @@ function bankRead(data) {
     if (!id || !["won", "lost", "push"].includes(result)) return;
     settled[String(id).slice(0, 80)] = { result, at: Number(item.at) || 0 };
   });
+  const rolls = {};
+  const src = row.rolls && typeof row.rolls === "object" ? row.rolls : {};
+  ["today", "week"].forEach((span) => {
+    const n = Number(src[span]);
+    if (Number.isFinite(n) && n >= 0 && n <= 1000000) rolls[span] = Math.round(n * 100) / 100;
+  });
   return {
     start: Number.isFinite(start) && start >= 0 ? start : 100,
     cash: Number.isFinite(cash) ? Math.round(cash * 100) / 100 : 100,
     out,
     settled,
+    rolls,
+    rollsAt: Number(row.rollsAt) || 0,
     at: Number(row.at) || 0,
   };
 }
@@ -110,6 +118,16 @@ function bankApply(book, body) {
     if (!Number.isFinite(cash) || cash < 0 || cash > 1000000) throw new Error("That bank does not look right.");
     next.cash = Math.round(cash * 100) / 100;
     next.at = Date.now();
+    return next;
+  }
+  if (action === "rolls") {
+    const src = body.rolls && typeof body.rolls === "object" ? body.rolls : {};
+    ["today", "week"].forEach((span) => {
+      if (!(span in src) || src[span] == null || src[span] === "") return;
+      const n = Math.round(Number(src[span]) * 100) / 100;
+      if (Number.isFinite(n) && n >= 0 && n <= 1000000) next.rolls[span] = n;
+    });
+    next.rollsAt = Number(body.at) || Date.now();
     return next;
   }
   if (!id) throw new Error("That bet is missing.");
