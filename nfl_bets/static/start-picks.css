@@ -191,6 +191,7 @@
 :is(.find-board .find-start, #profile-admin .admin-history) .golden-legs i { flex: none; color: #e7c15a; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
 .find-board .rec-record { display: grid; gap: 0.85rem; margin: 0.45rem 0 1rem; max-width: 46rem; }
 .find-board .rec-record-tabs { display: flex; gap: 3px; width: fit-content; max-width: 100%; margin: 0; padding: 3px; border: 1px solid #2a3a48; border-radius: 10px; }
+.rec-record .desk-games-leagues { margin: 0.65rem 0 0.15rem; }
 #desk.tv-full #desk-glass .rec-record-tabs button.rec-record-tab,
 .find-board .rec-record-tabs button.rec-record-tab { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.28rem 0.7rem !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important; color: #9fb3c8 !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: normal !important; line-height: 1.2 !important; text-transform: none !important; cursor: pointer; }
 #desk.tv-full #desk-glass .rec-record-tabs button.rec-record-tab.on,

@@ -1158,6 +1158,12 @@ function startGoldenList() {
 
 let startRecRecordWatch = false;
 let startRecordPart = "singles";
+let startTagLeague = "";
+function startTagLeagues(history) {
+  const order = ["NFL", "NBA", "NHL", "MLB", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
+  const have = new Set((history || []).map((row) => row && row.sport).filter(Boolean));
+  return order.filter((name) => have.has(name));
+}
 function startRecRecordSteps(count) {
   const steps = [3, 5, 10, 25, 50, 100].filter((n) => n < count);
   if (!steps.length || steps[steps.length - 1] !== count) steps.push(count || 0);
@@ -1225,14 +1231,20 @@ function startRecRecord() {
   const paint = (data) => {
     if (!box.isConnected) return;
     const tally = (data && data.tally) || data || {};
-    const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tally.history || []) : "";
+    const history = tally.history || [];
+    const tagLeagues = startTagLeagues(history);
+    if (startTagLeague && !tagLeagues.includes(startTagLeague)) startTagLeague = "";
+    const tagged = startTagLeague ? history.filter((row) => row.sport === startTagLeague) : history;
+    const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tagged) : "";
+    const leagueBar = tagLeagues.length > 1 ? `<span class="desk-games-leagues">${["", ...tagLeagues].map((name) => `<button type="button" class="desk-games-league${name === startTagLeague ? " on" : ""}" data-tag-league="${escHtml(name)}" aria-pressed="${name === startTagLeague}">${escHtml(name || "All")}</button>`).join("")}</span>` : "";
     const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div>`;
     const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
-    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? (stacks || `<p class="quiet">No tags have settled yet.</p>`) : singles;
+    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${startTagLeague ? `No ${escHtml(startTagLeague)} tags have settled yet.` : "No tags have settled yet."}</p>`}` : singles;
     const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
     box.innerHTML = `<div class="rec-record-tabs">${tabs}</div>${body}`;
     box.querySelectorAll(".rec-record-tab").forEach((button) => button.addEventListener("click", () => { if (startRecordPart === button.dataset.part) return; startRecordPart = button.dataset.part; paint(data); }));
+    box.querySelectorAll("[data-tag-league]").forEach((button) => button.addEventListener("click", () => { const next = button.dataset.tagLeague || ""; if (startTagLeague === next) return; startTagLeague = next; paint(data); }));
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (kept[input.dataset.metal] != null) input.value = kept[input.dataset.metal]; });
     startRecRecordFit();
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (typeof rowSlide === "function") rowSlide(input); });
