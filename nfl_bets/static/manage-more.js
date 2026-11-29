@@ -109,7 +109,7 @@ function manageWhenOk(row) {
   if (manageWhen === "today") return days.includes(now.key);
   const left = { Sun: 0, Mon: 6, Tue: 5, Wed: 4, Thu: 3, Fri: 2, Sat: 1 }[now.weekday] || 0;
   const end = manageEtParts(Date.parse(`${now.key}T16:00:00Z`) + left * 86400000);
-  return !!end && days.some((key) => key >= now.key && key <= end.key);
+  return !!end && days.some((key) => key > now.key && key <= end.key);
 }
 
 function manageShown(row) {
