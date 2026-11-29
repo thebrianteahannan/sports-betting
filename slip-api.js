@@ -109,7 +109,8 @@ function parseSlip(text) {
   if (start >= 0 && end > start) {
     try { body = JSON.parse(String(text).slice(start, end + 1)); } catch (err) { body = {}; }
   }
-  const legs = (Array.isArray(body.legs) ? body.legs : []).filter((leg) => leg && (leg.player || leg.market)).slice(0, 16);
+  let legs = (Array.isArray(body.legs) ? body.legs : []).filter((leg) => leg && (leg.player || leg.market)).slice(0, 16);
+  if (!legs.length) legs = openLegs(text).slice(0, 16);
   if (!legs.length) {
     console.error("slip read:", String(text || "").replace(/\s+/g, " ").slice(0, 300));
     throw new Error("I read that screenshot but found no legs on it.");
@@ -341,7 +342,7 @@ function slipPlayers(image, mime, read) {
   if (!names.length) return read;
   const known = (read.legs || []).map((leg) => String(leg.player || "").toLowerCase());
   const hit = names.filter((name) => known.some((player) => player.endsWith(name.toLowerCase().split(" ").pop())));
-  if (hit.length === names.length) {
+  if (hit.length === names.length || (read.legs || []).filter((leg) => leg && leg.player && leg.odds).length >= names.length) {
     read.legs = (read.legs || []).map((leg) => ({ ...leg, player: slipCase(leg.player || "") }));
     return read;
   }

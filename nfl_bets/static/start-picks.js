@@ -1218,7 +1218,7 @@ function startRecRecord() {
     const cashTone = cash > 0 ? "up" : cash < 0 ? "down" : "";
     const steps = startRecRecordSteps(rows.length);
     const more = rows.length ? `<span class="rec-record-slide"><input class="rec-record-more" type="range" min="0" max="${Math.max(0, steps.length - 1)}" value="0" data-metal="${escHtml(key || toneName)}" aria-label="${escHtml(name)}s"><i class="rec-record-n"></i></span>` : "";
-    const head = `${chip(name, won, of)}${of ? `<strong class="${cashTone}">${escHtml(startMoney(cash))}</strong><i>on $5</i>` : ""}${more}`;
+    const head = `${chip(name, won, of)}${of ? `<strong class="${cashTone}">${escHtml(startMoney(cash))}</strong><i>total, $5 on each</i>` : ""}${more}`;
     const list = rows.length ? `<ul>${rows.map(row).join("")}</ul>` : `<p class="quiet">None marked yet.</p>`;
     return `<section class="rec-record-metal ${toneName}"><header>${head}</header>${list}</section>`;
   };

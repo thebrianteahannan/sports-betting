@@ -94,6 +94,59 @@ function findUpPaint() {
 const DESK_NAV = [["find", "Build a bet", "find"], ["manage", "My Bets", "manage"], ["rec", "Recommended", "rec"], ["live", "The Games", "live"]];
 const DESK_HERE = { "/build": "find", "/recommended": "rec", "/history": "history", "/movement": "moves", "/bets": "manage", "/strategies": "bets" };
 
+function deskFindBoard() {
+  const board = document.querySelector("#desk-glass-in .find-board");
+  return board && board.dataset.page === "find" ? board : null;
+}
+
+function deskSeeingBets() {
+  const board = deskFindBoard();
+  if (!board) return false;
+  const saved = board.querySelector(":scope > .find-saved:not(.find-saved-gone)");
+  if (!saved || saved.hidden) return false;
+  const glass = document.getElementById("desk-glass-in");
+  if (!glass) return false;
+  const view = glass.getBoundingClientRect();
+  const head = saved.querySelector(":scope > .find-say") || saved;
+  const rect = head.getBoundingClientRect();
+  if (rect.bottom < view.top + 8 || rect.top > view.top + 140) return false;
+  const quick = board.querySelector(".quick-add, .find-start");
+  if (quick) {
+    const spot = quick.getBoundingClientRect();
+    if (spot.top < rect.top && spot.bottom > view.top + 48) return false;
+  }
+  return true;
+}
+
+function deskScrollTo(node) {
+  const glass = document.getElementById("desk-glass-in");
+  if (!node || !glass || !glass.contains(node)) return;
+  glass.scrollTo({ top: Math.max(0, glass.scrollTop + node.getBoundingClientRect().top - glass.getBoundingClientRect().top - 8), behavior: "smooth" });
+}
+
+function deskOpenQuick() {
+  if (!deskFindBoard()) { if (typeof birdMenu === "function") birdMenu("find"); return; }
+  if (typeof pageUrl === "function") pageUrl("find");
+  if (typeof quickAddOpen === "function") quickAddOpen();
+  else deskScrollTo(document.querySelector("#desk-glass-in .quick-add, #desk-glass-in .find-start"));
+}
+
+function deskOpenBets() {
+  const show = () => {
+    window.saveGone = false;
+    window.saveShut = false;
+    if (typeof pageUrl === "function") pageUrl("manage");
+    if (typeof paintParlay === "function") paintParlay();
+    deskScrollTo(document.querySelector("#desk-glass-in .find-board > .find-saved"));
+  };
+  if (deskFindBoard()) { show(); return; }
+  if (typeof birdMenu === "function") birdMenu("manage");
+  let tries = 0;
+  const wait = setInterval(() => {
+    if (document.querySelector("#desk-glass-in .find-board > .find-saved") || ++tries >= 40) { clearInterval(wait); show(); }
+  }, 150);
+}
+
 function deskNavPaint() {
   const desk = document.getElementById("desk");
   if (!desk) return;
@@ -105,14 +158,21 @@ function deskNavPaint() {
     nav.id = "desk-nav";
     nav.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-go]");
-      if (button && typeof birdMenu === "function") birdMenu(button.dataset.go);
+      if (!button) return;
+      if (button.dataset.go === "quick") { deskOpenQuick(); return; }
+      if (button.dataset.go === "manage") { deskOpenBets(); return; }
+      if (typeof birdMenu === "function") birdMenu(button.dataset.go);
     });
     desk.append(nav);
   }
   nav.hidden = false;
   const here = DESK_HERE[location.pathname] || "";
   const count = typeof saveList === "function" ? saveList().length : 0;
-  const html = DESK_NAV.filter((item) => item[0] !== here).map((item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? ` <b>${count}</b>` : ""}</button>`).join("");
+  const onFind = !!deskFindBoard();
+  const bets = onFind && deskSeeingBets();
+  const button = (item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? ` <b>${count}</b>` : ""}</button>`;
+  const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : button(["manage", "My Bets", "manage"])) : "";
+  const html = toggle + DESK_NAV.filter((item) => item[0] !== here && !(onFind && (item[0] === "find" || item[0] === "manage"))).map(button).join("");
   if (nav.innerHTML !== html) nav.innerHTML = html;
   desk.classList.add("has-nav");
 }

@@ -109,7 +109,7 @@ function tagStackHtml(history) {
   const money = (n) => (typeof startMoney === "function" ? startMoney(n) : (n < 0 ? "-" : "+") + "$" + Math.abs(n).toFixed(2));
   const tone = (cash) => (cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat");
   const side = (bag, say) => `<span class="${tone(bag.cash)}"><b>${escHtml(money(bag.cash))}</b> <i>${escHtml(say)} · ${bag.n} bets</i></span>`;
-  const items = rows.map((row) => `<li><b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}</li>`).join("");
+  const items = rows.map((row) => `<li class="${tone(row.recent.cash)}"><b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}</li>`).join("");
   return `<section class="tag-stacks"><h3>Which tags are paying</h3><ul>${items}</ul></section>`;
 }
 

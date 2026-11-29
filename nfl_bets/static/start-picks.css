@@ -206,11 +206,14 @@
 .tag-stacks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .tag-stacks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem; }
 .tag-stacks li > b { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; font-weight: 800; }
+#desk-glass .tag-stacks li.up > b { color: #3dff6e; }
+#desk-glass .tag-stacks li.down > b { color: #ff8f8f; }
+#desk-glass .tag-stacks li.flat > b { color: #e7c15a; }
 .tag-stacks li > span { color: #9fb3c8; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
-.tag-stacks li > span.up { color: #3dff6e; }
-.tag-stacks li > span.down { color: #ff8f8f; }
-.tag-stacks li > span.flat { color: #e7c15a; }
-.tag-stacks li > span i { color: #9fb3c8; font-style: normal; font-weight: 700; }
+.tag-stacks li > span.up, #desk-glass .tag-stacks li > span.up > b { color: #3dff6e; }
+.tag-stacks li > span.down, #desk-glass .tag-stacks li > span.down > b { color: #ff8f8f; }
+.tag-stacks li > span.flat, #desk-glass .tag-stacks li > span.flat > b { color: #e7c15a; }
+.tag-stacks li > span i, #desk-glass .tag-stacks li > span i { color: #9fb3c8; font-style: normal; font-weight: 700; }
 .find-board .rec-record-metal { margin: 0; }
 .find-board .rec-record-metal header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin: 0 0 0.15rem; }
 .find-board .rec-record-metal header > span { display: inline-flex; align-items: baseline; gap: 0.45rem; color: #e7c15a; font-size: 16px; font-weight: 800; letter-spacing: 0; text-transform: none; }

@@ -436,7 +436,15 @@ async function howsPost(body, onEvent) {
     read = await readShot(image, mime, prompt);
   }
   const got = new Set((read.legs || []).map((leg) => Number(leg.ticket) || 1)).size;
-  if (cards > 1 && got < cards) read = await readShot(image, mime, `${HOW}\nYou missed a card. There are ${cards} bet cards. Ticket 1 is the top card. Number every card after it. Return all ${cards}.`);
+  const legCount = (read.legs || []).length;
+  if (cards > 1 && got < cards && legCount < cards) {
+    try {
+      const again = await readShot(image, mime, `${HOW}\nYou missed a card. There are ${cards} bet cards. Ticket 1 is the top card. Number every card after it. Return all ${cards}.`);
+      if ((again.legs || []).length >= legCount) read = again;
+    } catch (err) {
+      console.error("slip reread:", err && err.message);
+    }
+  }
   if (read && Array.isArray(read.legs)) read.legs = read.legs.map(normTd);
   read = slipPlayers(image, mime, read);
   const legs = read.legs || [];

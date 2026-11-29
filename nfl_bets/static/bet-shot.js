@@ -432,6 +432,47 @@ async function shotReadLines(response, wait) {
   return data;
 }
 
+function shotSeen(wait) {
+  const rows = wait && typeof wait.edits === "function" ? wait.edits() : [];
+  return rows.map((row) => {
+    const prop = String(row.prop || "").trim();
+    const leg = { player: String(row.player || "").trim(), odds: String(row.odds || "").trim(), market: prop, side: "", line: null, ticket: 1 };
+    if (/any\s*time|anytime/i.test(prop) && /td|touchdown/i.test(prop)) leg.market = "anytime touchdown";
+    else if (/\bfirst\b|\b1st\b/i.test(prop) && /td|touchdown/i.test(prop)) leg.market = "first touchdown";
+    else {
+      const cut = prop.match(/^(over|under)\s+(-?\d+(?:\.\d+)?)\s+(.+)$/i);
+      if (cut) { leg.side = cut[1].toLowerCase(); leg.line = Number(cut[2]); leg.market = cut[3]; }
+    }
+    return leg;
+  }).filter((leg) => leg.player && (leg.odds || leg.market));
+}
+
+function shotFill(data, wait) {
+  const seen = shotSeen(wait);
+  if (data && Array.isArray(data.legs) && data.legs.length) {
+    data.legs = data.legs.map((leg, index) => {
+      const row = seen[index];
+      if (!row) return leg;
+      const next = { ...leg };
+      if (!next.player && row.player) next.player = row.player;
+      if (!next.odds && row.odds) next.odds = row.odds;
+      if (!next.market && row.market) next.market = row.market;
+      return next;
+    });
+    return data;
+  }
+  if (!seen.length) return data;
+  return { ...(data && typeof data === "object" ? data : {}), legs: seen, bets: [{ legs: seen }] };
+}
+
+async function shotAskSaved(board, row, data, wait, go) {
+  const ask = row && typeof shotLockAsk === "function" ? shotLockAsk(board, row, data) : null;
+  if (!ask) return "miss";
+  wait.done();
+  if (go) { go.disabled = false; go.classList.remove("busy"); }
+  return (await ask) === "new" ? "new" : "lock";
+}
+
 async function shotRead(board, file) {
   const go = board.querySelector(".find-shot");
   if (!file || (go && go.disabled)) return;
@@ -445,17 +486,30 @@ async function shotRead(board, file) {
     const response = await fetch("/api/how", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image, stream: true }), signal: wait.signal });
     const kind = response.headers.get("content-type") || "";
     let data = kind.includes("application/json") ? await response.json().catch(() => ({})) : await shotReadLines(response, wait);
-    if (wait.signal.aborted || data == null) return;
+    if (wait.signal.aborted) return;
+    data = shotFill(data, wait);
+    if (data == null) return;
     data = shotUseEdits(data, wait.edits());
-    if (!response.ok) { console.log("[bet-shot] read failed", response.status, data); throw new Error((data && data.error) || `I could not read a bet on that screenshot. The server answered ${response.status}.`); }
-    if (!data || !data.legs) throw new Error("I could not read a bet on that screenshot.");
+    if (!data || !Array.isArray(data.legs) || !data.legs.length) {
+      if (!response.ok) { console.log("[bet-shot] read failed", response.status, data); throw new Error((data && data.error) || `I could not read a bet on that screenshot. The server answered ${response.status}.`); }
+      throw new Error("I could not read a bet on that screenshot.");
+    }
     const tickets = shotTickets(data);
     const people = board.people || [];
     shotWant.clear();
-    const matched = tickets.map((bet) => ({ stake: shotStakeOf(bet.legs, data.stake), ...shotMatch(people, bet.legs) })).filter((row) => row.found.length || row.drafts.length || (row.loose || []).length);
-    if (!matched.length) { console.log("[bet-shot] no legs in reply", data); throw new Error("I read that screenshot but found no player or team legs on it."); }
+    let matched = tickets.map((bet) => ({ stake: shotStakeOf(bet.legs, data.stake), ...shotMatch(people, bet.legs) })).filter((row) => row.found.length || row.drafts.length || (row.loose || []).length);
+    let asked = "miss";
+    if (!matched.length) {
+      const legs = (tickets[0] && tickets[0].legs) || [];
+      const row = { legs, found: [], drafts: [], loose: legs.map((leg) => shotLoose(shotNorm(leg))).filter(Boolean), missed: [], stake: shotStakeOf(legs, data.stake) };
+      asked = tickets.length === 1 ? await shotAskSaved(board, row, data, wait, go) : "miss";
+      if (asked === "lock") return;
+      if (asked === "new" && row.loose.length) matched = [row];
+      else { console.log("[bet-shot] no legs in reply", data); throw new Error("I read that screenshot but found no player or team legs on it."); }
+    }
     const legsTotal = matched.reduce((sum, row) => sum + row.found.length + row.drafts.length + (row.loose || []).length, 0);
-    const ask = matched.length === 1 && typeof shotLockAsk === "function" ? shotLockAsk(board, matched[0], data) : null; if (ask) { wait.done(); if (go) { go.disabled = false; go.classList.remove("busy"); } if ((await ask) !== "new") return; }
+    if (asked !== "new" && matched.length === 1) asked = await shotAskSaved(board, matched[0], data, wait, go);
+    if (asked === "lock") return;
     wait.step(matched.length > 1 ? `Found ${matched.length} bets. Saving them in My bets` : `Found ${legsTotal} ${legsTotal === 1 ? "leg" : "legs"}. Building your parlay`);
     await new Promise((done) => setTimeout(done, 350)); if (wait.signal.aborted) return;
     if (parlayLeg.size && typeof saveSig === "function" && typeof saveHeld !== "undefined" && saveSig([...parlayLeg.values()]) !== saveHeld && typeof saveNow === "function") saveNow();
@@ -499,7 +553,25 @@ async function shotRead(board, file) {
     if (matched.length === 1 && first) shotAskOdds(board, first, data.odds, typeof savePrice === "function" ? savePrice(((typeof saveList === "function" && saveList().find((one) => one.id === first)) || {}).legs || []) : "");
     shotNearPaint(board, (matched.length > 1 ? openMissed : missed).map((leg) => ({ text: say(leg), leg, near: shotNear(people, leg, shotGame(people, leg, matched.length > 1 ? openFound : found)) })));
   } catch (error) {
-    if (!wait.signal.aborted) shotNote(board, error.message || "I could not read a bet on that screenshot.");
+    if (wait.signal.aborted) return;
+    const legs = shotSeen(wait);
+    if (legs.length) {
+      const slipped = { legs, bets: [{ legs }] };
+      const row = { legs, found: [], drafts: [], loose: legs.map((leg) => shotLoose(shotNorm(leg))).filter(Boolean), missed: [], stake: shotStakeOf(legs, "") };
+      const held = await shotAskSaved(board, row, slipped, wait, go);
+      if (held === "lock") return;
+      if (held === "new" && row.loose.length) {
+        window.parlayOpenId = "";
+        window.parlayStake = row.stake;
+        if (typeof saveDetach === "function") saveDetach();
+        if (typeof trayStackDo === "function") trayStackDo(`Read ${row.loose.length} legs from the screenshot.`, () => shotLoad([], [], "Pasted bet", row.loose));
+        else shotLoad([], [], "Pasted bet", row.loose);
+        if (typeof saveNow === "function") saveNow();
+        if (typeof paintParlay === "function") paintParlay();
+        return;
+      }
+    }
+    shotNote(board, error.message || "I could not read a bet on that screenshot.");
   } finally {
     wait.done();
     if (go) { go.disabled = false; go.classList.remove("busy"); }
