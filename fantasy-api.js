@@ -254,6 +254,22 @@ function kickLabel(ms) {
   return `${day} ${time}`;
 }
 
+function rootWindow(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    hour12: true,
+  }).formatToParts(new Date(ms));
+  const get = (type) => (parts.find((p) => p.type === type) || {}).value || "";
+  const day = get("weekday");
+  const hour = get("hour");
+  const dayPeriod = get("dayPeriod").replace(/\./g, "").toLowerCase().replace(/m$/, "");
+  if (!day || !hour) return "";
+  return `${day} ${hour}${dayPeriod}`;
+}
+
 async function loadNflWeek(week) {
   const w = Number(week) || 0;
   if (weekCache.data && weekCache.week === w && Date.now() - weekCache.at < 10 * 60000) return weekCache.data;
@@ -962,6 +978,32 @@ function playoffOdds(rosters, mineId, league) {
   return { record, playoff: Math.round(Math.min(99, Math.max(1, (made / trials) * 100))) };
 }
 
+function sideNames(ids, map, kicks) {
+  const seen = new Set();
+  const out = [];
+  (ids || []).forEach((id) => {
+    const key = String(id || "");
+    if (!key || key === "0" || seen.has(key)) return;
+    seen.add(key);
+    const row = playerRow(key, map);
+    const team = teamKey(row.team);
+    const defense = row.pos === "DEF" || (row.fantasy || []).includes("DEF");
+    const dst = defense && DST_NAME[team] ? DST_NAME[team].replace(/ D\/ST$/, "") : "";
+    const injury = String(row.injury || "");
+    const kick = kicks && team ? kicks.get(team) : null;
+    out.push({
+      id: key,
+      name: dst || row.name,
+      pos: row.pos || "",
+      team,
+      kick: Number.isFinite(kick) ? kick : null,
+      when: Number.isFinite(kick) ? rootWindow(kick) : "",
+      out: /^(out|doubtful|ir|pup|suspended)$/i.test(injury.trim()),
+    });
+  });
+  return out;
+}
+
 let matchupCache = { key: "", at: 0, data: null };
 
 async function matchups(body) {
@@ -969,12 +1011,15 @@ async function matchups(body) {
   const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
   const week = fantasyWeek(state) || null;
   const user = await resolveUser((body && (body.user || body.username)) || "");
-  const key = `${user.user_id}:${season}:${week}`;
+  const key = `kick|${user.user_id}:${season}:${week}`;
   if (matchupCache.data && matchupCache.key === key && Date.now() - matchupCache.at < 90 * 1000) return matchupCache.data;
   const leagues = await leaguesFor(user.user_id, season);
   const live = week && leagues.some((row) => row.status === "in_season");
   const projections = live ? await loadProjections(season, week).catch(() => ({})) : {};
   const stats = live ? await loadWeekStats(season, week).catch(() => ({})) : {};
+  const names = live ? await loadPlayers().catch(() => ({})) : {};
+  const weekInfo = live ? await loadNflWeek(week).catch(() => null) : null;
+  const kicks = weekInfo && weekInfo.kick;
   const rows = await mapPool(leagues, 3, async (league) => {
     if (league.status !== "in_season" || !week) {
       return { league_id: league.league_id, name: league.name, skip: true };
@@ -1008,6 +1053,8 @@ async function matchups(body) {
         oppPts: them.pts,
         oppProj: them.proj,
         win: winPct(me.proj, them.proj),
+        rootFor: sideNames(mineGame.starters, names, kicks),
+        rootAgainst: sideNames(oppGame.starters, names, kicks),
         ...season,
       };
     } catch (error) {

@@ -246,6 +246,147 @@ async function fantasyAskMatchups() {
   else if (board && board.isConnected && !fantasyState.result) paintFantasy(board);
 }
 
+let fantasyRootWhen = "";
+function fantasyRootingLists() {
+  const add = (bag, player, league) => {
+    if (!player || !player.id || !player.name) return;
+    const hit = bag.get(player.id) || { id: player.id, name: player.name, team: player.team || "", out: !!player.out, when: player.when || "", kick: Number(player.kick) || 0, leagues: [] };
+    if (player.out) hit.out = true;
+    if (player.when && !hit.when) hit.when = player.when;
+    if (player.kick && !hit.kick) hit.kick = Number(player.kick) || 0;
+    if (league && !hit.leagues.includes(league)) hit.leagues.push(league);
+    bag.set(player.id, hit);
+  };
+  const mine = new Map();
+  const theirs = new Map();
+  Object.values(fantasyState.matchups || {}).forEach((row) => {
+    if (!row || row.skip || row.bye || row.error) return;
+    const league = row.name || "";
+    (row.rootFor || []).forEach((player) => add(mine, player, league));
+    (row.rootAgainst || []).forEach((player) => add(theirs, player, league));
+  });
+  const sort = (bag) => [...bag.values()].sort((a, b) => b.leagues.length - a.leagues.length || a.name.localeCompare(b.name));
+  const both = [];
+  mine.forEach((player, id) => {
+    const other = theirs.get(id);
+    if (!other) return;
+    both.push({
+      id,
+      name: player.name,
+      team: player.team,
+      out: player.out || other.out,
+      when: player.when || other.when || "",
+      kick: player.kick || other.kick || 0,
+      forLeagues: player.leagues,
+      againstLeagues: other.leagues,
+    });
+  });
+  both.sort((a, b) => (b.forLeagues.length + b.againstLeagues.length) - (a.forLeagues.length + a.againstLeagues.length) || a.name.localeCompare(b.name));
+  return { for: sort(mine), against: sort(theirs), both };
+}
+
+function fantasyRootWindows(root) {
+  const seen = new Map();
+  [...root.for, ...root.against].forEach((player) => {
+    if (!player.when) return;
+    const kick = Number(player.kick) || 0;
+    const prev = seen.get(player.when);
+    if (prev == null || (kick && kick < prev)) seen.set(player.when, kick);
+  });
+  return [...seen.entries()].sort((a, b) => a[1] - b[1]).map(([when]) => when);
+}
+
+function fantasyRootingBlock() {
+  if (fantasyState.matching && !fantasyState.matchups) {
+    const wait = document.createElement("p");
+    wait.className = "fantasy-lead";
+    wait.textContent = "Checking who you are rooting for.";
+    return wait;
+  }
+  const root = fantasyRootingLists();
+  if (!root.for.length && !root.against.length) return null;
+  const windows = fantasyRootWindows(root);
+  if (fantasyRootWhen && !windows.includes(fantasyRootWhen)) fantasyRootWhen = "";
+  const pick = (people) => (fantasyRootWhen ? people.filter((player) => player.when === fantasyRootWhen) : people);
+  const box = document.createElement("div");
+  box.className = "fantasy-root";
+  const times = document.createElement("div");
+  times.className = "fantasy-root-when";
+  [["", "All"], ...windows.map((when) => [when, when])].forEach(([when, label]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `fantasy-when${when === fantasyRootWhen ? " on" : ""}`;
+    btn.dataset.when = when;
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", String(when === fantasyRootWhen));
+    btn.addEventListener("click", () => {
+      if (fantasyRootWhen === when) return;
+      fantasyRootWhen = when;
+      const live = fantasyBoard();
+      const open = !!document.querySelector(".fantasy-root details.for[open]");
+      if (live) paintFantasy(live);
+      if (open) {
+        const fold = document.querySelector(".fantasy-root details.for");
+        if (fold) fold.open = true;
+      }
+    });
+    times.append(btn);
+  });
+  box.append(times);
+  const column = (title, tone, people, shut) => {
+    const col = document.createElement(shut ? "details" : "section");
+    col.className = tone;
+    const head = document.createElement(shut ? "summary" : "h3");
+    head.textContent = title;
+    col.append(head);
+    const shown = pick(people);
+    if (!shown.length) {
+      const none = document.createElement("p");
+      none.className = "fantasy-root-none";
+      none.textContent = fantasyRootWhen ? `None at ${fantasyRootWhen}.` : "None this week.";
+      col.append(none);
+      return col;
+    }
+    const list = document.createElement("ul");
+    shown.forEach((player) => {
+      const item = document.createElement("li");
+      const n = player.leagues.length;
+      const team = player.team ? ` · ${player.team}` : "";
+      const sitting = player.out ? " · Out" : "";
+      item.textContent = `${player.name}${team}${sitting} · ${n} ${n === 1 ? "league" : "leagues"}`;
+      item.title = player.leagues.join(", ");
+      list.append(item);
+    });
+    col.append(list);
+    return col;
+  };
+  const split = (people) => {
+    const shown = pick(people);
+    if (!shown.length) return null;
+    const col = document.createElement("section");
+    col.className = "both";
+    const head = document.createElement("h3");
+    head.textContent = "Both ways";
+    col.append(head);
+    const list = document.createElement("ul");
+    shown.forEach((player) => {
+      const item = document.createElement("li");
+      const team = player.team ? ` · ${player.team}` : "";
+      const sitting = player.out ? " · Out" : "";
+      const say = (n) => `${n} ${n === 1 ? "league" : "leagues"}`;
+      item.textContent = `${player.name}${team}${sitting} · for ${say(player.forLeagues.length)}, against ${say(player.againstLeagues.length)}`;
+      item.title = `For: ${player.forLeagues.join(", ")}. Against: ${player.againstLeagues.join(", ")}.`;
+      list.append(item);
+    });
+    col.append(list);
+    return col;
+  };
+  const both = split(root.both);
+  if (both) box.append(both);
+  box.append(column("Rooting for", "for", root.for, true), column("Rooting against", "against", root.against));
+  return box;
+}
+
 function fantasyLeaguePicker(board) {
   if (!fantasyState.leagues.length) {
     const none = document.createElement("p");
@@ -299,6 +440,8 @@ function fantasyLeaguePicker(board) {
     else say.textContent = "Every league is all set.";
     box.append(say);
   }
+  const rooting = fantasyRootingBlock();
+  if (rooting) box.append(rooting);
   box.append(fantasyMatchBar());
   fantasyAskMatchups();
   fantasyState.leagues.forEach((league) => {
@@ -341,6 +484,7 @@ function fantasyLeaguePicker(board) {
       matching: false,
       matchError: "",
     };
+    fantasyRootWhen = "";
     paintFantasy(board);
   });
   // Keep a change control on the league picker too.

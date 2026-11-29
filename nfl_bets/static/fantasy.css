@@ -121,10 +121,12 @@
 #desk.tv-full #desk-glass .fantasy-board button.fantasy-go,
 #desk.tv-full #desk-glass .fantasy-board button.fantasy-league,
 #desk.tv-full #desk-glass .fantasy-board button.fantasy-seek-toggle,
+#desk.tv-full #desk-glass .fantasy-board button.fantasy-when,
 .fantasy-board button.fantasy-back,
 .fantasy-board button.fantasy-go,
 .fantasy-board button.fantasy-league,
-.fantasy-board button.fantasy-seek-toggle {
+.fantasy-board button.fantasy-seek-toggle,
+.fantasy-board button.fantasy-when {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -324,6 +326,11 @@
   color: #e7c15a;
 }
 
+.fantasy-board:not([data-match-zoom="2"]):not([data-match-zoom="3"]):not([data-match-zoom="4"]) .league-tag.game,
+.fantasy-board:not([data-match-zoom="2"]):not([data-match-zoom="3"]):not([data-match-zoom="4"]) .league-tag.later {
+  display: none;
+}
+
 .fantasy-board .fantasy-actions {
   display: flex;
   flex-wrap: wrap;
@@ -507,6 +514,100 @@
 }
 
 .fantasy-board .fantasy-empty { color: #ff8f8f; }
+
+.fantasy-board .fantasy-root {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem 2rem;
+  width: 100%;
+}
+
+.fantasy-board .fantasy-root-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  grid-column: 1 / -1;
+}
+
+#desk.tv-full #desk-glass .fantasy-board button.fantasy-when,
+.fantasy-board button.fantasy-when {
+  padding: 0.22rem 0.6rem !important;
+  border-color: rgba(231, 193, 90, 0.7) !important;
+  color: #e7c15a !important;
+  font-size: 12px !important;
+}
+
+#desk.tv-full #desk-glass .fantasy-board button.fantasy-when.on,
+.fantasy-board button.fantasy-when.on {
+  background: #e7c15a !important;
+  border-color: #e7c15a !important;
+  color: #1a1400 !important;
+}
+
+.fantasy-board .fantasy-root-none {
+  margin: 0;
+  color: #8b97a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fantasy-board .fantasy-root h3 {
+  margin: 0 0 0.35rem;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fantasy-board .fantasy-root .for h3 { color: #3dff6e; }
+.fantasy-board .fantasy-root details.for > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  margin: 0 0 0.35rem;
+  color: #3dff6e;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+.fantasy-board .fantasy-root details.for > summary::-webkit-details-marker { display: none; }
+.fantasy-board .fantasy-root details.for > summary::before {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-bottom: 0.1rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.fantasy-board .fantasy-root details.for[open] > summary::before {
+  margin-top: 0.15rem;
+  margin-bottom: 0;
+  transform: rotate(45deg);
+}
+.fantasy-board .fantasy-root .against h3 { color: #ff8f8f; }
+.fantasy-board .fantasy-root .both { grid-column: 1 / -1; }
+.fantasy-board .fantasy-root .both h3 { color: #e7c15a; }
+
+.fantasy-board .fantasy-root ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.18rem;
+}
+
+.fantasy-board .fantasy-root li {
+  color: #f4f7fb;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
 
 .fantasy-board .fantasy-connect,
 .fantasy-board .fantasy-leagues,
@@ -939,6 +1040,11 @@
 
   .fantasy-board .fantasy-leagues {
     width: 100%;
+  }
+
+  .fantasy-board .fantasy-root {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
 
   #desk.tv-full #desk-glass .fantasy-board .fantasy-zoom.fantasy-match-zoom,
