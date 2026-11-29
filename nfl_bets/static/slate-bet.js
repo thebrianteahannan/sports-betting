@@ -50,17 +50,17 @@ function slatePrice(odds) {
   return n > 0 ? `+${n}` : String(n);
 }
 
-function slateKept() {
-  return (typeof saveList === "function" ? saveList() : []).filter((row) => !(row && row.slate && !row.locked));
+function slateSaved() {
+  return typeof saveList === "function" ? saveList() : [];
 }
 
 function slateRoom() {
-  return Math.max(0, 20 - slateKept().length);
+  return Math.max(0, 20 - slateSaved().length);
 }
 
 function slateTaken(pick) {
   const label = String(pick.label || ""), match = String(pick.match || ""), market = String(pick.market || "");
-  return slateKept().some((row) => (row.legs || []).some((leg) => leg.label === label && String(leg.match || "") === match && String(leg.market || "") === market));
+  return slateSaved().some((row) => (row.legs || []).some((leg) => leg.label === label && String(leg.match || "") === match && String(leg.market || "") === market));
 }
 
 function slatePool() {
@@ -177,7 +177,8 @@ let slateSeq = 0;
 
 function slateWrite(board, plan) {
   if (typeof saveLeave === "function") saveLeave();
-  saveStore(slateKept());
+  const slateId = `g${Date.now().toString(36)}`;
+  const slateAt = Date.now();
   const saved = [];
   plan.rows.forEach((row) => {
     const picks = row.picks && row.picks.length ? row.picks : [row.pick];
@@ -193,7 +194,7 @@ function slateWrite(board, plan) {
     });
     if (parlayLeg.size !== picks.length) { slateClear(); return; }
     const entry = saveNow();
-    if (entry && typeof savePatch === "function") savePatch(entry.id, { slate: true, stake: row.stake, stakeTyped: true });
+    if (entry && typeof savePatch === "function") savePatch(entry.id, { slate: true, slateId, slateAt, stake: row.stake, stakeTyped: true });
     if (entry) saved.push(entry.id);
   });
   slateClear();
@@ -291,6 +292,118 @@ if (typeof manageFilters === "function") {
       if (typeof manageRefresh === "function") manageRefresh();
     });
     when.append(button);
+  };
+}
+
+function slateIdOf(row) {
+  return row && row.slate ? (row.slateId || "slate") : "";
+}
+
+function slateStamp(rows) {
+  return rows.reduce((min, row) => Math.min(min, Number(row.slateAt || row.at) || Infinity), Infinity);
+}
+
+function slateWhen(ms) {
+  const at = new Date(ms);
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function slateGroups(rows) {
+  const order = [];
+  const map = new Map();
+  rows.forEach((row) => {
+    const id = slateIdOf(row);
+    if (!id) return;
+    if (!map.has(id)) { map.set(id, []); order.push(id); }
+    map.get(id).push(row);
+  });
+  const groups = order.map((id) => ({ id, rows: map.get(id) }));
+  const rank = new Map(groups.slice().sort((a, b) => slateStamp(a.rows) - slateStamp(b.rows)).map((group, index) => [group.id, index + 1]));
+  groups.forEach((group) => { group.name = `Slate ${rank.get(group.id)}`; });
+  return groups;
+}
+
+function slatePaintList() {
+  if (typeof paintParlay === "function") paintParlay();
+  if (typeof whoBetsPaint === "function") whoBetsPaint();
+}
+
+function slateDrop(id) {
+  const rows = slateSaved().filter((row) => slateIdOf(row) === id);
+  if (!rows.length) return;
+  const word = rows.length === 1 ? "bet" : "bets";
+  if (!window.confirm(`Delete this slate? That removes ${rows.length} ${word}.`)) return;
+  const drop = new Set(rows.map((row) => row.id));
+  rows.forEach((row) => { if (row.locked && typeof bankReturn === "function") bankReturn(row.id); });
+  if (typeof saveStore === "function") saveStore(slateSaved().filter((row) => !drop.has(row.id)));
+  if (drop.has(window.parlayOpenId)) {
+    window.parlayOpenId = "";
+    window.parlayStake = 5;
+    window.parlayStakeTyped = false;
+    if (typeof saveHeld !== "undefined") saveHeld = "";
+    if (typeof parlayPick !== "undefined") parlayPick.clear();
+    if (typeof parlayLeg !== "undefined") parlayLeg.clear();
+    if (typeof trayRoster === "function") trayRoster();
+  }
+  slatePaintList();
+}
+
+function slateRelease(id) {
+  const list = slateSaved();
+  const at = list.findIndex((row) => row.id === id);
+  if (at < 0 || typeof saveStore !== "function") return;
+  const { slate, slateId, slateAt, ...rest } = list[at];
+  list[at] = rest;
+  saveStore(list);
+  slatePaintList();
+}
+
+if (typeof manageCard === "function") {
+  const manageCardBase = manageCard;
+  manageCard = function (row, n) {
+    const card = manageCardBase(row, n);
+    if (!row || !row.slate || typeof manageWhen === "undefined" || manageWhen !== "slate") return card;
+    const acts = card.querySelector(".manage-card-acts");
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "manage-slate-move";
+    go.textContent = "To My Bets";
+    go.addEventListener("click", (event) => { event.stopPropagation(); slateRelease(row.id); });
+    if (acts) acts.prepend(go);
+    return card;
+  };
+}
+
+if (typeof manageFill === "function") {
+  const manageFillBase = manageFill;
+  manageFill = function (board) {
+    manageFillBase(board);
+    if (typeof manageWhen === "undefined" || manageWhen !== "slate") return;
+    const bag = board.querySelector(".manage-list");
+    if (!bag) return;
+    const cards = new Map([...bag.children].map((card) => [card.dataset.id, card]));
+    const groups = slateGroups(slateSaved().filter((row) => cards.has(row.id)));
+    bag.replaceChildren();
+    groups.forEach((group) => {
+      const block = document.createElement("section");
+      block.className = "manage-slate";
+      const head = document.createElement("header");
+      const spend = group.rows.reduce((sum, row) => sum + (Number(row.stake) > 0 ? Number(row.stake) : 0), 0);
+      const title = document.createElement("b");
+      title.textContent = group.name;
+      const say = document.createElement("span");
+      const when = slateWhen(slateStamp(group.rows));
+      say.textContent = [when, `$${slateDollars(spend)}`, `${group.rows.length} ${group.rows.length === 1 ? "bet" : "bets"}`].filter(Boolean).join(" · ");
+      const drop = document.createElement("button");
+      drop.type = "button";
+      drop.className = "manage-slate-drop";
+      drop.textContent = "Delete slate";
+      drop.addEventListener("click", () => slateDrop(group.id));
+      head.append(title, say, drop);
+      block.append(head);
+      group.rows.forEach((row) => { const card = cards.get(row.id); if (card) block.append(card); });
+      bag.append(block);
+    });
   };
 }
 

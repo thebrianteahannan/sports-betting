@@ -225,6 +225,8 @@ function saveNow() {
   const at = list.findIndex((row) => row.id === entry.id);
   if (at >= 0 && list[at].group) entry.group = list[at].group;
   if (at >= 0 && list[at].slate) entry.slate = true;
+  if (at >= 0 && list[at].slateId) entry.slateId = list[at].slateId;
+  if (at >= 0 && list[at].slateAt) entry.slateAt = list[at].slateAt;
   if (at >= 0 && list[at].locked) {
     entry.locked = true;
     if (list[at].lockedAt) entry.lockedAt = list[at].lockedAt;

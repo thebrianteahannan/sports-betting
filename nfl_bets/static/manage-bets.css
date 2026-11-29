@@ -1134,3 +1134,23 @@ body > .manage-lock-pop:not(.grid-bg):not(.aurora):not(.scan) { position: fixed;
   .manage-board .bank-line { flex-wrap: nowrap; align-items: center; gap: 0.45rem; }
   .manage-board .bank-line .bank-take { flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 650; line-height: 1.25; }
 }
+
+.manage-board .manage-slate { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.85rem 0.35rem 0.15rem; }
+.manage-board .manage-slate header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; }
+.manage-board .manage-slate header b { color: #e7c15a; font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+.manage-board .manage-slate header span { color: #9fb3c8; font-size: 13px; font-weight: 700; }
+#desk.tv-full #desk-glass .manage-board button.manage-slate-drop,
+.manage-board button.manage-slate-drop,
+#desk.tv-full #desk-glass .manage-board button.manage-slate-move,
+.manage-board button.manage-slate-move {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  width: auto !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; margin: 0 !important;
+  padding: 0.22rem 0.7rem !important; border: 1px solid rgba(61, 255, 110, 0.7) !important; border-radius: 999px !important;
+  background: transparent !important; box-shadow: none !important; color: #3dff6e !important;
+  font-family: Outfit, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 800 !important;
+  letter-spacing: 0 !important; line-height: 1.2 !important; text-transform: none !important; cursor: pointer;
+}
+#desk.tv-full #desk-glass .manage-board button.manage-slate-drop,
+.manage-board button.manage-slate-drop { margin-left: auto !important; border-color: #ff6b6b !important; color: #ff6b6b !important; }
+.manage-board button.manage-slate-drop:hover { background: rgba(255, 107, 107, 0.16) !important; }
+.manage-board button.manage-slate-move:hover { background: rgba(61, 255, 110, 0.14) !important; }
