@@ -35,16 +35,23 @@ const TAG_SAY = {
   Payout: "The price is longer than +100. Picked for the payout, and judged by the dollars over many bets.",
   "Good bet": "The record clears the price. A short record, an edge that looks too big, or a long price keeps it off the recommended list.",
   Math: "His record beats the price.",
-  Script: "The game script points to it.",
-  "Steady role": "He starts, or he plays 28 minutes off the bench. His minutes look locked in.",
-  "Thin role": "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him.",
-  Cushion: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash.",
+  Script: { league: "NBA", text: "The game script points to it." },
+  "Steady role": { league: "NBA", text: "He starts, or he plays 28 minutes off the bench. His minutes look locked in." },
+  "Thin role": { league: "NBA", text: "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him." },
+  Cushion: { league: "NBA", text: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash." },
 };
+
+function tagStackLine(part) {
+  const row = TAG_SAY[part];
+  if (!row) return "";
+  const text = typeof row === "string" ? row : row.text;
+  return row.league ? `${row.league}. ${text}` : text;
+}
 
 function tagStackNote(name, escHtml) {
   const parts = String(name || "").split(" · ").filter((part) => TAG_SAY[part]);
-  if (parts.length === 1) return escHtml(TAG_SAY[parts[0]]);
-  return parts.map((part) => `<span><b>${escHtml(part)}.</b> ${escHtml(TAG_SAY[part])}</span>`).join("");
+  if (parts.length === 1) return escHtml(tagStackLine(parts[0]));
+  return parts.map((part) => `<span><b>${escHtml(part)}.</b> ${escHtml(tagStackLine(part))}</span>`).join("");
 }
 
 function tagStackTags(pick) {
