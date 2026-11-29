@@ -362,9 +362,9 @@ async function shotRead(board, file) {
     const matched = tickets.map((bet) => ({ stake: shotStakeOf(bet.legs, data.stake), ...shotMatch(people, bet.legs) })).filter((row) => row.found.length || row.drafts.length || (row.loose || []).length);
     if (!matched.length) { console.log("[bet-shot] no legs in reply", data); throw new Error("I read that screenshot but found no player or team legs on it."); }
     const legsTotal = matched.reduce((sum, row) => sum + row.found.length + row.drafts.length + (row.loose || []).length, 0);
+    const ask = matched.length === 1 && typeof shotLockAsk === "function" ? shotLockAsk(board, matched[0], data) : null; if (ask) { wait.done(); if (go) { go.disabled = false; go.classList.remove("busy"); } if ((await ask) !== "new") return; }
     wait.step(matched.length > 1 ? `Found ${matched.length} bets. Saving them in My bets` : `Found ${legsTotal} ${legsTotal === 1 ? "leg" : "legs"}. Building your parlay`);
-    await new Promise((done) => setTimeout(done, 350));
-    if (wait.signal.aborted) return;
+    await new Promise((done) => setTimeout(done, 350)); if (wait.signal.aborted) return;
     if (parlayLeg.size && typeof saveSig === "function" && typeof saveHeld !== "undefined" && saveSig([...parlayLeg.values()]) !== saveHeld && typeof saveNow === "function") saveNow();
     const group = matched.length > 1 ? { id: `g${Date.now()}`, name: "Pasted bets" } : null;
     let first = "", openFound = [], openMissed = [];
