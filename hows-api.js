@@ -1,6 +1,6 @@
 /** Read a pasted bet and say which strategy it is. */
 
-const { readShot, countCards, slipPlayers } = require("./slip-api");
+const { readShot, readShotStream, countCards, slipPlayers } = require("./slip-api");
 
 const HOW = `Read every bet card in the screenshot, from top to bottom. Count the cards first. A card has its own wager. Two cards are two bets, even when they name the same player. A parlay is one card with several legs under one wager.
 Each card gets its own ticket number, starting at 1. Do not stop after the first card. Do not merge two wagers into one leg.
@@ -405,14 +405,36 @@ function judge(read) {
   return { ...result, bets: [{ kind: result.kind, verdict: result.verdict, strategies: result.strategies, legs: result.legs }] };
 }
 
-async function howsPost(body) {
+function howsLive(leg) {
+  const player = String((leg && leg.player) || "").replace(/\s+/g, " ").trim();
+  const market = String((leg && leg.market) || "").replace(/\s+/g, " ").trim();
+  const odds = String((leg && leg.odds) || "").trim();
+  let prop = market;
+  if (/any\s*time|anytime/i.test(market) && /td|touchdown/i.test(market)) prop = "Anytime TD";
+  else if (/\bfirst\b|\b1st\b/i.test(market) && /td|touchdown/i.test(market)) prop = "First TD";
+  else if (leg && leg.line != null && leg.line !== "" && !/touchdown/i.test(market)) {
+    const side = /under/i.test(`${leg.side || ""} ${market}`) ? "Under" : "Over";
+    prop = `${side} ${leg.line} ${market}`.replace(/\s+/g, " ").trim();
+  }
+  return { player, prop, odds };
+}
+
+async function howsPost(body, onEvent) {
   const image = String((body && body.image) || "").split(",").pop();
   const blob = Buffer.from(image, "base64");
   const mime = blob[0] === 0x89 ? "image/png" : blob[0] === 0xff ? "image/jpeg" : blob[0] === 0x52 ? "image/webp" : "";
   if (!mime || blob.length < 32 || blob.length > 6 * 1024 * 1024) throw new Error("Paste a screenshot of the bet.");
-  const cards = await countCards(image);
-  const prompt = cards > 1 ? `${HOW}\nThis screenshot has ${cards} separate bet cards. Return all ${cards}.` : HOW;
-  let read = await readShot(image, mime, prompt);
+  let cards = 0;
+  let read;
+  if (onEvent) {
+    read = await readShotStream(image, mime, HOW, (leg, index) => onEvent({ type: "leg", index, ...howsLive(leg) }));
+    onEvent({ type: "say", text: "Checking the rest of the screenshot" });
+    cards = await countCards(image);
+  } else {
+    cards = await countCards(image);
+    const prompt = cards > 1 ? `${HOW}\nThis screenshot has ${cards} separate bet cards. Return all ${cards}.` : HOW;
+    read = await readShot(image, mime, prompt);
+  }
   const got = new Set((read.legs || []).map((leg) => Number(leg.ticket) || 1)).size;
   if (cards > 1 && got < cards) read = await readShot(image, mime, `${HOW}\nYou missed a card. There are ${cards} bet cards. Ticket 1 is the top card. Number every card after it. Return all ${cards}.`);
   if (read && Array.isArray(read.legs)) read.legs = read.legs.map(normTd);
@@ -427,4 +449,17 @@ async function howsPost(body) {
   return judge(read);
 }
 
-module.exports = { howsPost, judge };
+async function howsStream(body, res) {
+  res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" });
+  const send = (msg) => { try { res.write(`${JSON.stringify(msg)}\n`); } catch (err) { /* the browser stopped reading */ } };
+  send({ type: "say", text: "Looking at your screenshot" });
+  try {
+    const data = await howsPost(body, send);
+    send({ type: "done", data });
+  } catch (error) {
+    send({ type: "error", error: String((error && error.message) || error) });
+  }
+  res.end();
+}
+
+module.exports = { howsPost, howsStream, judge };

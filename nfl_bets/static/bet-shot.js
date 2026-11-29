@@ -275,8 +275,41 @@ function shotWait(board, file, go) {
   };
   tick();
   const timer = setInterval(tick, 500);
+  const found = document.createElement("div");
+  found.className = "find-shot-found";
+  card.append(found);
   return {
     signal: stop.signal,
+    say(line) { text.textContent = line; },
+    leg(row) {
+      let line = found.querySelector(`[data-i="${row.index}"]`);
+      if (!line) {
+        line = document.createElement("div");
+        line.className = "find-shot-live-leg";
+        line.dataset.i = String(row.index);
+        line.innerHTML = `<input data-field="player" aria-label="Player"><input data-field="prop" aria-label="Bet"><input data-field="odds" aria-label="Price">`;
+        line.querySelectorAll("input").forEach((input) => input.addEventListener("input", () => { input.dataset.touch = "1"; }));
+        found.append(line);
+      }
+      ["player", "prop", "odds"].forEach((field) => {
+        const input = line.querySelector(`[data-field="${field}"]`);
+        if (!input || input.dataset.touch === "1" || document.activeElement === input) return;
+        const next = row[field] || "";
+        if (input.value !== next) input.value = next;
+      });
+      text.textContent = `Found ${found.children.length} so far`;
+    },
+    edits() {
+      return [...found.querySelectorAll(".find-shot-live-leg")].map((line) => {
+        const row = { touched: false };
+        line.querySelectorAll("input").forEach((input) => {
+          row[input.dataset.field] = input.value.trim();
+          row[`${input.dataset.field}Touch`] = input.dataset.touch === "1";
+          if (input.dataset.touch === "1") row.touched = true;
+        });
+        return row;
+      });
+    },
     step(say) { clearInterval(timer); text.textContent = say; bar.style.width = "100%"; },
     done() { clearInterval(timer); URL.revokeObjectURL(url); card.remove(); if (label) label.textContent = "Paste a bet"; },
   };
@@ -343,6 +376,62 @@ function shotLoad(found, drafts, label, loose) {
   if (typeof trayLockKeep === "function") trayLockKeep();
 }
 
+async function shotUseEdits(data, edits) {
+  if (!data || !Array.isArray(edits)) return data;
+  const legs = (data.legs || []).map((leg, index) => {
+    const edit = edits[index];
+    if (!edit || !edit.touched) return leg;
+    const next = { ...leg };
+    if (edit.playerTouch && edit.player) next.player = edit.player;
+    if (edit.oddsTouch && edit.odds) next.odds = edit.odds;
+    if (edit.propTouch && edit.prop) {
+      if (/any\s*time|anytime/i.test(edit.prop) && /td|touchdown/i.test(edit.prop)) { next.market = "anytime touchdown"; next.side = ""; next.line = null; }
+      else if (/\bfirst\b|\b1st\b/i.test(edit.prop) && /td|touchdown/i.test(edit.prop)) { next.market = "first touchdown"; next.side = ""; next.line = null; }
+      else {
+        const cut = edit.prop.match(/^(over|under)\s+(-?\d+(?:\.\d+)?)\s+(.+)$/i);
+        if (cut) { next.side = cut[1].toLowerCase(); next.line = Number(cut[2]); next.market = cut[3]; }
+        else next.market = edit.prop;
+      }
+    }
+    return next;
+  });
+  return { ...data, legs };
+}
+
+async function shotReadLines(response, wait) {
+  const reader = response.body && response.body.getReader ? response.body.getReader() : null;
+  if (!reader) return response.json();
+  const decoder = new TextDecoder();
+  let buf = "", data = null, failed = "";
+  while (true) {
+    const step = await reader.read();
+    if (wait.signal.aborted) { reader.cancel(); return null; }
+    if (step.done) break;
+    buf += decoder.decode(step.value, { stream: true });
+    let cut;
+    while ((cut = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, cut).trim();
+      buf = buf.slice(cut + 1);
+      if (!line) continue;
+      let msg = {};
+      try { msg = JSON.parse(line); } catch (err) { continue; }
+      if (msg.type === "say" && wait.say) wait.say(msg.text);
+      if (msg.type === "leg" && wait.leg) wait.leg(msg);
+      if (msg.type === "done") data = msg.data;
+      if (msg.type === "error") failed = msg.error || "I could not read a bet on that screenshot.";
+    }
+  }
+  if (buf.trim()) {
+    try {
+      const msg = JSON.parse(buf.trim());
+      if (msg.type === "done") data = msg.data;
+      if (msg.type === "error") failed = msg.error || failed;
+    } catch (err) { /* the last chunk was not a full line */ }
+  }
+  if (failed && !data) throw new Error(failed);
+  return data;
+}
+
 async function shotRead(board, file) {
   const go = board.querySelector(".find-shot");
   if (!file || (go && go.disabled)) return;
@@ -353,9 +442,13 @@ async function shotRead(board, file) {
   try {
     const image = typeof howsFit === "function" ? await howsFit(file) : await new Promise((done) => { const reader = new FileReader(); reader.onload = () => done(String(reader.result || "")); reader.readAsDataURL(file); });
     if (wait.signal.aborted) return;
-    const response = await fetch("/api/how", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }), signal: wait.signal });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) { console.log("[bet-shot] read failed", response.status, data); throw new Error(data.error || `I could not read a bet on that screenshot. The server answered ${response.status}.`); }
+    const response = await fetch("/api/how", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image, stream: true }), signal: wait.signal });
+    const kind = response.headers.get("content-type") || "";
+    let data = kind.includes("application/json") ? await response.json().catch(() => ({})) : await shotReadLines(response, wait);
+    if (wait.signal.aborted || data == null) return;
+    data = shotUseEdits(data, wait.edits());
+    if (!response.ok) { console.log("[bet-shot] read failed", response.status, data); throw new Error((data && data.error) || `I could not read a bet on that screenshot. The server answered ${response.status}.`); }
+    if (!data || !data.legs) throw new Error("I could not read a bet on that screenshot.");
     const tickets = shotTickets(data);
     const people = board.people || [];
     shotWant.clear();

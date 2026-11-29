@@ -951,9 +951,18 @@ function startRecStats(opts) {
     else if (typeof birdMenu === "function") birdMenu("history");
   });
   const kinds = (bag) => {
-    const boxOf = (key) => (bag && bag[key]) || { won: 0, lost: 0 };
-    const safe = boxOf("safe"), even = boxOf("balanced");
-    return `${row("Safe", safe.won, safe.won + safe.lost, "Recommended at -150 or shorter, all time.")}${row("Balanced", even.won, even.won + even.lost, "Recommended from -149 to +100, all time.")}`;
+    const boxOf = (key) => (bag && bag[key]) || { won: 0, lost: 0, cash: 0 };
+    const line = (name, key, tip) => {
+      const one = boxOf(key);
+      const of = (Number(one.won) || 0) + (Number(one.lost) || 0);
+      const pay = of ? ` · ${startMoney(Number(one.cash) || 0)} on $5` : "";
+      return row(name, one.won || 0, of, tip, pay);
+    };
+    return [
+      line("Safe", "safe", "A $5 bet on every settled Safe recommendation. Safe is -150 or shorter."),
+      line("Balanced", "balanced", "A $5 bet on every settled Balanced recommendation. Balanced is -149 to +100."),
+      line("Payout", "payout", "A $5 bet on every settled Payout recommendation. Payout is longer than +100."),
+    ].join("");
   };
   fetch("/api/live?all=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
     if (!box.isConnected) return;
@@ -1173,6 +1182,20 @@ function startRecRecord() {
     const pct = of > 0 ? `${Math.round((100 * hit) / of)}%` : "";
     return `<span class="${tone(hit, of)}"><em>${escHtml(name)}</em><b>${of ? `${hit} of ${of}` : "—"}</b>${pct ? `<b>${escHtml(pct)}</b>` : ""}${tail ? `<i>${escHtml(tail)}</i>` : ""}</span>`;
   };
+  const readBag = (bag) => {
+    const won = Number(bag && bag.won) || 0;
+    const lost = Number(bag && bag.lost) || 0;
+    const cash = Number(bag && bag.cash);
+    return { won, lost, of: won + lost, cash: Number.isFinite(cash) ? cash : 0 };
+  };
+  const addBag = (sum, row) => ({ won: sum.won + row.won, lost: sum.lost + row.lost, of: sum.of + row.of, cash: Math.round((sum.cash + row.cash) * 100) / 100 });
+  const foldBags = (bag, keys) => keys.reduce((sum, key) => addBag(sum, readBag(bag && bag[key])), { won: 0, lost: 0, of: 0, cash: 0 });
+  const payChip = (name, row) => {
+    const toneName = !row.of ? "hit-empty" : row.cash > 0.004 ? "hit-hot" : row.cash < -0.004 ? "hit-cold" : "hit-ok";
+    const pay = row.of ? startMoney(row.cash) : "—";
+    const tail = row.of ? `on $5 · ${row.of} bets` : "";
+    return `<span class="${toneName}"><em>${escHtml(name)}</em><b>${escHtml(pay)}</b>${tail ? `<i>${escHtml(tail)}</i>` : ""}</span>`;
+  };
   const row = (ticket) => {
     const result = ticket.result || "open";
     const word = { won: "Won", lost: "Lost", void: "Void" }[result] || "Open";
@@ -1200,20 +1223,21 @@ function startRecRecord() {
   const paint = (data) => {
     if (!box.isConnected) return;
     const tally = (data && data.tally) || data || {};
-    const today = tally.today || { won: 0, lost: 0 };
-    const ever = tally.all || { won: 0, lost: 0 };
     const kinds = (tally.kinds || {}).all || {};
-    const safe = kinds.safe || { won: 0, lost: 0 };
-    const even = kinds.balanced || { won: 0, lost: 0 };
+    const todayKinds = (tally.kinds || {}).today || {};
+    const books = ["safe", "balanced", "payout"];
+    const good = readBag(kinds.good);
     const live = data && data.live;
     const kept = {};
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
     box.innerHTML = `<div class="rec-record-score">${[
       live ? chip("Live", live.pace, live.all, "on pace") : "",
-      chip("Today", today.won, today.won + today.lost),
-      chip("All time", ever.won, ever.won + ever.lost),
-      chip("Safe", safe.won, safe.won + safe.lost),
-      chip("Balanced", even.won, even.won + even.lost),
+      payChip("Today", foldBags(todayKinds, books)),
+      payChip("All time", foldBags(kinds, books)),
+      payChip("Safe", readBag(kinds.safe)),
+      payChip("Balanced", readBag(kinds.balanced)),
+      payChip("Payout", readBag(kinds.payout)),
+      good.of ? payChip("Good bet", good) : "",
     ].join("")}</div><div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div><div class="rec-record-group rec-record-parlays">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (kept[input.dataset.metal] != null) input.value = kept[input.dataset.metal]; });
     startRecRecordFit();

@@ -310,7 +310,10 @@
 .quick-add > .find-shot-row button.find-shot-pick,
 #desk.tv-full #desk-glass .rec-board > .find-shot-row button.find-shot-pick,
 #desk.tv-full #desk-glass .quick-add > .find-shot-row button.find-shot-pick { width: auto; min-height: 0; margin: 0; padding: 0 0.9rem; border: 1px solid #3dff6e; border-radius: 10px; background: #07140f; box-shadow: none; color: #3dff6e; font-size: 14px; font-weight: 700; text-transform: none; letter-spacing: normal; cursor: pointer; }
-.rec-board > .find-shot-wait, .quick-add .find-shot-wait { display: flex; align-items: center; gap: 0.8rem; margin: 0.4rem 0 0.6rem; padding: 0.7rem 0.9rem; border: 1px solid rgba(61, 255, 110, 0.55); border-radius: 12px; background: #041018; }
+.rec-board > .find-shot-wait, .quick-add .find-shot-wait { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0.4rem 0 0.6rem; padding: 0.7rem 0.9rem; border: 1px solid rgba(61, 255, 110, 0.55); border-radius: 12px; background: #041018; }
+.find-shot-found { flex: 1 0 100%; display: flex; flex-direction: column; gap: 0.35rem; }
+.find-shot-live-leg { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 4.6rem; gap: 0.35rem; }
+.find-shot-live-leg input, #desk.tv-full #desk-glass .find-shot-live-leg input, #desk-glass .find-shot-live-leg input { width: 100%; min-height: 0; margin: 0; padding: 0.3rem 0.45rem; border: 1px solid rgba(61, 255, 110, 0.45); border-radius: 8px; background: #07140f; color: #f4f7fb; font-size: 14px; }
 .find-shot-wait img { width: 3.2rem; height: 3.2rem; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15); }
 .find-shot-wait-text { flex: 1; display: grid; gap: 0.3rem; min-width: 0; }
 .find-shot-wait-text b { display: flex; align-items: center; gap: 0.5rem; color: #f4f7fb; font-size: 15px; }
@@ -334,6 +337,9 @@
 .rec-board > .find-shot-odds button, .quick-add .find-shot-odds button, #desk.tv-full #desk-glass .rec-board > .find-shot-odds button, #desk.tv-full #desk-glass .quick-add .find-shot-odds button { width: auto; min-height: 0; margin: 0; padding: 0.4rem 0.8rem; border-radius: 999px; box-shadow: none; font-family: Outfit, system-ui, sans-serif; font-size: 13px; font-weight: 800; text-transform: none; letter-spacing: normal; cursor: pointer; }
 .rec-board > .find-shot-odds button:first-of-type, .quick-add .find-shot-odds button:first-of-type, #desk.tv-full #desk-glass .rec-board > .find-shot-odds button:first-of-type, #desk.tv-full #desk-glass .quick-add .find-shot-odds button:first-of-type { border: 1px solid #3dff6e; background: #3dff6e; color: #04140c; }
 .rec-board > .find-shot-odds button:last-of-type, .quick-add .find-shot-odds button:last-of-type, #desk.tv-full #desk-glass .rec-board > .find-shot-odds button:last-of-type, #desk.tv-full #desk-glass .quick-add .find-shot-odds button:last-of-type { border: 1px solid rgba(61, 255, 110, 0.55); background: #07140f; color: #f4f7fb; }
+.rec-board > .find-shot-lock ul, .quick-add .find-shot-lock ul { flex-basis: 100%; margin: 0; padding: 0; list-style: none; color: #d5deea; font-size: 14px; font-weight: 600; }
+.rec-board > .find-shot-lock li, .quick-add .find-shot-lock li { padding: 0.12rem 0; }
+.rec-board > .find-shot-lock input, .quick-add .find-shot-lock input, #desk.tv-full #desk-glass .quick-add .find-shot-lock input, #desk.tv-full #desk-glass .rec-board > .find-shot-lock input { width: 6.5rem; min-height: 0; margin: 0; padding: 0.35rem 0.6rem; border: 1px solid #3dff6e; border-radius: 8px; background: #041018; color: #f4f7fb; font-size: 16px; }
 .rec-board .find-tray i.gm { font-style: normal; color: #f4f7fb; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; padding: 0.05rem 0.5rem; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; }
 .rec-board .find-tray i.gm[data-game] { cursor: pointer; }
 .rec-board .find-tray .find-ticket > b i.sg { color: #f4f7fb !important; background: transparent !important; border: 1px solid rgba(255, 255, 255, 0.28); text-shadow: none; }

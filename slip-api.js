@@ -209,7 +209,82 @@ function onMac() {
   return process.platform === "darwin";
 }
 
-async function readLocal(image, ask) {
+function openLegs(text) {
+  const raw = String(text || "");
+  const at = raw.search(/"legs"\s*:/);
+  if (at < 0) return [];
+  const start = raw.indexOf("[", at);
+  if (start < 0) return [];
+  const out = [];
+  let i = start + 1;
+  while (i < raw.length) {
+    while (i < raw.length && /[\s,]/.test(raw[i])) i += 1;
+    if (raw[i] !== "{") break;
+    let depth = 0, quote = false, esc = false, j = i;
+    for (; j < raw.length; j += 1) {
+      const ch = raw[j];
+      if (quote) {
+        if (esc) esc = false;
+        else if (ch === "\\") esc = true;
+        else if (ch === "\"") quote = false;
+        continue;
+      }
+      if (ch === "\"") quote = true;
+      else if (ch === "{") depth += 1;
+      else if (ch === "}") {
+        depth -= 1;
+        if (!depth) { j += 1; break; }
+      }
+    }
+    if (depth) break;
+    try {
+      const leg = JSON.parse(raw.slice(i, j));
+      if (leg && (leg.player || leg.market)) out.push(leg);
+    } catch (err) { break; }
+    i = j;
+  }
+  return out;
+}
+
+async function readStream(response, pull, onText) {
+  const reader = response.body && response.body.getReader ? response.body.getReader() : null;
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let buf = "", text = "";
+  const take = (line) => {
+    const bit = pull(line);
+    if (!bit) return;
+    text += bit;
+    if (onText) onText(text);
+  };
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buf += decoder.decode(step.value, { stream: true });
+    let cut;
+    while ((cut = buf.indexOf("\n")) >= 0) {
+      take(buf.slice(0, cut));
+      buf = buf.slice(cut + 1);
+    }
+  }
+  if (buf.trim()) take(buf);
+  return text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+}
+
+function watchLegs(onLeg) {
+  const seen = [];
+  return (text) => {
+    if (typeof onLeg !== "function") return;
+    openLegs(text).forEach((leg, index) => {
+      const key = JSON.stringify([leg.player, leg.market, leg.side, leg.line, leg.odds]);
+      if (seen[index] === key) return;
+      seen[index] = key;
+      onLeg(leg, index);
+    });
+  };
+}
+
+async function readLocal(image, ask, onText) {
   let response;
   try {
     response = await fetch(`${OLLAMA}/api/chat`, {
@@ -218,7 +293,7 @@ async function readLocal(image, ask) {
       signal: AbortSignal.timeout(90000),
       body: JSON.stringify({
         model: VISION,
-        stream: false,
+        stream: !!onText,
         format: "json",
         think: false,
         messages: [
@@ -230,6 +305,15 @@ async function readLocal(image, ask) {
     });
   } catch (err) {
     throw new Error("Ollama did not read that screenshot. Start it on this Mac and paste again.");
+  }
+  if (onText) {
+    const text = await readStream(response, (line) => {
+      let chunk = {};
+      try { chunk = JSON.parse(line); } catch (err) { return ""; }
+      return (chunk.message && chunk.message.content) || "";
+    }, onText);
+    if (!response.ok || !text) throw new Error("Ollama did not read that screenshot. Start it on this Mac and paste again.");
+    return parseSlip(text);
   }
   const payload = await response.json().catch(() => ({}));
   const raw = String((payload.message && (payload.message.content || payload.message.thinking)) || "");
@@ -370,4 +454,41 @@ async function countCards(image) {
   }
 }
 
-module.exports = { slipList, slipPost, readShot, countCards, slipPlayers };
+async function readGeminiStream(image, mime, ask, onText) {
+  const key = geminiKey();
+  if (!key) throw new Error("This server has no GEMINI_API_KEY. Add that name in Hostinger and restart the Node app.");
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:streamGenerateContent?alt=sse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    signal: AbortSignal.timeout(45000),
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: image } }, { text: ask }] }],
+      generationConfig: { maxOutputTokens: 8192, temperature: 0 },
+    }),
+  });
+  if (!response.ok) throw new Error("I could not read a bet on that screenshot.");
+  const text = await readStream(response, (line) => {
+    const raw = line.trim().replace(/^data:\s*/, "");
+    if (!raw.startsWith("{")) return "";
+    let chunk = {};
+    try { chunk = JSON.parse(raw); } catch (err) { return ""; }
+    const parts = ((((chunk.candidates || [])[0] || {}).content || {}).parts || []);
+    return parts.filter((part) => part && part.text && !part.thought).map((part) => part.text).join("");
+  }, onText);
+  if (!text) throw new Error("I could not read a bet on that screenshot.");
+  return parseSlip(text);
+}
+
+async function readShotStream(image, mime, ask, onLeg) {
+  const watch = watchLegs(onLeg);
+  try {
+    if (onMac()) return await readLocal(image, ask, watch);
+    return await readGeminiStream(image, mime, ask, watch);
+  } catch (err) {
+    const read = await readShot(image, mime, ask);
+    (read.legs || []).forEach((leg, index) => { if (onLeg) onLeg(leg, index); });
+    return read;
+  }
+}
+
+module.exports = { slipList, slipPost, readShot, readShotStream, countCards, slipPlayers };
