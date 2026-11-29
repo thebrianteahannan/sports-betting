@@ -1228,21 +1228,15 @@ function startRecRecord() {
     const kinds = (tally.kinds || {}).all || {};
     const todayKinds = (tally.kinds || {}).today || {};
     const books = ["safe", "balanced", "payout"];
-    const good = readBag(kinds.good);
     const live = data && data.live;
     const recent = typeof tagStackRecent === "function" ? tagStackRecent(tally.history || []) : {};
-    const pay = (name, row) => payChip(name, row, recent[name]);
     const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tally.history || []) : "";
     const kept = {};
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
     box.innerHTML = `<div class="rec-record-score">${[
       live ? chip("Live", live.pace, live.all, "on pace") : "",
       payChip("Today", foldBags(todayKinds, books)),
-      pay("All time", foldBags(kinds, books)),
-      pay("Safe", readBag(kinds.safe)),
-      pay("Balanced", readBag(kinds.balanced)),
-      pay("Payout", readBag(kinds.payout)),
-      good.of ? pay("Good bet", good) : "",
+      payChip("All time", foldBags(kinds, books), recent["All time"]),
     ].join("")}</div>${stacks}<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div><div class="rec-record-group rec-record-parlays">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (kept[input.dataset.metal] != null) input.value = kept[input.dataset.metal]; });
     startRecRecordFit();

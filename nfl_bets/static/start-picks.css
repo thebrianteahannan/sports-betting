@@ -205,6 +205,7 @@
 .tag-stacks h3 { margin: 0 0 0.4rem; color: #9fb3c8; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .tag-stacks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .tag-stacks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem; }
+.tag-stacks li.mix { margin-top: 0.45rem; padding-top: 0.55rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .tag-stacks li > b { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; font-weight: 800; }
 #desk-glass .tag-stacks li.up > b { color: #3dff6e; }
 #desk-glass .tag-stacks li.down > b { color: #ff8f8f; }
