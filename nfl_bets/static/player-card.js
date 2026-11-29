@@ -1,6 +1,41 @@
 /** The player line and the prop numbers, under the name. */
 
-function paintCard(list, heading, person) {
+function cardStatOn(label, bet) {
+  const text = `${(bet && (bet.text || bet.label)) || ""} ${(bet && bet.market) || ""}`;
+  if (!/\w/.test(text)) return false;
+  const rules = [
+    ["Rec Yds/Game", /receiv\w*\s+yards?\b/i],
+    ["Rush Yds/Game", /rush\w*\s+yards?\b/i],
+    ["Pass Yds/Game", /pass\w*\s+yards?\b/i],
+    ["Receptions/Game", /\breceptions?\b/i],
+    ["Targets/Game", /\btargets?\b/i],
+    ["Carries/Game", /\bcarries\b|rush\w*\s+attempts?\b/i],
+    ["Pass TD/Game", /pass\w*\s+(?:touchdowns?|tds?)\b/i],
+    ["Rush TD/Game", /rush\w*\s+(?:touchdowns?|tds?)\b/i],
+    ["TD/Game", /\btouchdowns?\b|\btds?\b|anytime/i],
+    ["Shots/Game", /shots?\s+on\s+goal|\bshots?\b/i],
+    ["Goals/Game", /\bgoals?\b/i],
+    ["Assists/Game", /\bassists?\b/i],
+    ["Rebounds/Game", /\brebounds?\b/i],
+    ["3pters/Game", /\bthrees?\b|3-pointers?/i],
+    ["PRA/Game", /points?.{0,16}rebounds?.{0,16}assists?/i],
+    ["Pts/Game", /\b(?:points?|pts)\b/i],
+    ["Points/Game", /\bpoints?\b/i],
+    ["Steals/Game", /\bsteals?\b/i],
+    ["Blocks/Game", /\bblocks?\b/i],
+  ];
+  let best = 0;
+  const names = [];
+  rules.forEach(([name, re]) => {
+    const hit = text.match(re);
+    if (!hit) return;
+    if (hit[0].length > best) { best = hit[0].length; names.length = 0; }
+    if (hit[0].length === best) names.push(name);
+  });
+  return names.includes(String(label || ""));
+}
+
+function paintCard(list, heading, person, bet) {
   const sport = String(((person.bets || []).find((bet) => bet && bet.sport) || {}).sport || person.sport || "");
   const box = document.createElement("div");
   box.className = "find-card";
@@ -37,6 +72,7 @@ function paintCard(list, heading, person) {
         pill.className = `find-swing find-blow ${stat.blow}`;
         item.append(" ", pill);
       }
+      if (cardStatOn(stat.label, bet)) item.classList.add("find-log-on");
       if (stat.value && typeof profileStatBet === "function") {
         item.classList.add("find-log-bet");
         item.tabIndex = 0;
@@ -129,7 +165,7 @@ function recMoreSet(board, pick, card, level) {
     more.dataset.card = "1";
     const hit = typeof startHit === "function" ? startHit(board, pick) : null;
     const mark = more.querySelector(".desk-rec-mark");
-    if (hit && mark) paintCard(more, mark, hit.person);
+    if (hit && mark) paintCard(more, mark, hit.person, pick);
   }
   }
   if (typeof recDialCharts === "function") recDialCharts();

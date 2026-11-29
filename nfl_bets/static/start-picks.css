@@ -454,6 +454,8 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-ask [data-bet-go="new"] { background: transparent; color: #3dff6e; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec .desk-rec-more { grid-column: 1 / -1; margin-top: 0.35rem; padding-top: 0.4rem; border-top: 1px solid rgba(255, 255, 255, 0.1); cursor: default; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec .desk-rec-more .find-card { margin: 0; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec-more .find-log > span.find-log-on { background: rgba(231, 193, 90, 0.16); box-shadow: inset 0 0 0 1px #e7c15a; border-radius: 8px; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec-more .find-log > span.find-log-on > b { color: #e7c15a; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-slide { display: inline-flex; align-items: center; width: 5.6rem; height: 1.7rem; margin: 0; cursor: pointer; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-slide .row-slide { width: 100%; min-width: 0; height: 1.7rem; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-slide .row-slide > b { width: 16px; height: 16px; }
@@ -517,14 +519,10 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 :is(.rec-board, #choice-result) .find-start button.rec-parlay-bet { width: fit-content !important; min-height: 0 !important; margin: 0.2rem 0 0 !important; padding: 0.4rem 0.9rem !important; border: 0 !important; border-radius: 999px !important; background: #3dff6e !important; box-shadow: none !important; color: #04140c !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; cursor: pointer; }
 :is(.rec-board, #choice-result) .find-start button.rec-parlay-bet.on { border: 1px solid #3dff6e !important; background: transparent !important; color: #3dff6e !important; cursor: pointer; }
 :is(.rec-board, #choice-result) .find-start button.rec-parlay-bet.on:hover { background: rgba(61, 255, 110, 0.12) !important; }
-.find-start-row > .slate-go { flex: none; width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.28rem 0.7rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font: inherit; font-size: 13px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; cursor: pointer; }
-.find-start-row > .slate-go:hover { background: rgba(61, 255, 110, 0.12) !important; }
-#slate-bet { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); }
-#slate-bet .slate-card { position: relative; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: min(520px, 100%); max-height: min(82vh, 640px); padding: 18px 16px 16px; border: 1px solid rgba(61, 255, 110, 0.5); border-radius: 14px; background: #07090e; color: #f4f7fb; }
-#slate-bet .slate-x { position: absolute; top: 10px; right: 10px; width: 2.2rem; height: 2.2rem; margin: 0; padding: 0; border: 1px solid rgba(61, 255, 110, 0.7); border-radius: 8px; background: #04100c; color: #3dff6e; font-size: 1.5rem; line-height: 1; cursor: pointer; }
-#slate-bet .slate-head { margin: 0 2.4rem 0 0; color: #e7c15a; font-size: 20px; font-weight: 800; }
+#slate-bet { margin: 0.35rem 0 1rem; max-width: 46rem; }
+#slate-bet .slate-card { display: flex; flex-direction: column; gap: 12px; color: #f4f7fb; }
 #slate-bet .slate-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.7rem; margin: 0; color: #d5deea; font-size: 14px; font-weight: 700; }
-#slate-bet .slate-ask input { width: 6.5rem; margin: 0; padding: 0.35rem 0.5rem; border: 1px solid #3dff6e; border-radius: 8px; background: #04100c; color: #f4f7fb; font: inherit; font-weight: 800; }
+#slate-bet .slate-ask input, #desk.tv-full #desk-glass #slate-bet .slate-ask input { width: 6.5rem; min-height: 0; margin: 0; padding: 0.35rem 0.5rem; border: 1px solid #3dff6e; border-radius: 8px; background: #04100c; color: #f4f7fb; font: inherit; font-size: 16px; font-weight: 800; }
 #slate-bet .slate-note { margin: 0; color: #9fb3c8; font-size: 13px; font-weight: 650; line-height: 1.35; }
 #slate-bet .slate-legs { display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; overflow: auto; }
 #slate-bet .slate-leg { display: flex; flex-wrap: wrap; gap: 0.2rem 0.55rem; margin: 0; padding-top: 0.45rem; border-top: 1px solid #2a3a48; color: #d5deea; font-size: 14px; }

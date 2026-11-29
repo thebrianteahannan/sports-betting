@@ -593,7 +593,7 @@ function priceMoveMark() {
       const tip = `FanDuel ${priceMovePay(row.points)}, from ${priceMovePrice(row.first)} to ${priceMovePrice(row.last)}.`;
       const tag = document.createElement("i");
       tag.className = "bet-kind k-move";
-      tag.textContent = amount ? `Moving ${amount} ${way}` : "Moving";
+      tag.textContent = amount ? `Moving, paying ${amount}% ${way}` : "Moving";
       tag.title = tip;
       tag.dataset.tip = tip;
       how.append(tag);

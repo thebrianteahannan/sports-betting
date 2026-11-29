@@ -238,24 +238,17 @@ function slatePaint(box, board) {
   if (plan.room < SLATE_CAP && plan.rows.length === plan.room) note.textContent += ` My Bets has room for ${plan.room}.`;
 }
 
-function slateClose() {
-  const box = document.getElementById("slate-bet");
-  if (box) box.remove();
-}
-
-function slateOpen(board) {
-  if (document.body.classList.contains("needs-member")) {
-    const join = document.getElementById("gate-join");
-    if (join) join.click();
-    return;
-  }
-  slateClose();
-  const spend = typeof manageBankRoll === "function" ? manageBankRoll("today") : (typeof bankRoll === "function" ? bankRoll() : 100);
+function slatePage(board) {
   const box = document.createElement("div");
   box.id = "slate-bet";
-  box.innerHTML = `<div class="slate-card" role="dialog" aria-modal="true" aria-labelledby="slate-title"><button type="button" class="slate-x" aria-label="Close">&times;</button><p id="slate-title" class="slate-head">Build a slate</p><label class="slate-ask">How much do you want to spend? <input class="slate-spend" type="number" min="1" max="100000" step="1" value="${esc(slateDollars(spend > 0 ? spend : 100))}"></label><p class="slate-note"></p><div class="slate-legs"></div><p><button type="button" class="slate-add">Add to My Bets</button></p></div>`;
-  box.addEventListener("click", (event) => { if (event.target === box) slateClose(); });
-  box.querySelector(".slate-x").addEventListener("click", slateClose);
+  box.className = "slate-page";
+  if (document.body.classList.contains("needs-member")) {
+    box.innerHTML = `<p class="slate-note">Sign in to build a slate from the recommended bets.</p>`;
+    return box;
+  }
+  const spend = typeof manageBankRoll === "function" ? manageBankRoll("today") : (typeof bankRoll === "function" ? bankRoll() : 100);
+  const esc = (text) => (typeof window.esc === "function" ? window.esc(text) : String(text == null ? "" : text));
+  box.innerHTML = `<div class="slate-card"><label class="slate-ask">How much do you want to spend? <input class="slate-spend" type="number" min="1" max="100000" step="1" value="${esc(slateDollars(spend > 0 ? spend : 100))}"></label><p class="slate-note"></p><div class="slate-legs"></div><p><button type="button" class="slate-add">Add to My Bets</button></p></div>`;
   box.querySelector(".slate-spend").addEventListener("input", () => slatePaint(box, board));
   box.querySelector(".slate-add").addEventListener("click", () => {
     const plan = box.plan;
@@ -263,29 +256,13 @@ function slateOpen(board) {
     const n = slateWrite(board, plan);
     if (!n) return;
     manageWhen = "slate";
-    slateClose();
     window.saveGone = false;
     window.saveShut = false;
     try { localStorage.setItem("savedShut", "0"); } catch (error) {}
     if (typeof birdMenu === "function") birdMenu("manage");
   });
-  document.body.append(box);
   slatePaint(box, board);
-  box.querySelector(".slate-spend").focus();
-  box.querySelector(".slate-spend").select();
-}
-
-function slateMount() {
-  const board = document.querySelector("#desk-glass-in .find-board");
-  if (!board || board.dataset.page !== "rec") return;
-  const row = board.querySelector(".find-start-row");
-  if (!row || row.querySelector(".slate-go")) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "slate-go";
-  button.textContent = "Build a slate";
-  button.addEventListener("click", () => slateOpen(board));
-  row.append(button);
+  return box;
 }
 
 if (typeof manageWhenOk === "function") {
@@ -317,11 +294,4 @@ if (typeof manageFilters === "function") {
   };
 }
 
-if (typeof startPaint === "function") {
-  const startPaintBase = startPaint;
-  startPaint = function () {
-    const out = startPaintBase.apply(this, arguments);
-    slateMount();
-    return out;
-  };
-}
+window.slatePage = slatePage;
