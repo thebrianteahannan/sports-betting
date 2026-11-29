@@ -29,6 +29,7 @@ function tagStackAdd(bag, cash, won) {
 }
 
 const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"];
+const TAG_ENOUGH = 8;
 const TAG_LEAGUE = new Set(["Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"]);
 const TAG_SAY = {
   Safe: "The price is −150 or shorter. Picked to hit, and judged by how often it wins.",
@@ -190,8 +191,9 @@ function tagStackPays(pick) {
   return tagStackPay.has(name);
 }
 
-function tagStackHtml(history) {
-  const rows = tagStackRows(history);
+function tagStackHtml(history, min) {
+  const need = Number(min) || 0;
+  const rows = tagStackRows(history).filter((row) => !need || row.all.n >= need);
   if (!rows.length) return "";
   const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
   const money = (n) => (typeof startMoney === "function" ? startMoney(n) : (n < 0 ? "-" : "+") + "$" + Math.abs(n).toFixed(2));
@@ -222,6 +224,7 @@ if (typeof document !== "undefined") document.addEventListener("toggle", (event)
 const tagStackRoot = typeof window === "undefined" ? globalThis : window;
 tagStackRoot.tagStackRecent = tagStackRecent;
 tagStackRoot.tagStackHtml = tagStackHtml;
+tagStackRoot.tagStackEnough = TAG_ENOUGH;
 tagStackRoot.tagStackPays = tagStackPays;
 tagStackRoot.tagStackPayReady = tagStackPayReady;
 tagStackRoot.tagStackPayLoad = tagStackPayLoad;
