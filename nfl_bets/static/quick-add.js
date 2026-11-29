@@ -163,9 +163,25 @@ function quickAddPersonRec(person, sport, gameKey) {
   return (person.bets || []).some((bet) => quickAddOnPick(bet, sport, gameKey) && quickAddBetRec(bet));
 }
 
-function quickAddGameRec(people, game, sport) {
+function quickAddGameRecs(people, game, sport) {
   const key = quickAddGameKey(game);
-  return people.some((person) => person.kind === "player" && quickAddPersonRec(person, sport, key));
+  const seen = new Set();
+  let n = 0;
+  (people || []).forEach((person) => {
+    if (!person || person.kind !== "player") return;
+    (person.bets || []).forEach((bet) => {
+      if (!quickAddOnPick(bet, sport, key) || !quickAddBetRec(bet)) return;
+      const id = `${bet.label}|${bet.market}|${bet.odds}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      n += 1;
+    });
+  });
+  return n;
+}
+
+function quickAddGameRec(people, game, sport) {
+  return quickAddGameRecs(people, game, sport) > 0;
 }
 
 function quickAddPropRec(person, prop, sport, gameKey) {
@@ -608,8 +624,10 @@ function quickAddChip(label, on, go, opts) {
   if (opts && opts.rec) {
     const tag = document.createElement("i");
     tag.className = "qa-rec";
-    tag.title = "Recommended";
-    tag.setAttribute("aria-label", "Recommended");
+    const n = Number(opts.recs) || 0;
+    if (n) tag.textContent = String(n);
+    tag.title = n ? `${n} recommended` : "Recommended";
+    tag.setAttribute("aria-label", tag.title);
     chip.append(tag);
   }
   chip.addEventListener("click", go);
@@ -939,9 +957,9 @@ function quickAddBox(board) {
   const picks = document.createElement("div");
   picks.className = "quick-add-picks";
   if (!quickAdd.team && !quickAdd.q.trim()) {
-    games.map((row) => ({ row, rec: quickAddGameRec(people, row, quickAdd.sport) }))
-      .sort((a, b) => Number(b.rec) - Number(a.rec))
-      .forEach(({ row, rec }) => {
+    games.map((row) => ({ row, recs: quickAddGameRecs(people, row, quickAdd.sport) }))
+      .sort((a, b) => Number(b.recs > 0) - Number(a.recs > 0))
+      .forEach(({ row, recs }) => {
         picks.append(quickAddChip(quickAddGameSay(row), false, () => {
           quickAdd.team = quickAddGameKey(row);
           quickAdd.side = "";
@@ -950,7 +968,7 @@ function quickAddBox(board) {
           quickAdd.value = "";
           quickAdd.q = "";
           paint();
-        }, { html: quickAddGameHtml(row), rec }));
+        }, { html: quickAddGameHtml(row), rec: recs > 0, recs }));
       });
   }
   if (quickAdd.team) {

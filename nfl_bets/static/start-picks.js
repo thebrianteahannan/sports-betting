@@ -487,7 +487,16 @@ function startDialCommit() {
 const START_REC_PAGE = 24;
 const START_REC_CAP = 120;
 
+function startOnRecPage() {
+  const board = document.querySelector("#desk-glass-in .find-board");
+  return !!(board && board.dataset.page === "rec");
+}
+
 function startRecPool(games, opts) {
+  if (startOnRecPage() && typeof tagStackPayReady === "function" && !tagStackPayReady()) {
+    if (typeof tagStackPayLoad === "function") tagStackPayLoad();
+    return { status: "loading", picks: [], league: "" };
+  }
   if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length)) return { status: "loading", picks: [], league: "" };
   if (!(homeRecs.picks || []).length) return { status: (homeRecs.want || "auto") !== "week" ? "tonight" : "empty", picks: [], league: "" };
   const league = opts && Object.prototype.hasOwnProperty.call(opts, "league")
@@ -495,6 +504,7 @@ function startRecPool(games, opts) {
     : (typeof homeLeagueOn === "function" ? homeLeagueOn(games) : "");
   const picks = [];
   const seen = new Set();
+  let held = 0;
   const push = (pick) => {
     if (!pick) return;
     const key = `${pick.label}|${pick.market}|${pick.match}|${pick.odds}`;
@@ -504,6 +514,7 @@ function startRecPool(games, opts) {
     if (!startGameOk(pick.match)) return;
     if (!startKindOk(pick)) return;
     if (startFavOnly && !startFavGame(pick.match)) return;
+    if (startOnRecPage() && typeof tagStackPays === "function" && !tagStackPays(pick)) { held += 1; return; }
     seen.add(key);
     picks.push(pick);
   };
@@ -511,7 +522,7 @@ function startRecPool(games, opts) {
   if (homeRecs.silver) push(homeRecs.silver);
   if (homeRecs.bronze) push(homeRecs.bronze);
   (homeRecs.picks || []).forEach(push);
-  return { status: "ok", picks: picks.slice(0, START_REC_CAP), league, span: homeRecs.span || "today" };
+  return { status: "ok", picks: picks.slice(0, START_REC_CAP), held, league, span: homeRecs.span || "today" };
 }
 
 function startRecCard(board, pick, index) {
@@ -580,7 +591,7 @@ function startRecFeed(board, box, root) {
   if (pool.status === "empty" || !pool.picks.length) {
     const say = pool.league
       ? (typeof homeLeagueClearNote === "function" ? homeLeagueClearNote(box, `No ${pool.league} picks ${when}.`) : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: `No ${pool.league} picks ${when}.` }))
-      : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: startKinds.size ? "No picks match these filters. Tap Clear for the rest." : startPickGames.size ? "No picks in the games you picked." : `No picks ${when}.` });
+      : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: pool.held ? "None of these picks are on a tag that's up." : startKinds.size ? "No picks match these filters. Tap Clear for the rest." : startPickGames.size ? "No picks in the games you picked." : `No picks ${when}.` });
     return { recs: [...recs, say], picks: [], all: [] };
   }
   const wrap = document.createElement("div");

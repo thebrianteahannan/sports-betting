@@ -19,11 +19,12 @@ function tagStackCash(odds, result) {
 }
 
 function tagStackBag() {
-  return { n: 0, cash: 0 };
+  return { n: 0, won: 0, cash: 0 };
 }
 
-function tagStackAdd(bag, cash) {
+function tagStackAdd(bag, cash, won) {
   bag.n += 1;
+  if (won) bag.won += 1;
   bag.cash = Math.round((bag.cash + cash) * 100) / 100;
 }
 
@@ -49,7 +50,7 @@ function tagStackWalk(history, onPick) {
     const day = tagStackDay(row && row.kickoff);
     (row && row.picks || []).forEach((pick) => {
       if (!pick || (pick.result !== "won" && pick.result !== "lost")) return;
-      onPick(pick, day >= cut, tagStackCash(pick.odds, pick.result));
+      onPick(pick, day >= cut, tagStackCash(pick.odds, pick.result), pick.result === "won");
     });
   });
   return cut;
@@ -63,10 +64,11 @@ function tagStackRecent(history) {
     (row && row.picks || []).forEach((pick) => {
       if (!pick || (pick.result !== "won" && pick.result !== "lost") || !recent) return;
       const cash = tagStackCash(pick.odds, pick.result);
-      if (pick.tier === "good") { tagStackAdd(out["Good bet"], cash); return; }
-      tagStackAdd(out["All time"], cash);
+      const won = pick.result === "won";
+      if (pick.tier === "good") { tagStackAdd(out["Good bet"], cash, won); return; }
+      tagStackAdd(out["All time"], cash, won);
       const name = names[pick.kind];
-      if (name) tagStackAdd(out[name], cash);
+      if (name) tagStackAdd(out[name], cash, won);
     });
   });
   return out;
@@ -74,15 +76,15 @@ function tagStackRecent(history) {
 
 function tagStackRows(history) {
   const bags = new Map();
-  tagStackWalk(history, (pick, recent, cash) => {
+  tagStackWalk(history, (pick, recent, cash, won) => {
     const tags = tagStackTags(pick);
     if (!tags.length) return;
     for (let mask = 1; mask < (1 << tags.length); mask += 1) {
       const stack = tags.filter((_, i) => mask & (1 << i));
       const key = stack.join(" · ");
       const bag = bags.get(key) || { name: key, tags: stack, all: tagStackBag(), recent: tagStackBag() };
-      tagStackAdd(bag.all, cash);
-      if (recent) tagStackAdd(bag.recent, cash);
+      tagStackAdd(bag.all, cash, won);
+      if (recent) tagStackAdd(bag.recent, cash, won);
       bags.set(key, bag);
     }
   });
@@ -92,13 +94,50 @@ function tagStackRows(history) {
   return singles.concat(rest);
 }
 
+let tagStackPay = null;
+let tagStackPayMiss = false;
+
+function tagStackPayReady() {
+  return tagStackPay != null || tagStackPayMiss;
+}
+
+function tagStackPayFill(history) {
+  const up = new Set();
+  tagStackRows(history).forEach((row) => { if (row.all.n && row.all.cash > 0.004) up.add(row.name); });
+  tagStackPay = up;
+  tagStackPayMiss = false;
+  return up;
+}
+
+function tagStackPayLoad() {
+  if (tagStackPay) return Promise.resolve(tagStackPay);
+  if (tagStackPayLoad.wait) return tagStackPayLoad.wait;
+  tagStackPayLoad.wait = fetch("/api/live?all=1", { credentials: "same-origin" })
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error("tags"))))
+    .then((data) => {
+      tagStackPayLoad.wait = null;
+      const up = tagStackPayFill((data && data.tally && data.tally.history) || []);
+      if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1);
+      return up;
+    })
+    .catch(() => { tagStackPayLoad.wait = null; tagStackPayMiss = true; if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1); return null; });
+  return tagStackPayLoad.wait;
+}
+
+function tagStackPays(pick) {
+  if (tagStackPayMiss || !tagStackPay || !pick) return !tagStackPay;
+  const name = tagStackTags(pick).join(" · ");
+  return !!name && tagStackPay.has(name);
+}
+
 function tagStackHtml(history) {
   const rows = tagStackRows(history);
   if (!rows.length) return "";
   const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
   const money = (n) => (typeof startMoney === "function" ? startMoney(n) : (n < 0 ? "-" : "+") + "$" + Math.abs(n).toFixed(2));
   const tone = (cash) => (cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat");
-  const side = (bag, say) => `<span class="${tone(bag.cash)}"><b>${escHtml(money(bag.cash))}</b> <i>${escHtml(say)} · ${bag.n} bets</i></span>`;
+  const hit = (bag) => (bag.n ? `${Math.round((100 * bag.won) / bag.n)}% · ` : "");
+  const side = (bag, say) => `<span class="${tone(bag.cash)}"><b>${escHtml(money(bag.cash))}</b> <i>${escHtml(say)} · ${hit(bag)}${bag.n} bets</i></span>`;
   let mixed = false;
   const items = rows.map((row) => {
     const lead = row.recent.n ? row.recent.cash : row.all.cash;
@@ -113,3 +152,6 @@ function tagStackHtml(history) {
 const tagStackRoot = typeof window === "undefined" ? globalThis : window;
 tagStackRoot.tagStackRecent = tagStackRecent;
 tagStackRoot.tagStackHtml = tagStackHtml;
+tagStackRoot.tagStackPays = tagStackPays;
+tagStackRoot.tagStackPayReady = tagStackPayReady;
+tagStackRoot.tagStackPayLoad = tagStackPayLoad;
