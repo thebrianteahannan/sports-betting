@@ -100,10 +100,10 @@
 .find-start .start-filter-say > span, #desk-games .start-filter-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .find-start .start-filter-say > button, #desk-games .start-filter-say > button, #desk.tv-full #desk-glass .start-filter-say > button { flex: none; width: auto; min-height: 0; margin: 0; padding: 0; font-size: inherit; line-height: inherit; white-space: nowrap; }
 .find-start .start-filter-fold, #desk-games .start-filter-fold { flex: 1 0 100%; margin: 0; }
-.find-start .start-filter-fold > summary, #desk-games .start-filter-fold > summary { width: fit-content; margin: 0; padding: 0; color: #9fb3c8; font-size: 13px; font-weight: 800; line-height: 1.3; list-style: none; cursor: pointer; }
+.find-start .start-filter-fold > summary, #desk-games .start-filter-fold > summary { display: inline-flex; align-items: center; gap: 0.55rem; width: fit-content; min-height: 2.75rem; margin: 0; padding: 0.4rem 0.95rem 0.4rem 0.6rem; border-radius: 10px; color: #c9d6e3; font-size: 16px; font-weight: 800; line-height: 1.2; list-style: none; cursor: pointer; }
 .find-start .start-filter-fold > summary::-webkit-details-marker, #desk-games .start-filter-fold > summary::-webkit-details-marker { display: none; }
-.find-start .start-filter-fold > summary::before, #desk-games .start-filter-fold > summary::before { content: "▸ "; }
-.find-start .start-filter-fold[open] > summary::before, #desk-games .start-filter-fold[open] > summary::before { content: "▾ "; }
+.find-start .start-filter-fold > summary::before, #desk-games .start-filter-fold > summary::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; margin: 0 0.05rem 0.15rem 0; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); }
+.find-start .start-filter-fold[open] > summary::before, #desk-games .start-filter-fold[open] > summary::before { content: ""; margin-top: 0.2rem; margin-bottom: 0; transform: rotate(45deg); }
 .find-start .start-filter-fold > .desk-games-leagues, #desk-games .start-filter-fold > .desk-games-leagues { margin-top: 0.35rem; }
 .find-start .start-filter-fold > .find-start-kinds, #desk-games .start-filter-fold > .find-start-kinds { margin: 0.45rem 0 0.15rem; }
 .find-start .start-line-note, #desk.tv-full #desk-glass .start-line-note { display: flex; align-items: center; gap: 0.65rem; margin: 0.35rem 0 0.4rem; padding: 0.55rem 0.65rem 0.55rem 0.75rem; border: 1px solid #e7c15a; border-radius: 10px; background: rgba(231, 193, 90, 0.16); color: #f4f7fb; }
@@ -198,6 +198,19 @@
 .find-board .rec-record-score .hit-hot b { color: #3dff6e; }
 .find-board .rec-record-score .hit-ok b { color: #e7c15a; }
 .find-board .rec-record-score .hit-cold b { color: #ff8f8f; }
+.find-board .rec-record-score b.up { color: #3dff6e; }
+.find-board .rec-record-score b.down { color: #ff8f8f; }
+.find-board .rec-record-score b.flat { color: #e7c15a; }
+.tag-stacks { margin: 0.75rem 0 0.15rem; }
+.tag-stacks h3 { margin: 0 0 0.4rem; color: #9fb3c8; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.tag-stacks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.tag-stacks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem; }
+.tag-stacks li > b { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; font-weight: 800; }
+.tag-stacks li > span { color: #9fb3c8; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tag-stacks li > span.up { color: #3dff6e; }
+.tag-stacks li > span.down { color: #ff8f8f; }
+.tag-stacks li > span.flat { color: #e7c15a; }
+.tag-stacks li > span i { color: #9fb3c8; font-style: normal; font-weight: 700; }
 .find-board .rec-record-metal { margin: 0; }
 .find-board .rec-record-metal header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin: 0 0 0.15rem; }
 .find-board .rec-record-metal header > span { display: inline-flex; align-items: baseline; gap: 0.45rem; color: #e7c15a; font-size: 16px; font-weight: 800; letter-spacing: 0; text-transform: none; }

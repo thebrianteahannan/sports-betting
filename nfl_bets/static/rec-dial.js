@@ -1,4 +1,4 @@
-/** Recommended dial: Golden, then Silver, then Bronze, then the other edged bets, then other recommendations, then the price history.
+/** Recommended dial: Golden, then Silver, then Bronze, then the other recommended bets, then other recommendations, then the price history.
  * Same drag pattern as Live Less↔More: step any, pointer capture, no rebuild while the thumb moves. */
 
 const REC_DIAL_MAX = 5;
@@ -80,7 +80,7 @@ function recDialSay(level, showing) {
   if (level <= 0) return `Golden Ticket${count}`;
   if (level === 1) return `Silver Ticket${count}`;
   if (level === 2) return `Bronze Ticket${count}`;
-  if (level === 3) return `Has an edge${count}`;
+  if (level === 3) return `Recommended bets${count}`;
   if (level === 4) return `Other recommendations${count}`;
   return `Price history${count}`;
 }
@@ -201,7 +201,7 @@ function recDialEmptySay() {
   if (recDial <= 0) return "There is no Golden Ticket bet available right now.";
   if (recDial === 1) return "There is no Silver Ticket bet available right now.";
   if (recDial === 2) return "There is no Bronze Ticket bet available right now.";
-  if (recDial === 3) return "Nothing else with an edge right now.";
+  if (recDial === 3) return "Nothing else recommended right now.";
   if (recDial === 4) return "There are no other recommendations right now.";
   return "There are no recommended bets right now.";
 }

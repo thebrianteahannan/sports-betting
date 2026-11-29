@@ -28,7 +28,33 @@ function fold(name) {
 }
 
 function keep(pick) {
-  return { label: pick.label, market: pick.market, odds: pick.odds, kind: pick.kind || betKind(pick.odds), basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need };
+  const out = { label: pick.label, market: pick.market, odds: pick.odds, kind: pick.kind || betKind(pick.odds), basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need };
+  if (pick.cushion === true || pick.cushion === false) out.cushion = pick.cushion === true;
+  if (pick.role === "solid" || pick.role === "thin" || pick.role === "") out.role = pick.role === "solid" || pick.role === "thin" ? pick.role : "";
+  return out;
+}
+
+function tagKey(match, label, market) {
+  return `${fold(match)}|${label}|${market || ""}`;
+}
+
+async function gradeTagFill(list) {
+  const have = await graded();
+  const by = new Map();
+  (list || []).forEach((pick) => { if (pick && pick.label) by.set(tagKey(pick.match, pick.label, pick.market), pick); });
+  for (const row of have.values()) {
+    let dirty = false;
+    (row.picks || []).forEach((pick) => {
+      if (pick.cushion === true || pick.cushion === false) return;
+      const src = by.get(tagKey(row.match, pick.label, pick.market));
+      if (!src || (src.cushion !== true && src.cushion !== false)) return;
+      pick.cushion = src.cushion === true;
+      pick.role = src.role === "solid" || src.role === "thin" ? src.role : "";
+      dirty = true;
+    });
+    if (!dirty) continue;
+    await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: KEY + row.id, v: row } });
+  }
 }
 
 function dayOf(when) {
@@ -96,7 +122,8 @@ async function gradeTick() {
   if (Date.now() - tickAt < 120000) return;
   tickAt = Date.now();
   const have = await graded(), games = new Map(), found = new Map();
-  (await recsList()).filter((pick) => Date.now() - Date.parse(pick.kickoff) > 2 * 3600000).forEach((pick) => {
+  const listed = await recsList();
+  listed.filter((pick) => Date.now() - Date.parse(pick.kickoff) > 2 * 3600000).forEach((pick) => {
     const key = `${pick.match}|${pick.kickoff}`;
     if (!games.has(key)) games.set(key, []);
     games.get(key).push(pick);
@@ -115,6 +142,7 @@ async function gradeTick() {
     have.set(ev.id, row);
   }
   await gradeFill().catch((error) => console.error("live recs fill failed:", error));
+  await gradeTagFill(listed).catch((error) => console.error("live recs tags failed:", error));
   await require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
   await require("./parlay-log").settle().catch((error) => console.error("parlay grade failed:", error));
 }
@@ -163,7 +191,7 @@ async function gradeTally() {
   return { today: count(mine), all: count(rows), kinds: { today: kinds(mine), all: kinds(rows) }, history, golden: metals.golden, silver: metals.silver, bronze: metals.bronze, parlayGolden: parlays.golden, parlaySilver: parlays.silver, parlayBronze: parlays.bronze };
 }
 
-module.exports = { gradeTick, gradeTally, gradeSaved };
+module.exports = { gradeTick, gradeTally, gradeSaved, gradeTagFill };
 
 async function gradeSaved(pick) {
   const ev = await eventFor(pick.match, pick.kickoff);
