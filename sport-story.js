@@ -39,7 +39,7 @@ async function buildSport(game, board, props, lines) {
     coach: (((sectionOf(read, "Coaches") || {}).lines) || [])[0] || "",
   };
   const story = tellSport(game.sport, game, boxes, extra);
-  try { story.bets = require("./sport-bets").sportBets(game.sport, boxes, extra.outs, props); } catch (error) { console.error("sport bets failed:", error); }
+  try { story.bets = require("./sport-bets").sportBets(game.sport, boxes, extra.outs, props, game, extra.weather); } catch (error) { console.error("sport bets failed:", error); }
   try { story.lines = require("./team-bets").teamBets(boxes, lines); } catch (error) { console.error("team bets failed:", error); }
   return story;
 }

@@ -31,6 +31,10 @@ function keep(pick) {
   const out = { label: pick.label, market: pick.market, odds: pick.odds, kind: pick.kind || betKind(pick.odds), basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need };
   if (pick.cushion === true || pick.cushion === false) out.cushion = pick.cushion === true;
   if (pick.role === "solid" || pick.role === "thin" || pick.role === "") out.role = pick.role === "solid" || pick.role === "thin" ? pick.role : "";
+  if (pick.flow) out.flow = true;
+  if (pick.weather) out.weather = true;
+  if (pick.pace) out.pace = true;
+  if (pick.usage) out.usage = true;
   return out;
 }
 

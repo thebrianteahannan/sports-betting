@@ -32,7 +32,8 @@ function liveKindTag(pick) {
 function liveRoleTag(pick) {
   if (!pick || (pick.role !== "solid" && pick.role !== "thin")) return "";
   const solid = pick.role === "solid";
-  const tip = solid ? "His minutes and role look locked in." : "His minutes are thin, so the opportunity can vanish.";
+  const nfl = String(pick.sport || "").toUpperCase() === "NFL";
+  const tip = solid ? (nfl ? "He has the job and the touches have held." : "His minutes and role look locked in.") : (nfl ? "The touches are easy to take away." : "His minutes are thin, so the opportunity can vanish.");
   return `<i class="bet-kind k-role-${solid ? "solid" : "thin"}" title="${liveEsc(tip)}">${solid ? "Steady role" : "Thin role"}</i>`;
 }
 

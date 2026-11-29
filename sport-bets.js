@@ -79,9 +79,97 @@ function reasons(sport, foe, base, row) {
   return { hard, against, shifts, list: out.sort((a, b) => b.w - a.w) };
 }
 
-function sportBets(sport, boxes, outs, props) {
+function nflOut(list) {
+  return new Set((list || []).filter((row) => row && /out|injured/.test(row.status)).map((row) => fold(row.name)));
+}
+
+function nflRole(name, row, team, gone) {
+  const pos = String(row.pos || "").toUpperCase();
+  const mates = Object.entries(team.players || {}).filter(([who]) => !gone.has(fold(who)));
+  if (pos === "QB") {
+    const lead = mates.filter(([, one]) => String(one.pos || "").toUpperCase() === "QB").sort((a, b) => (b[1].passAtt || 0) - (a[1].passAtt || 0))[0];
+    return lead && lead[0] === name && (row.passAtt || 0) >= 15 ? "solid" : "";
+  }
+  if (pos === "RB" || pos === "FB") {
+    const backs = mates.filter(([, one]) => /^(RB|FB)$/.test(String(one.pos || "").toUpperCase())).sort((a, b) => (b[1].rushAtt || 0) - (a[1].rushAtt || 0));
+    const mine = row.rushAtt || 0;
+    const lead = backs[0], second = backs[1];
+    const split = lead && second && (lead[1].rushAtt || 0) < 12 && (second[1].rushAtt || 0) >= 8;
+    if (lead && lead[0] === name && mine >= 12) return "solid";
+    if (mine < 8 || (split && lead && lead[0] !== name)) return "thin";
+    return "";
+  }
+  if (pos === "WR" || pos === "TE") {
+    const mine = row.tgt || 0;
+    if (mine >= 6) return "solid";
+    if (mine > 0 && mine < 4) return "thin";
+  }
+  return "";
+}
+
+function nflUsage(name, team, list) {
+  const want = fold(name);
+  return (list || []).some((row) => {
+    if (!row || !/out|injured/.test(row.status) || fold(row.next) !== want || row.ahead) return false;
+    const was = (team.players || {})[row.name];
+    return !!(was && (was.passAtt >= 15 || was.tgt >= 4 || was.rushAtt >= 8));
+  });
+}
+
+function nflCushion(prop) {
+  const avg = Number(prop.avg), line = Number(prop.reach), odds = Number(prop.odds);
+  const stat = String(prop.stat || "");
+  const blank = { on: false, room: null, pct: null };
+  if (!Number.isFinite(avg) || !Number.isFinite(line) || line <= 0) return blank;
+  if (/passing touchdowns/i.test(stat)) return blank;
+  const room = avg - line, pct = room / line;
+  const floor = /yard/i.test(stat) ? 10 : /reception/i.test(stat) ? 1 : null;
+  const on = floor != null && odds <= 120 && odds >= -220 && room >= floor && pct >= 0.15;
+  return { on, room: on ? room : null, pct: on ? pct : null };
+}
+
+function nflMarks(prop, row, team, gone, list, spot) {
+  const stat = String(prop.stat || "");
+  const rush = /rush/i.test(stat) && !/receiv/i.test(stat);
+  const pass = /pass|receiv/i.test(stat);
+  const yards = /yard/i.test(stat);
+  const cushion = nflCushion(prop);
+  return {
+    sport: "NFL",
+    role: nflRole(row.name, row, team, gone),
+    flow: !!(spot.blowout && ((spot.fav && rush) || (spot.dog && pass && !/rushing \+/i.test(stat)))),
+    weather: !!(spot.rough && rush),
+    pace: !!(spot.fast && yards),
+    usage: nflUsage(row.name, team, list),
+    cushionSet: true,
+    cushion: cushion.on,
+    cushionRoom: cushion.room,
+    cushionPct: cushion.pct,
+  };
+}
+
+function nflSpot(boxes, game, weather) {
+  const home = Number(game && game.spread && game.spread.homeLine);
+  const blowout = Number.isFinite(home) && Math.abs(home) >= 6.5;
+  const favHome = home < 0;
+  const sky = String(weather || "");
+  const wind = Number((sky.match(/wind (\d+) mph/i) || [])[1]);
+  const temp = Number((sky.match(/(-?\d+) degrees/i) || [])[1]);
+  const wet = Number((sky.match(/(\d+)% chance/i) || [])[1]);
+  const { away, home: host, base } = boxes;
+  return {
+    blowout,
+    fav: blowout ? last((favHome ? host : away).name) : "",
+    dog: blowout ? last((favHome ? away : host).name) : "",
+    rough: !/indoor|dome/i.test(sky) && (wind >= 15 || (Number.isFinite(temp) && temp <= 32) || wet >= 50),
+    fast: !!(away && host && base && away.plays >= base.plays + 3 && host.plays >= base.plays + 3),
+  };
+}
+
+function sportBets(sport, boxes, outs, props, game, weather) {
   if (!boxes || !STATS[sport] || !Array.isArray(props) || !props.length) return null;
   const { away, home, base } = boxes;
+  const spot = sport === "NFL" ? nflSpot(boxes, game, weather) : null;
   const byWho = new Map();
   props.forEach((row) => {
     const prop = readProp(sport, row);
@@ -92,15 +180,18 @@ function sportBets(sport, boxes, outs, props) {
   });
   const picks = [], records = [];
   [[away, home, (outs && outs.away) || []], [home, away, (outs && outs.home) || []]].forEach(([team, foe, gone]) => {
+    const outSet = nflOut(gone);
+    const side = spot ? { ...spot, fav: spot.fav === last(team.name), dog: spot.dog === last(team.name) } : null;
     Object.entries(team.players || {}).forEach(([name, row]) => {
       if (row.games < MIN[sport] || gone.some((item) => fold(item.name) === fold(name) && /out|doubtful|injured/.test(item.status))) return;
       const rows = byWho.get(fold(name));
       if (!rows) return;
       const read = reasons(sport, foe, base, row);
       records.push(...propRecords(rows, row.log || []));
-      const tag = { who: name, team: last(team.name), pos: row.pos || "" };
-      const strict = goodProps(rows, row.log || [], read, false).map((prop) => ({ ...tag, ...prop }));
-      const loose = goodProps(rows, row.log || [], read, true).map((prop) => ({ ...tag, ...prop }));
+      const tag = { who: name, team: last(team.name), pos: row.pos || "", ...(sport === "NFL" ? { sport: "NFL" } : {}) };
+      const mark = (prop) => (sport === "NFL" ? { ...tag, ...prop, ...nflMarks({ ...prop }, { ...row, name }, team, outSet, gone, side) } : { ...tag, ...prop });
+      const strict = goodProps(rows, row.log || [], read, false).map(mark);
+      const loose = goodProps(rows, row.log || [], read, true).map(mark);
       if (strict.length || loose.length) picks.push({ team: tag.team, strict, loose });
     });
   });

@@ -31,6 +31,12 @@ function n1(value) {
 
 /** Cushion from projection vs line: room = avg − line, pct = room / line. Not from hit rate. */
 function betCushionInfo(pick) {
+  if (pick && pick.cushionSet) {
+    const avg = Number(pick.avg), line = Number(pick.reach);
+    const room = Number.isFinite(avg) && Number.isFinite(line) ? avg - line : null;
+    const pct = room != null && line > 0 ? room / line : null;
+    return { on: !!pick.cushion, avg: Number.isFinite(avg) ? avg : null, line: Number.isFinite(line) ? line : null, room: pick.cushion ? room : null, pct: pick.cushion ? pct : null, tip: "" };
+  }
   const avg = Number(pick.avg), line = Number(pick.reach), odds = Number(pick.odds);
   const blank = { on: false, avg: null, line: null, room: null, pct: null, tip: "" };
   if (!Number.isFinite(avg) || !Number.isFinite(line) || line <= 0) return blank;
@@ -61,7 +67,7 @@ function betTag(pick) {
   else if (hits / n - need >= 0.3) drop = "the edge over the price is too big to trust";
   else if (odds >= 150 && !strong) drop = "the price is long and ten games do not prove it";
   else if (/goal/.test(stat) && !/shot|against/.test(stat) && Number(pick.reach) === 1 && odds > 0) drop = "one goal at plus money is a coin flip ten games cannot read";
-  const role = betRole(pick), info = betCushionInfo(pick);
+  const role = betRole(pick), info = pick.cushionSet ? { on: !!pick.cushion, avg: Number(pick.avg), line: Number(pick.reach), room: pick.cushionRoom, pct: pick.cushionPct } : betCushionInfo(pick);
   return {
     kind: betKind(odds),
     basis,

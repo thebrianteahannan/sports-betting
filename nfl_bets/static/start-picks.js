@@ -105,9 +105,12 @@ function startRecWhy(pick) {
     if (say && say.text && say.tip) tips.push({ label: say.text, tip: say.tip });
   }
   if (pick && (pick.role === "solid" || pick.role === "thin")) {
+    const nfl = String(pick.sport || "").toUpperCase() === "NFL";
     tips.push({
       label: pick.role === "solid" ? "Steady role" : "Thin role",
-      tip: pick.role === "solid" ? "His minutes and role look locked in." : "His minutes are thin, so the opportunity can vanish.",
+      tip: pick.role === "solid"
+        ? (nfl ? "He has the job and the touches have held." : "His minutes and role look locked in.")
+        : (nfl ? "The touches are easy to take away." : "His minutes are thin, so the opportunity can vanish."),
     });
   }
   if (pick && pick.cushion) {

@@ -28,43 +28,69 @@ function tagStackAdd(bag, cash, won) {
   bag.cash = Math.round((bag.cash + cash) * 100) / 100;
 }
 
-const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion"];
+const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"];
+const TAG_LEAGUE = new Set(["Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"]);
 const TAG_SAY = {
   Safe: "The price is −150 or shorter. Picked to hit, and judged by how often it wins.",
   Balanced: "The price runs from −149 to +100. Near even money, judged by the wins and the dollars.",
   Payout: "The price is longer than +100. Picked for the payout, and judged by the dollars over many bets.",
   "Good bet": "The record clears the price. A short record, an edge that looks too big, or a long price keeps it off the recommended list.",
   Math: "His record beats the price.",
-  Script: { league: "NBA", text: "The game script points to it." },
-  "Steady role": { league: "NBA", text: "He starts, or he plays 28 minutes off the bench. His minutes look locked in." },
-  "Thin role": { league: "NBA", text: "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him." },
-  Cushion: { league: "NBA", text: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash." },
+  Script: { NBA: "The game script points to it. Paint, threes, free throws, and extra possessions.", NFL: "The defense allows more of that stat than usual. Passing yards, rushing yards, or that position's receiving yards." },
+  "Steady role": { NBA: "He starts, or he plays 28 minutes off the bench. His minutes look locked in.", NFL: "He has the job and the touches have held. The quarterback starts, the back is around 12 carries, or the receiver is around 6 targets." },
+  "Thin role": { NBA: "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him.", NFL: "The touches are easy to take away. A back under about 8 carries, the second back in a split, or a receiver under about 4 targets." },
+  Cushion: { NBA: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash.", NFL: "His average clears the line by 15 percent. Yards need about 10 yards of room. Catches need about 1. Passing touchdowns do not get this." },
+  "Game flow": { NFL: "The favorite is laying 6.5 or more, so his team leans on the run and the other team throws to catch up." },
+  Weather: { NFL: "It is outdoors, with wind around 15 mph, freezing cold, or a real chance of rain or snow. That backs the run." },
+  Pace: { NFL: "Both offenses run a lot of plays, so a yardage over has more snaps." },
+  Usage: { NFL: "A starter is out, and his throws, targets, or carries are the ones this player can take." },
 };
 
-function tagStackLine(part) {
-  const row = TAG_SAY[part];
+function tagStackSport(pick) {
+  const sport = String((pick && (pick.sport || pick.league)) || "").toUpperCase();
+  return sport === "NBA" || sport === "NFL" ? sport : "";
+}
+
+function tagStackBit(label, sport) {
+  if (!TAG_LEAGUE.has(label) || !sport) return label;
+  return `${label} - ${sport}`;
+}
+
+function tagStackRead(bit) {
+  const hit = String(bit || "").match(/^(.*) - (NBA|NFL)$/);
+  return hit ? { label: hit[1], league: hit[2] } : { label: bit, league: "" };
+}
+
+function tagStackLine(bit) {
+  const { label, league } = tagStackRead(bit);
+  const row = TAG_SAY[label];
   if (!row) return "";
-  const text = typeof row === "string" ? row : row.text;
-  return row.league ? `${row.league}. ${text}` : text;
+  if (typeof row === "string") return row;
+  return row[league] || "";
 }
 
 function tagStackNote(name, escHtml) {
-  const parts = String(name || "").split(" · ").filter((part) => TAG_SAY[part]);
+  const parts = String(name || "").split(" · ").filter((bit) => tagStackLine(bit));
   if (parts.length === 1) return escHtml(tagStackLine(parts[0]));
-  return parts.map((part) => `<span><b>${escHtml(part)}.</b> ${escHtml(tagStackLine(part))}</span>`).join("");
+  return parts.map((bit) => `<span><b>${escHtml(tagStackRead(bit).label)}.</b> ${escHtml(tagStackLine(bit))}</span>`).join("");
 }
 
 function tagStackTags(pick) {
+  const sport = tagStackSport(pick);
   const tags = [];
   if (pick.tier === "good") tags.push("Good bet");
   else if (pick.kind === "safe") tags.push("Safe");
   else if (pick.kind === "balanced") tags.push("Balanced");
   else if (pick.kind === "payout") tags.push("Payout");
   if (pick.basis === "math" || pick.basis === "both") tags.push("Math");
-  if (pick.basis === "script" || pick.basis === "both") tags.push("Script");
-  if (pick.role === "solid") tags.push("Steady role");
-  if (pick.role === "thin") tags.push("Thin role");
-  if (pick.cushion === true) tags.push("Cushion");
+  if (pick.basis === "script" || pick.basis === "both") tags.push(tagStackBit("Script", sport));
+  if (pick.role === "solid") tags.push(tagStackBit("Steady role", sport));
+  if (pick.role === "thin") tags.push(tagStackBit("Thin role", sport));
+  if (pick.cushion === true) tags.push(tagStackBit("Cushion", sport));
+  if (pick.flow) tags.push(tagStackBit("Game flow", sport));
+  if (pick.weather) tags.push(tagStackBit("Weather", sport));
+  if (pick.pace) tags.push(tagStackBit("Pace", sport));
+  if (pick.usage) tags.push(tagStackBit("Usage", sport));
   return tags;
 }
 
@@ -74,7 +100,7 @@ function tagStackWalk(history, onPick) {
     const day = tagStackDay(row && row.kickoff);
     (row && row.picks || []).forEach((pick) => {
       if (!pick || (pick.result !== "won" && pick.result !== "lost")) return;
-      onPick(pick, day >= cut, tagStackCash(pick.odds, pick.result), pick.result === "won");
+      onPick({ ...pick, sport: pick.sport || row.sport || "" }, day >= cut, tagStackCash(pick.odds, pick.result), pick.result === "won");
     });
   });
   return cut;
@@ -113,12 +139,14 @@ function tagStackRows(history) {
     }
   });
   const rows = [...bags.values()].filter((row) => row.all.n > 0);
-  const singles = TAG_ORDER.map((name) => rows.find((row) => row.name === name)).filter(Boolean);
+  const orderOf = (name) => { const at = TAG_ORDER.indexOf(String(name).replace(/ - (NBA|NFL)$/, "")); return at < 0 ? 99 : at; };
+  const singles = rows.filter((row) => row.tags.length === 1).sort((a, b) => orderOf(a.name) - orderOf(b.name) || a.name.localeCompare(b.name));
   const rest = rows.filter((row) => row.tags.length > 1).sort((a, b) => b.recent.cash - a.recent.cash || b.all.cash - a.all.cash || a.name.localeCompare(b.name));
   return singles.concat(rest);
 }
 
 let tagStackPay = null;
+let tagStackKnown = null;
 let tagStackPayMiss = false;
 
 function tagStackPayReady() {
@@ -127,8 +155,14 @@ function tagStackPayReady() {
 
 function tagStackPayFill(history) {
   const up = new Set();
-  tagStackRows(history).forEach((row) => { if (row.all.n && row.all.cash > 0.004) up.add(row.name); });
+  const known = new Set();
+  tagStackRows(history).forEach((row) => {
+    if (!row.all.n) return;
+    known.add(row.name);
+    if (row.all.cash > 0.004) up.add(row.name);
+  });
   tagStackPay = up;
+  tagStackKnown = known;
   tagStackPayMiss = false;
   return up;
 }
@@ -151,7 +185,9 @@ function tagStackPayLoad() {
 function tagStackPays(pick) {
   if (tagStackPayMiss || !tagStackPay || !pick) return !tagStackPay;
   const name = tagStackTags(pick).join(" · ");
-  return !!name && tagStackPay.has(name);
+  if (!name) return false;
+  if (tagStackKnown && !tagStackKnown.has(name)) return true;
+  return tagStackPay.has(name);
 }
 
 function tagStackHtml(history) {

@@ -105,12 +105,12 @@ function howPick(pick) {
   const fairLeft = fairGap == null ? "" : fairGap > 0.05 ? ` This price is ${n1(fairGap)} points better than those books.` : fairGap < -0.05 ? ` This price is ${n1(Math.abs(fairGap))} points short of those books.` : " This price lands on those books.";
   const fairBit = fairGap == null ? "" : ` The other books, with FanDuel left out and the juice removed, put it at ${pct(pick.fair)} across ${pick.fairBooks} books.${fairLeft}`;
   const pulled = ` ${pullClause(pick.n, base, used, gap, moved && moved.shift, pick.matchupNote)}${fairBit}`;
-  const role = pick.role === "solid"
+  const role = pick.sport === "NFL" ? "" : pick.role === "solid"
     ? (pick.starter ? " He starts and his minutes have held, so the opportunity is locked in." : " His minutes have held without a start, so the opportunity looks steady.")
     : pick.role === "thin"
       ? " His minutes are thin, so the opportunity can vanish even if the matchup looks right."
       : "";
-  const info = typeof betCushionInfo === "function" ? betCushionInfo(pick) : null;
+  const info = pick.cushionSet ? { on: !!pick.cushion, avg: Number(pick.avg), line: Number(pick.reach), room: Number(pick.avg) - Number(pick.reach), pct: Number(pick.reach) > 0 ? (Number(pick.avg) - Number(pick.reach)) / Number(pick.reach) : 0 } : (typeof betCushionInfo === "function" ? betCushionInfo(pick) : null);
   const cushion = info && info.on
     ? ` Cushion: average ${n1(info.avg)} vs line ${n1(info.line)} (+${n1(info.room)}, ${Math.round(info.pct * 100)}%), so a soft night can still cash.`
     : pick.cushion
@@ -172,7 +172,7 @@ function betsFrom(game, boxes, fives, outs, props, star) {
       const read = reasons(team, foe, base, one, gone, both);
       records.push(...propRecords(rows, row.log || []));
       const role = betRole({ starter: one.starter, min: row.min });
-      const tag = { who: name, team: last(team.name), pos: one.spot || row.pos || "", starter: one.starter, min: row.min, role };
+      const tag = { who: name, team: last(team.name), pos: one.spot || row.pos || "", starter: one.starter, min: row.min, role, sport: "NBA" };
       const withCushion = (prop) => {
         const info = betCushionInfo(prop);
         return { ...tag, ...prop, cushion: info.on, cushionRoom: info.on ? info.room : null, cushionPct: info.on ? info.pct : null };
