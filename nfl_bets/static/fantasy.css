@@ -936,6 +936,34 @@
   .fantasy-board[data-fantasy-zoom="0"] .fantasy-row .score {
     justify-self: start;
   }
+
+  .fantasy-board .fantasy-leagues {
+    width: 100%;
+  }
+
+  #desk.tv-full #desk-glass .fantasy-board .fantasy-zoom.fantasy-match-zoom,
+  .fantasy-board .fantasy-match-zoom {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+  }
+
+  #desk.tv-full #desk-glass .fantasy-board button.fantasy-league,
+  .fantasy-board button.fantasy-league {
+    max-width: none;
+    align-items: center !important;
+  }
+
+  .fantasy-board button.fantasy-league > b {
+    flex: 0 0 auto;
+    text-align: left;
+  }
+
+  .fantasy-board button.fantasy-league > span.league-tags {
+    flex: 1 1 auto;
+    max-width: none;
+    justify-content: flex-end;
+  }
 }
 
 /* Middle/More use the lineup|bench split, not the position lines */
