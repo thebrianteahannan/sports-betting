@@ -86,7 +86,6 @@
 .find-board.find-rec-page > .find-hits:not(.find-tray),
 .find-board.find-rec-page > .find-roster,
 .find-board.find-rec-page > .find-saved { display: none !important; }
-.find-board.find-rec-page[data-page="rec"] > .find-saved { display: flex !important; }
 .find-board.find-rec-page > h2 { margin-bottom: 0.75rem; }
 .find-board.find-rec-page > .find-start { margin-top: 0; }
 :is(.find-board .find-start, #profile-admin .admin-history) .find-start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.9rem; margin: 0 0 0.2rem; position: sticky; top: 0.4rem; z-index: 6; background: #000; box-shadow: 0 0 0 8px #000, 0 14px 12px -2px rgba(0, 0, 0, 0.85); }

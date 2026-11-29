@@ -144,16 +144,13 @@ function deskOpenQuick() {
 
 function deskOpenBets() {
   const show = () => {
-    const board = deskBoard();
-    const stay = board && board.dataset.page === "rec";
     window.saveGone = false;
     window.saveShut = false;
-    if (typeof pageUrl === "function") pageUrl(stay ? "rec" : "manage");
+    if (typeof pageUrl === "function") pageUrl("manage");
     if (typeof paintParlay === "function") paintParlay();
     deskScrollTo(document.querySelector("#desk-glass-in .find-board > .find-saved"));
   };
-  const board = deskBoard();
-  if (board && (board.dataset.page === "find" || board.dataset.page === "rec")) { show(); return; }
+  if (deskFindBoard()) { show(); return; }
   if (typeof birdMenu === "function") birdMenu("manage");
   let tries = 0;
   const wait = setInterval(() => {
@@ -186,10 +183,10 @@ function deskNavPaint() {
   const page = (deskBoard() || {}).dataset;
   const onFind = page && page.page === "find";
   const onRec = page && page.page === "rec";
-  const bets = (onFind || onRec) && deskSeeingBets();
+  const bets = onFind && deskSeeingBets();
   const button = (item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? ` <b>${count}</b>` : ""}</button>`;
   const mine = button(["manage", "My Bets", "manage"]);
-  const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : mine) : onRec ? (bets ? `<button type="button" data-go="picks">Build a bet</button>` : mine) : "";
+  const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : mine) : onRec ? mine : "";
   const html = toggle + DESK_NAV.filter((item) => item[0] !== here && !((onFind || onRec) && (item[0] === "find" || item[0] === "manage"))).map(button).join("");
   if (nav.innerHTML !== html) nav.innerHTML = html;
   desk.classList.add("has-nav");

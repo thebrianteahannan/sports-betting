@@ -519,7 +519,7 @@ function savePaint() {
       say.append(close);
     }
     const board = tray.closest(".find-board");
-    if (board && board.classList.contains("find-rec-page") && board.dataset.page !== "rec") {
+    if (board && (board.dataset.page === "rec" || board.classList.contains("find-rec-page"))) {
       tray.parentElement.querySelectorAll(":scope > .find-saved").forEach((node) => node.remove());
       return;
     }
@@ -561,7 +561,6 @@ function savePaint() {
     bag.className = "find-saved-list manage-pick";
     if (typeof manageFill === "function") manageFill(bag, { inline: true });
     box.append(bag);
-    if (board && board.dataset.page === "rec") board.append(box);
   });
 }
 
