@@ -216,7 +216,8 @@
 .tag-stacks details { margin: 0; }
 .tag-stacks summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem; margin: 0; padding: 0; list-style: none; cursor: pointer; }
 .tag-stacks summary::-webkit-details-marker { display: none; }
-.tag-stacks summary > b { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; font-weight: 800; }
+#desk.tv-full #desk-glass .tag-stacks li { font-size: 14px; grid-template-columns: none; }
+.tag-stacks summary > b, .tag-stacks li > b { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; font-weight: 800; }
 .tag-stacks summary > b::before { content: "▸ "; }
 .tag-stacks details[open] > summary > b::before { content: "▾ "; }
 #desk-glass .tag-stacks li.up summary > b { color: #3dff6e; }
@@ -226,7 +227,7 @@
 .tag-stacks .tag-stack-say span { display: block; margin-top: 0.2rem; }
 .tag-stacks .tag-stack-say span:first-child { margin-top: 0; }
 #desk-glass .tag-stacks .tag-stack-say b { color: #f4f7fb; font-weight: 800; }
-.tag-stacks summary > span { color: #9fb3c8; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tag-stacks summary > span, .tag-stacks li > span, #desk.tv-full #desk-glass .tag-stacks summary > span, #desk.tv-full #desk-glass .tag-stacks li > span { color: #9fb3c8; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .tag-stacks summary > span.up, #desk-glass .tag-stacks summary > span.up > b { color: #3dff6e; }
 .tag-stacks summary > span.down, #desk-glass .tag-stacks summary > span.down > b { color: #ff8f8f; }
 .tag-stacks summary > span.flat, #desk-glass .tag-stacks summary > span.flat > b { color: #e7c15a; }

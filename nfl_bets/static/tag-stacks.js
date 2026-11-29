@@ -36,7 +36,7 @@ const TAG_SAY = {
   Payout: "The price is longer than +100. Picked for the payout, and judged by the dollars over many bets.",
   "Good bet": "The record clears the price. A short record, an edge that looks too big, or a long price keeps it off the recommended list.",
   Math: "His record beats the price.",
-  Script: { NBA: "The game script points to it. Paint, threes, free throws, and extra possessions.", NFL: "The defense allows more of that stat than usual. Passing yards, rushing yards, or that position's receiving yards." },
+  Script: { NBA: "The game script points to it. Paint, threes, free throws, and extra possessions.", NFL: "The defense allows more of that stat than usual. Passing yards, rushing yards, or that position's receiving yards.", NHL: "The other team allows more of that stat than usual. Shots on goal, goals, or points." },
   "Steady role": { NBA: "He starts, or he plays 28 minutes off the bench. His minutes look locked in.", NFL: "He has the job and the touches have held. The quarterback starts, the back is around 12 carries, or the receiver is around 6 targets." },
   "Thin role": { NBA: "He comes off the bench and plays under 24 minutes. The line can be right and the coach can still sit him.", NFL: "The touches are easy to take away. A back under about 8 carries, the second back in a split, or a receiver under about 4 targets." },
   Cushion: { NBA: "His average clears the line by 2 and by 15 percent, with a price between −220 and +120. A quiet night can still cash.", NFL: "His average clears the line by 15 percent. Yards need about 10 yards of room. Catches need about 1. Passing touchdowns do not get this." },
@@ -48,7 +48,7 @@ const TAG_SAY = {
 
 function tagStackSport(pick) {
   const sport = String((pick && (pick.sport || pick.league)) || "").toUpperCase();
-  return sport === "NBA" || sport === "NFL" ? sport : "";
+  return sport === "NBA" || sport === "NFL" || sport === "NHL" ? sport : "";
 }
 
 function tagStackBit(label, sport) {
@@ -57,7 +57,7 @@ function tagStackBit(label, sport) {
 }
 
 function tagStackRead(bit) {
-  const hit = String(bit || "").match(/^(.*) - (NBA|NFL)$/);
+  const hit = String(bit || "").match(/^(.*) - (NBA|NFL|NHL)$/);
   return hit ? { label: hit[1], league: hit[2] } : { label: bit, league: "" };
 }
 
@@ -139,7 +139,7 @@ function tagStackRows(history) {
     }
   });
   const rows = [...bags.values()].filter((row) => row.all.n > 0);
-  const orderOf = (name) => { const at = TAG_ORDER.indexOf(String(name).replace(/ - (NBA|NFL)$/, "")); return at < 0 ? 99 : at; };
+  const orderOf = (name) => { const at = TAG_ORDER.indexOf(String(name).replace(/ - (NBA|NFL|NHL)$/, "")); return at < 0 ? 99 : at; };
   const singles = rows.filter((row) => row.tags.length === 1).sort((a, b) => orderOf(a.name) - orderOf(b.name) || a.name.localeCompare(b.name));
   const rest = rows.filter((row) => row.tags.length > 1).sort((a, b) => b.recent.cash - a.recent.cash || b.all.cash - a.all.cash || a.name.localeCompare(b.name));
   return singles.concat(rest);
