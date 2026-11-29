@@ -66,10 +66,10 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
   .live-filter-row > .live-filter-fold:not([open]) > summary { display: flex; align-items: center; min-height: 48px; }
   .live-filter-row > .live-zoom-bar { flex: 0 0 auto; width: auto; margin: 0; }
 }
-.live-filter-fold > summary { width: fit-content; margin: 0; padding: 0.15rem 0; color: #9fb3c8; font-size: 13px; font-weight: 800; list-style: none; cursor: pointer; }
+.live-filter-fold > summary { display: inline-flex; align-items: center; gap: 0.55rem; width: fit-content; min-height: 2.75rem; margin: 0; padding: 0.4rem 0.95rem 0.4rem 0.6rem; border-radius: 10px; color: #c9d6e3; font-size: 16px; font-weight: 800; line-height: 1.2; list-style: none; cursor: pointer; }
 .live-filter-fold > summary::-webkit-details-marker { display: none; }
-.live-filter-fold > summary::before { content: "▸ "; }
-.live-filter-fold[open] > summary::before { content: "▾ "; }
+.live-filter-fold > summary::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; margin: 0 0.05rem 0.15rem 0; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); }
+.live-filter-fold[open] > summary::before { content: ""; margin-top: 0.2rem; margin-bottom: 0; transform: rotate(45deg); }
 .live-pack { display: flex; flex-direction: column; gap: 0; }
 .live-filters .live-court { margin-left: 0; }
 .live-zoom { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: #9fb3c8; font: 700 12px Outfit, system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }

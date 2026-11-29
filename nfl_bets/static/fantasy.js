@@ -308,8 +308,11 @@ function fantasyRootingBlock() {
   const windows = fantasyRootWindows(root);
   if (fantasyRootWhen && !windows.includes(fantasyRootWhen)) fantasyRootWhen = "";
   const pick = (people) => (fantasyRootWhen ? people.filter((player) => player.when === fantasyRootWhen) : people);
-  const box = document.createElement("div");
+  const box = document.createElement("details");
   box.className = "fantasy-root";
+  const summary = document.createElement("summary");
+  summary.textContent = "Who you're rooting for";
+  box.append(summary);
   const times = document.createElement("div");
   times.className = "fantasy-root-when";
   [["", "All"], ...windows.map((when) => [when, when])].forEach(([when, label]) => {
@@ -323,20 +326,20 @@ function fantasyRootingBlock() {
       if (fantasyRootWhen === when) return;
       fantasyRootWhen = when;
       const live = fantasyBoard();
-      const open = !!document.querySelector(".fantasy-root details.for[open]");
+      const open = !!document.querySelector(".fantasy-root[open]");
       if (live) paintFantasy(live);
       if (open) {
-        const fold = document.querySelector(".fantasy-root details.for");
+        const fold = document.querySelector(".fantasy-root");
         if (fold) fold.open = true;
       }
     });
     times.append(btn);
   });
   box.append(times);
-  const column = (title, tone, people, shut) => {
-    const col = document.createElement(shut ? "details" : "section");
+  const column = (title, tone, people) => {
+    const col = document.createElement("section");
     col.className = tone;
-    const head = document.createElement(shut ? "summary" : "h3");
+    const head = document.createElement("h3");
     head.textContent = title;
     col.append(head);
     const shown = pick(people);
@@ -381,9 +384,9 @@ function fantasyRootingBlock() {
     col.append(list);
     return col;
   };
+  box.append(column("Rooting for", "for", root.for), column("Rooting against", "against", root.against));
   const both = split(root.both);
   if (both) box.append(both);
-  box.append(column("Rooting for", "for", root.for, true), column("Rooting against", "against", root.against));
   return box;
 }
 

@@ -560,13 +560,14 @@
 }
 
 .fantasy-board .fantasy-root .for h3 { color: #3dff6e; }
-.fantasy-board .fantasy-root details.for > summary {
+.fantasy-board .fantasy-root > summary {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  grid-column: 1 / -1;
   width: fit-content;
-  margin: 0 0 0.35rem;
-  color: #3dff6e;
+  margin: 0;
+  color: #e7c15a;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -574,8 +575,8 @@
   list-style: none;
   cursor: pointer;
 }
-.fantasy-board .fantasy-root details.for > summary::-webkit-details-marker { display: none; }
-.fantasy-board .fantasy-root details.for > summary::before {
+.fantasy-board .fantasy-root > summary::-webkit-details-marker { display: none; }
+.fantasy-board .fantasy-root > summary::before {
   content: "";
   flex: none;
   width: 0.4rem;
@@ -585,7 +586,7 @@
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg);
 }
-.fantasy-board .fantasy-root details.for[open] > summary::before {
+.fantasy-board .fantasy-root[open] > summary::before {
   margin-top: 0.15rem;
   margin-bottom: 0;
   transform: rotate(45deg);
