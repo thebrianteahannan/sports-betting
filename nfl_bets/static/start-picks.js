@@ -1143,6 +1143,7 @@ function startGoldenList() {
 }
 
 let startRecRecordWatch = false;
+let startRecordPart = "singles";
 function startRecRecordSteps(count) {
   const steps = [3, 5, 10, 25, 50, 100].filter((n) => n < count);
   if (!steps.length || steps[steps.length - 1] !== count) steps.push(count || 0);
@@ -1182,22 +1183,6 @@ function startRecRecord() {
     const pct = of > 0 ? `${Math.round((100 * hit) / of)}%` : "";
     return `<span class="${tone(hit, of)}"><em>${escHtml(name)}</em><b>${of ? `${hit} of ${of}` : "—"}</b>${pct ? `<b>${escHtml(pct)}</b>` : ""}${tail ? `<i>${escHtml(tail)}</i>` : ""}</span>`;
   };
-  const readBag = (bag) => {
-    const won = Number(bag && bag.won) || 0;
-    const lost = Number(bag && bag.lost) || 0;
-    const cash = Number(bag && bag.cash);
-    return { won, lost, of: won + lost, cash: Number.isFinite(cash) ? cash : 0 };
-  };
-  const addBag = (sum, row) => ({ won: sum.won + row.won, lost: sum.lost + row.lost, of: sum.of + row.of, cash: Math.round((sum.cash + row.cash) * 100) / 100 });
-  const foldBags = (bag, keys) => keys.reduce((sum, key) => addBag(sum, readBag(bag && bag[key])), { won: 0, lost: 0, of: 0, cash: 0 });
-  const payChip = (name, row, recent) => {
-    const toneName = !row.of ? "hit-empty" : row.cash > 0.004 ? "hit-hot" : row.cash < -0.004 ? "hit-cold" : "hit-ok";
-    const moneyTone = (cash) => (cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat");
-    const pay = row.of ? startMoney(row.cash) : "—";
-    const now = recent && recent.n ? `<b class="${moneyTone(recent.cash)}">${escHtml(startMoney(recent.cash))}</b><i>last 3 days</i>` : "";
-    const tail = row.of ? `${now ? "all time · " : "on $5 · "}${row.of} bets` : "";
-    return `<span class="${toneName}"><em>${escHtml(name)}</em>${now}<b class="${row.of ? moneyTone(row.cash) : ""}">${escHtml(pay)}</b>${tail ? `<i>${escHtml(tail)}</i>` : ""}</span>`;
-  };
   const row = (ticket) => {
     const result = ticket.result || "open";
     const word = { won: "Won", lost: "Lost", void: "Void" }[result] || "Open";
@@ -1222,22 +1207,18 @@ function startRecRecord() {
     const list = rows.length ? `<ul>${rows.map(row).join("")}</ul>` : `<p class="quiet">None marked yet.</p>`;
     return `<section class="rec-record-metal ${toneName}"><header>${head}</header>${list}</section>`;
   };
+  const kept = {};
   const paint = (data) => {
     if (!box.isConnected) return;
     const tally = (data && data.tally) || data || {};
-    const kinds = (tally.kinds || {}).all || {};
-    const todayKinds = (tally.kinds || {}).today || {};
-    const books = ["safe", "balanced", "payout"];
-    const live = data && data.live;
-    const recent = typeof tagStackRecent === "function" ? tagStackRecent(tally.history || []) : {};
     const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tally.history || []) : "";
-    const kept = {};
+    const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div>`;
+    const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
+    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? (stacks || `<p class="quiet">No tags have settled yet.</p>`) : singles;
+    const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
-    box.innerHTML = `<div class="rec-record-score">${[
-      live ? chip("Live", live.pace, live.all, "on pace") : "",
-      payChip("Today", foldBags(todayKinds, books)),
-      payChip("All time", foldBags(kinds, books), recent["All time"]),
-    ].join("")}</div>${stacks}<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}</div><div class="rec-record-group rec-record-parlays">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}</div>`;
+    box.innerHTML = `<div class="rec-record-tabs">${tabs}</div>${body}`;
+    box.querySelectorAll(".rec-record-tab").forEach((button) => button.addEventListener("click", () => { if (startRecordPart === button.dataset.part) return; startRecordPart = button.dataset.part; paint(data); }));
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (kept[input.dataset.metal] != null) input.value = kept[input.dataset.metal]; });
     startRecRecordFit();
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (typeof rowSlide === "function") rowSlide(input); });
