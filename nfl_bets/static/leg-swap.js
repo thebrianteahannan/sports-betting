@@ -231,28 +231,45 @@ function legSwapCatSay(person, bet) {
   return raw.replace(/\b\w/g, (c) => c.toUpperCase()) || "Prop";
 }
 
+function legSwapRoster() {
+  const board = legSwapBoard();
+  const live = (board && board.people) || [];
+  const week = typeof findParts !== "undefined" && findParts.week && findParts.week.data;
+  const extra = week && typeof unpackFind === "function" ? unpackFind(week) : [];
+  if (!extra.length) return live;
+  const seen = new Set(live.map((person) => person.key || person.name));
+  return live.concat(extra.filter((person) => person && !seen.has(person.key || person.name)));
+}
+
+const legSwapWeekWait = new Set();
+
+function legSwapWeekAsk(key) {
+  if (!key || typeof loadFind !== "function") return false;
+  const part = typeof findParts !== "undefined" && findParts.week;
+  if (part && part.data) return false;
+  if (legSwapWeekWait.has(key)) return true;
+  legSwapWeekWait.add(key);
+  const job = part && part.pending ? part.pending : loadFind("week");
+  Promise.resolve(job).then(() => { if (typeof legSwapPaint === "function") legSwapPaint(); }).catch(() => legSwapWeekWait.delete(key));
+  return true;
+}
+
 function legSwapPerson(key, mode) {
   if (mode === "who") {
     const pick = parlayPick.get(key.replace(/^who:/, "")) || null;
     if (!pick) return null;
-    const board = legSwapBoard();
-    const full = ((board && board.people) || []).find((one) => one.kind === "player" && one.name === pick.name);
+    const full = legSwapRoster().find((one) => one.kind === "player" && one.name === pick.name);
     return full || pick;
   }
   const old = parlayLeg.get(key);
-  const board = legSwapBoard();
   if (!old) return null;
-  const people = (board && board.people) || [];
+  const people = legSwapRoster();
   const owned = typeof legOwner !== "undefined" ? legOwner.get(key) : "";
-  if (owned) {
-    const hit = people.find((one) => one.kind === "player" && one.name === owned)
-      || [...parlayPick.values()].find((one) => one.name === owned);
-    if (hit) {
-      const full = people.find((one) => one.kind === "player" && one.name === hit.name);
-      return full || hit;
-    }
-  }
-  return people.find((one) => one.kind === "player" && String(old.label || "").startsWith(one.name)) || null;
+  const label = String(old.label || "");
+  const named = people.filter((one) => one.kind === "player" && one.name && (one.name === owned || label.startsWith(one.name))).sort((a, b) => b.name.length - a.name.length);
+  const hit = named.find((one) => (one.bets || []).some((bet) => bet.match === old.match)) || named[0] || null;
+  if (!hit || !(hit.bets || []).some((bet) => bet.match === old.match)) legSwapWeekAsk(key);
+  return hit;
 }
 
 function legSwapSaid(key, mode) {
@@ -380,7 +397,7 @@ function legSwapBox(key, mode) {
   if (typeof trayLockEdit === "function" && (mode === "line" || mode === "kind")) trayLockEdit(box, key);
   if (!rows.length || (mode === "swap" && !rows.some((row) => !row.now))) {
     const none = document.createElement("p");
-    none.textContent = usedRec ? "No recommended props for this player in this game." : mode === "who" ? "FanDuel has no props posted for this player." : mode === "line" || listMode === "line" ? "FanDuel has no other numbers on this prop." : mode === "kind" || listMode === "cat" ? "FanDuel has no other props for this player in this game." : "No recommended bet in this game sits at this price.";
+    none.textContent = legSwapWeekWait.has(key) ? "Looking up the rest of the week." : usedRec ? "No recommended props for this player in this game." : mode === "who" ? "FanDuel has no props posted for this player." : mode === "line" || listMode === "line" ? "FanDuel has no other numbers on this prop." : mode === "kind" || listMode === "cat" ? "FanDuel has no other props for this player in this game." : "No recommended bet in this game sits at this price.";
     box.append(none);
     return box;
   }
