@@ -254,9 +254,13 @@ function legSwapWeekAsk(key) {
   return true;
 }
 
+const profileBetWho = new Map();
+window.profileBetWho = profileBetWho;
+
 function legSwapPerson(key, mode) {
   if (mode === "who") {
-    const pick = parlayPick.get(key.replace(/^who:/, "")) || null;
+    const id = key.replace(/^who:/, "");
+    const pick = parlayPick.get(id) || profileBetWho.get(id) || null;
     if (!pick) return null;
     const full = legSwapRoster().find((one) => one.kind === "player" && one.name === pick.name);
     return full || pick;
@@ -304,7 +308,7 @@ function legCatFind(key, mode) {
     }
   });
   return [...best.values()]
-    .filter((row) => row.now || row.count > 1)
+    .filter((row) => mode === "who" || row.now || row.count > 1)
     .sort((a, b) => Number(b.now) - Number(a.now) || b.count - a.count || legSwapCatSay(a.person, a.bet).localeCompare(legSwapCatSay(b.person, b.bet)));
 }
 
@@ -429,6 +433,7 @@ function legSwapBox(key, mode) {
           const put = (fresh) => {
             legSwapOpen.delete(key);
             legSwapDrill.delete(key);
+            document.querySelectorAll(".find-profile > .find-tray-swap").forEach((node) => { if (node.dataset.key === key) node.remove(); });
             if (fresh && parlayLeg.size && typeof saveNew === "function") saveNew();
             legSwapAdd(person, bet);
             if (typeof parlayOpenTray === "function") parlayOpenTray();
@@ -693,6 +698,11 @@ function legSwapPaint() {
     if (on) { const box = legSwapBox(key, "who"); box.dataset.key = key; name.closest(".find-in").after(box); }
   });
   betActsApply();
+  document.querySelectorAll(".find-profile > .find-tray-swap").forEach((box) => {
+    const key = box.dataset.key || "";
+    if (!key.startsWith("who:") || legSwapOpen.get(key) !== "who") { box.remove(); return; }
+    box.replaceWith(legSwapBox(key, "who"));
+  });
   if (typeof manageSwapShow === "function") manageSwapShow();
 }
 
@@ -732,7 +742,7 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("click", (event) => {
   if (!legSwapOpen.size) return;
-  const keep = event.target.closest && event.target.closest(".find-tray-swap, .find-tray button.find-leg-swap, .find-tray .find-chose i.prop[data-key], .find-tray .find-chose i.who[data-key], .find-tray .find-in button.find-name[data-key]");
+  const keep = event.target.closest && event.target.closest(".find-tray-swap, .find-profile, .find-tray button.find-leg-swap, .find-tray .find-chose i.prop[data-key], .find-tray .find-chose i.who[data-key], .find-tray .find-in button.find-name[data-key]");
   if (keep) return;
   legSwapOpen.clear();
   legSwapDrill.clear();

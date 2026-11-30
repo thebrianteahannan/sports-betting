@@ -343,7 +343,7 @@ function fillFind(board, data) {
     const plays = (person, set) => (person.bets || []).some((bet) => set.has(`${bet.match}|${bet.kickoff}`));
     const want = plainName(q), named = (person) => plainName(person.name).includes(want);
     people.filter((person) => named(person) && plays(person, keys) && !(person.kind === "team" && slate.some((game) => String(game.match || "").includes(person.name) && words.every((word) => String(game.match || "").toLowerCase().includes(word))))).slice(0, 8).forEach((person) => { const button = document.createElement("button"); button.type = "button"; button.dataset.player = "1"; button.textContent = person.name; button.addEventListener("click", () => showFind(list, hits, person, roster, people)); hits.append(button); });
-    slate.filter((game) => words.every((word) => String(game.match || "").toLowerCase().includes(word))).slice(0, 8).forEach((game) => { const button = document.createElement("button"); button.type = "button"; button.textContent = [game.match, game.kickoff && window.when ? `${window.when(game.kickoff)} ET` : ""].filter(Boolean).join(", "); button.addEventListener("click", () => { hits.replaceChildren(); teams.replaceChildren(); list.replaceChildren(); list.classList.remove("find-only-on"); span.classList.add("find-picked"); games.hidden = false; today.open = false; week.open = false; paintMatch(teams, game, people, list, hits, true); }); hits.append(button); });
+    slate.filter((game) => words.every((word) => String(game.match || "").toLowerCase().includes(word))).slice(0, 8).forEach((game) => { const button = document.createElement("button"); button.type = "button"; button.textContent = [game.match, game.kickoff && window.when ? `${window.when(game.kickoff)} ET` : ""].filter(Boolean).join(", "); button.addEventListener("click", () => { hits.replaceChildren(); teams.replaceChildren(); list.replaceChildren(); list.classList.remove("find-only-on"); span.classList.add("find-picked"); games.hidden = false; today.open = false; week.open = false; paintMatch(teams, game, people, list, hits, true); profileRecMount(list, { kind: "game", match: game.match, name: game.match }); }); hits.append(button); });
     const hitNames = new Set([...hits.querySelectorAll("button:not([data-week])")].map((node) => plainName(node.textContent.split(",")[0])));
     people.filter((person) => person.kind === "player" && named(person) && !hitNames.has(plainName(person.name))).slice(0, 6).forEach((person) => {
       hitNames.add(plainName(person.name));
@@ -761,6 +761,155 @@ function profileTdBet(person, kind, tip) {
   return { person, bet, label };
 }
 
+function profileAskProp(profile, person, acts) {
+  if (!profile || !person || typeof legSwapBox !== "function" || typeof legSwapOpen === "undefined") return;
+  const id = String(person.key || person.name || "");
+  if (!id) return;
+  if (window.profileBetWho) profileBetWho.set(id, person);
+  const key = `who:${id}`;
+  const open = profile.querySelector(":scope > .find-tray-swap");
+  if (legSwapOpen.get(key) === "who" && open) {
+    legSwapOpen.delete(key);
+    if (typeof legSwapDrill !== "undefined") legSwapDrill.delete(key);
+    open.remove();
+    return;
+  }
+  legSwapOpen.set(key, "who");
+  if (typeof legSwapDrill !== "undefined") legSwapDrill.delete(key);
+  const box = legSwapBox(key, "who");
+  if (acts) acts.after(box);
+  else profile.append(box);
+}
+
+function profileRecBag() {
+  if (typeof homeRecs === "undefined" || !homeRecs) return [];
+  const bag = [];
+  const push = (pick) => { if (pick && !bag.includes(pick)) bag.push(pick); };
+  push(homeRecs.golden);
+  push(homeRecs.silver);
+  push(homeRecs.bronze);
+  (homeRecs.picks || []).forEach(push);
+  return bag;
+}
+
+function profileRecSplit(subject) {
+  const fold = (text) => typeof plainName === "function" ? plainName(text) : String(text || "").toLowerCase();
+  const last = (name) => { const bit = String(name || "").split(" ").pop(); return bit && bit.length > 3 ? bit : ""; };
+  const same = (name, want) => !!(name && want && (name === want || (last(want) && (name === last(want) || name.endsWith(` ${last(want)}`) || want.endsWith(` ${last(name)}`)))));
+  const who = fold(subject && subject.name);
+  const team = fold(subject && (subject.kind === "team" ? subject.name : subject.team));
+  const game = fold(subject && subject.match);
+  const direct = [];
+  const related = [];
+  profileRecBag().forEach((pick) => {
+    const name = fold(pick.who || "");
+    const label = fold(String(pick.label || "").split(/\s+—\s+/)[0]);
+    const side = fold(pick.team || "");
+    const match = fold(pick.match || "");
+    const market = String(pick.market || "");
+    const mine = !!(who && (name === who || label === who || label.startsWith(`${who} `)));
+    const teamBet = /moneyline|spread|total/i.test(market) && (same(name, team) || same(side, team) || same(label, team));
+    const onTeam = !!(team && (same(side, team) || same(name, team)));
+    if (subject.kind === "game") {
+      if (game && match === game) direct.push(pick);
+      return;
+    }
+    if (subject.kind === "team") {
+      if (teamBet || mine) direct.push(pick);
+      else if (onTeam) related.push(pick);
+      return;
+    }
+    if (mine) direct.push(pick);
+    else if (onTeam || teamBet) related.push(pick);
+  });
+  return { direct, related };
+}
+
+function profileRecHit(pick) {
+  if (!pick) return null;
+  const board = document.querySelector("#desk-glass-in .find-board") || document.querySelector(".find-board");
+  if (board && typeof startHit === "function") {
+    const hit = startHit(board, pick);
+    if (hit && hit.bet && hit.person) return hit;
+  }
+  const who = String(pick.who || "").trim();
+  const people = (board && board.people) || [];
+  const person = people.find((one) => one.name === who && (one.bets || []).some((bet) => bet.label === pick.label && String(bet.market || "") === String(pick.market || "")));
+  const bet = person && (person.bets || []).find((row) => row.label === pick.label && String(row.market || "") === String(pick.market || "") && (!pick.match || row.match === pick.match));
+  return person && bet ? { person, bet } : null;
+}
+
+function profileRecRow(pick) {
+  const row = document.createElement("p");
+  row.className = "find-profile-rec";
+  const odds = Number(pick.odds);
+  const price = odds > 0 ? `+${odds}` : odds < 0 ? String(odds) : "";
+  const title = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.text || pick.label || pick.who || "");
+  const tag = pick.golden ? "Golden Ticket" : pick.silver ? "Silver Ticket" : pick.bronze ? "Bronze Ticket" : "";
+  row.innerHTML = `<span>${esc(title)}</span>${price ? `<i class="px">${esc(price)}</i>` : ""}${tag ? `<i class="tag">${esc(tag)}</i>` : ""}`;
+  const hit = profileRecHit(pick);
+  if (hit) {
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "find-profile-rec-bet";
+    const on = typeof parlayLeg !== "undefined" && parlayLeg.has(parlayKey(hit.bet));
+    go.textContent = on ? "In the parlay" : "Bet";
+    go.disabled = on;
+    go.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (go.disabled) return;
+      profileAskPut(row, hit);
+    });
+    row.append(go);
+  }
+  return row;
+}
+
+function profileRecMount(parent, person) {
+  if (!parent || !person) return;
+  let host = parent.querySelector(":scope > .find-profile-recs");
+  if (!host) {
+    host = document.createElement("div");
+    host.className = "find-profile-recs";
+    const acts = parent.querySelector(":scope > .find-profile-acts");
+    if (acts) acts.after(host);
+    else parent.append(host);
+  }
+  const paint = () => {
+    if (!host.isConnected) return;
+    const split = profileRecSplit(person);
+    host.replaceChildren();
+    host.hidden = !split.direct.length && !split.related.length;
+    if (split.direct.length) {
+      const title = document.createElement("b");
+      title.textContent = "Recommended";
+      host.append(title);
+      split.direct.forEach((pick) => host.append(profileRecRow(pick)));
+    }
+    if (split.related.length) {
+      const fold = document.createElement("details");
+      fold.className = "find-profile-related";
+      const summary = document.createElement("summary");
+      summary.textContent = "Related recommended";
+      fold.append(summary);
+      split.related.forEach((pick) => fold.append(profileRecRow(pick)));
+      host.append(fold);
+    }
+  };
+  paint();
+  if (typeof homeRecs !== "undefined" && homeRecs && !homeRecs.loading && (homeRecs.picks || []).length) return;
+  if (typeof homeRecsLoad === "function") homeRecsLoad();
+  let tries = 0;
+  const wait = setInterval(() => {
+    const ready = typeof homeRecs !== "undefined" && homeRecs && !homeRecs.loading;
+    if (!host.isConnected || ready || ++tries > 20) {
+      clearInterval(wait);
+      if (host.isConnected) paint();
+    }
+  }, 300);
+}
+
 function openPlayerPop(person, list, bets, prefer, anchor) {
   if (!person || person.kind !== "player") return null;
   const rows = (bets || person.bets || []).slice().sort((a, b) => findRank(b.odds) - findRank(a.odds));
@@ -824,15 +973,7 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
     betIt.disabled = !!already;
     betIt.addEventListener("click", () => {
       if (betIt.disabled) return;
-      const hit = preferHit || profileBetHit(person, board) || profileBetPick(person);
-      if (!hit) return;
-      if (typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(parlayKey(hit.bet))) {
-        betIt.textContent = "In the parlay";
-        betIt.disabled = true;
-        closePlayerPop();
-        return;
-      }
-      profileAskPut(acts, hit);
+      profileAskProp(profile, person, acts);
     });
     const scriptGo = document.createElement("button");
     scriptGo.type = "button";
@@ -840,6 +981,8 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
     scriptGo.textContent = "View game script";
     scriptGo.addEventListener("click", () => {
       closePlayerPop();
+      window.saveGone = true;
+      if (typeof paintParlay === "function") paintParlay();
       if (!board) return;
       const bet = (preferHit && preferHit.bet) || rows[0];
       if (!bet || !bet.match) return;
@@ -876,10 +1019,12 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
       }
       const script = match.querySelector(":scope > .find-script:not(.find-bets)") || match.querySelector(":scope > .find-script");
       if (script) script.open = true;
-      const target = script || match;
-      target.style.scrollMarginTop = "5.5rem";
-      if (typeof gameScrollTo === "function") gameScrollTo(target);
-      else target.scrollIntoView({ behavior: "smooth", block: "start" });
+      const head = match.querySelector(":scope > .find-when") || match;
+      const glass = document.getElementById("desk-glass-in");
+      const chrome = glass ? (parseFloat(getComputedStyle(glass).borderTopWidth) || 0) : 0;
+      head.style.scrollMarginTop = `${chrome + 8}px`;
+      if (typeof gameScrollTo === "function") gameScrollTo(head);
+      else head.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     acts.append(betIt, scriptGo);
     profile.append(acts);
@@ -892,6 +1037,7 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
     document.addEventListener("keydown", closePlayerPop.onKey);
     document.body.append(pop);
   }
+  profileRecMount(profile, person);
   if (window.paintCard && !golf) {
     heading.after = (...nodes) => profile.append(...nodes);
     paintCard(list || profile, heading, person);
@@ -1187,7 +1333,7 @@ function paintMatch(holder, game, people, list, hits, noted) {
     if (match.querySelector(".find-side-go")) { const at = document.createElement("b"); at.className = "find-at"; at.textContent = "@"; match.append(at); }
     match.append(pick); body.append(panel); pick.addEventListener("click", () => { const show = panel.hidden; match.querySelectorAll(".find-side").forEach((node) => { node.hidden = true; }); match.querySelectorAll(".find-side-go").forEach((node) => node.classList.remove("on")); panel.hidden = !show; body.hidden = !show; if (show) { pick.classList.add("on"); if (playerPane.hidden && teamPane.hidden) swap(playerPane, playerGo); players.open = true; } });
   });
-  const stamp = document.createElement("p"); stamp.className = "find-when"; stamp.textContent = game.kickoff && window.when ? `${window.when(game.kickoff)} ET` : ""; if (stamp.textContent) match.append(stamp); if (typeof gameGuide === "function") gameGuide(match, people, list, hits, noted); if (typeof trayLockPast === "function") trayLockPast(match, game); match.append(body); holder.append(match); if (typeof paintTotal === "function") paintTotal(holder, game, people); if (typeof paintScores === "function") paintScores(holder, game, people, list, hits); if (typeof paintGameStacks === "function") paintGameStacks(holder, game, noted === "shut" ? holder.dataset.who : ""); if (typeof paintGameFour === "function") paintGameFour(holder, game); if (noted) loadGame(holder, game, false); if (noted === true && typeof clubGame === "function") clubGame(holder, game);
+  const stamp = document.createElement("p"); stamp.className = "find-when"; stamp.textContent = game.kickoff && window.when ? `${window.when(game.kickoff)} ET` : ""; if (stamp.textContent) match.append(stamp); if (typeof gameGuide === "function") gameGuide(match, people, list, hits, noted); if (typeof trayLockPast === "function") trayLockPast(match, game); match.append(body); holder.append(match); if (typeof paintTotal === "function") paintTotal(holder, game, people); if (typeof paintScores === "function") paintScores(holder, game, people, list, hits); if (typeof paintGameFour === "function") paintGameFour(holder, game); if (noted) loadGame(holder, game, false); if (noted === true && typeof clubGame === "function") clubGame(holder, game);
 }
 
 function loadGame(holder, game, open) {
@@ -1278,7 +1424,6 @@ function searchShowCard(list, hits, person, people, kind, tip) {
   const bets = (person.bets || []).slice().sort((a, b) => findRank(b.odds) - findRank(a.odds));
   const profile = openPlayerPop(person, list, bets, profileTdBet(person, kind, tip));
   if (profile && typeof manageSearchTake === "function") manageSearchTake(profile);
-  if (profile) searchGameGo(profile, person, people, list, hits);
   const keep = () => { if (glass && glass.scrollTop !== held) glass.scrollTop = held; };
   keep();
   requestAnimationFrame(keep);
@@ -1298,6 +1443,7 @@ function showFind(list, hits, person, roster, people, keep, kind, tip) {
   list.replaceChildren(); list.classList.remove("find-only-on", "find-td-board");
   // Team / game search: THE GAME above already has team bets and player bets.
   if (person.kind !== "player") {
+    profileRecMount(list, person);
     if (!bets.length) {
       const note = document.createElement("p");
       note.textContent = "Nothing posted for that name.";

@@ -720,6 +720,24 @@ function quickAddLastPrice(name, market, match) {
   }).catch(() => ({ odds: 0, said: "" }));
 }
 
+function quickAddShowAdded(bet) {
+  const glass = document.getElementById("desk-glass-in");
+  const key = bet && typeof parlayKey === "function" ? parlayKey(bet) : "";
+  const line = key && [...document.querySelectorAll(".manage-board .find-chose")].find((node) => node.dataset.key === key);
+  const target = line || document.querySelector(".manage-card.on") || document.querySelector("#desk-glass-in .find-saved");
+  if (!target) return;
+  const go = () => {
+    if (!target.isConnected) return;
+    if (!glass || !glass.contains(target)) {
+      target.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    const top = glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - 16;
+    glass.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
+  requestAnimationFrame(() => requestAnimationFrame(go));
+}
+
 function quickAddLock(person, game, said, odds, fresh) {
   const name = person && person.name ? String(person.name).trim() : "";
   if (!name || !said || !Number.isFinite(odds) || !odds || typeof parlayLeg === "undefined" || typeof parlayKey !== "function") return false;
@@ -734,6 +752,7 @@ function quickAddLock(person, game, said, odds, fresh) {
   if (typeof trayLockHold === "function") trayLockHold(id);
   parlayLeg.set(id, bet);
   if (typeof paintParlay === "function") paintParlay();
+  quickAddShowAdded(bet);
   return true;
 }
 
@@ -799,9 +818,6 @@ function quickAddLiveForm(person, game) {
         const odds = Number(String(oddsBox.value).trim().replace(/^\+/, ""));
         const whoPerson = name ? { ...(person || {}), name, key: (person && person.key) || name.toLowerCase(), kind: "player", bets: (person && person.bets) || [] } : person;
         if (!quickAddLock(whoPerson, game, said, odds, fresh)) return;
-        quickAddReset({ when: true, sport: true });
-        if (typeof legNewClose === "function") legNewClose();
-        if (typeof parlayOpenTray === "function") parlayOpenTray();
       } finally {
         delete form.dataset.busy;
       }
@@ -827,10 +843,7 @@ function quickAddPut(board, fresh) {
     if (person.kind === "player" && !parlayPick.has(person.key) && parlayPick.size < 8) parlayPick.set(person.key, person);
     if (typeof paintParlay === "function") paintParlay();
   }
-  quickAddReset({ when: true, sport: true });
-  if (typeof legNewClose === "function") legNewClose();
-  if (typeof parlayOpenTray === "function") parlayOpenTray();
-  if (typeof startPaint === "function") startPaint(1);
+  quickAddShowAdded(bet);
 }
 
 function quickAddBox(board) {

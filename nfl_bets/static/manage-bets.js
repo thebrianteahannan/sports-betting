@@ -196,6 +196,24 @@ function manageBankFold(line) {
   return fold;
 }
 
+function manageWhoOpen(name) {
+  const person = typeof legSeekPerson === "function" ? legSeekPerson(name) : null;
+  if (!person || typeof openPlayerPop !== "function") return false;
+  const board = document.querySelector(".find-board");
+  const list = board && board.querySelector(".find-list");
+  return !!openPlayerPop(person, list);
+}
+
+function manageWhoPop(name) {
+  if (manageWhoOpen(name)) return;
+  const board = document.querySelector(".find-board");
+  if (!board || (board.people || []).length) return;
+  let tries = 0;
+  const wait = setInterval(() => {
+    if (manageWhoOpen(name) || (board.people || []).length || ++tries > 40 || !board.isConnected) clearInterval(wait);
+  }, 150);
+}
+
 function manageGames(row) {
   return typeof gameShortList === "function" ? gameShortList(row.legs || []) : [...new Set((row.legs || []).map((leg) => leg.match).filter(Boolean))].join(" · ");
 }
@@ -394,6 +412,23 @@ function manageLegLine(leg, legs, own) {
     manageSlipPace(leg),
   ].filter(Boolean).join("");
   line.append(said, managePriceCall(leg));
+  const who = said.querySelector("i.who");
+  if (who && bits.who) {
+    who.classList.add("manage-who");
+    who.tabIndex = 0;
+    who.setAttribute("role", "button");
+    who.title = bits.who;
+    const go = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      manageWhoPop(bits.who);
+    };
+    who.addEventListener("click", go);
+    who.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      go(event);
+    });
+  }
   if (typeof manageOddsBind === "function") manageOddsBind(said.querySelector(".px"), [leg], line);
   if (typeof manageLegEdit === "function") manageLegEdit(line, said, leg, legs.indexOf(leg), legs.length);
   const note = typeof manageLegNote === "function" ? manageLegNote(leg) : null;
@@ -528,7 +563,7 @@ function manageCard(row, n) {
     else manageRefresh();
   });
   card.addEventListener("click", (event) => {
-    if (event.target.closest("button, a, input, form, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add")) return;
+    if (event.target.closest("button, a, input, form, .manage-who, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add")) return;
     openBet();
   });
   card.addEventListener("keydown", (event) => {
