@@ -1157,7 +1157,7 @@ function quickAddLiveRefresh() {
   });
 }
 
-function quickAddOpen() {
+function quickAddOpen(opts) {
   const board = document.querySelector("#desk-glass-in .find-board");
   if (!board || board.dataset.page === "rec" || board.classList.contains("find-rec-page")) return;
   window.quickAddPending = false;
@@ -1177,16 +1177,27 @@ function quickAddOpen() {
     box.classList.add("find-start-open");
   }
   const glass = document.getElementById("desk-glass-in");
-  const target = (add && add.querySelector(".quick-add-head")) || add || box;
-  if (!target) return;
+  const flash = !!(opts && opts.flash);
+  if (flash) {
+    window.quickAddFlash = true;
+    setTimeout(() => { window.quickAddFlash = false; }, 4500);
+  }
   const scroll = () => {
-    if (!target.isConnected) return;
+    const card = board.querySelector(".find-start .quick-add") || board.querySelector(".quick-add") || box;
+    const target = (card && card.querySelector(".quick-add-head")) || card;
+    if (!target || !target.isConnected) return;
     if (glass && glass.contains(target)) {
       const chrome = (parseFloat(getComputedStyle(glass).borderTopWidth) || 0) + 8;
       glass.scrollTo({ top: Math.max(0, glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - chrome), behavior: "smooth" });
     } else target.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (!flash || !card) return;
+    card.classList.remove("find-flash");
+    void card.offsetWidth;
+    card.classList.add("find-flash");
+    setTimeout(() => { if (card.isConnected) card.classList.remove("find-flash"); }, 4400);
   };
   requestAnimationFrame(() => requestAnimationFrame(scroll));
+  if (flash) { setTimeout(scroll, 450); setTimeout(scroll, 1000); }
 }
 
 function quickAddPendingOpen() {

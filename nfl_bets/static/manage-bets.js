@@ -613,7 +613,7 @@ function manageFill(board) {
       start.type = "button";
       start.className = "manage-start";
       start.textContent = "Start a new bet";
-      start.addEventListener("click", () => { if (typeof quickAddOpen === "function") quickAddOpen(); });
+      start.addEventListener("click", () => { if (typeof quickAddOpen === "function") quickAddOpen({ flash: true }); });
       none.append(start);
     }
     board.append(none);

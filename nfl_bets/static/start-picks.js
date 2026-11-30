@@ -1320,6 +1320,14 @@ function startPaint(again) {
     const shotHead = quick && quick.querySelector(".quick-add-head");
     if (shotHead && shotLive) shotHead.after(shotLive);
     box.hidden = Boolean(input && input.value.trim());
+    if (window.quickAddFlash && quick) {
+      box.hidden = false;
+      box.classList.add("find-start-open");
+      quick.classList.remove("find-flash");
+      void quick.offsetWidth;
+      quick.classList.add("find-flash");
+      setTimeout(() => { if (quick.isConnected) quick.classList.remove("find-flash"); }, 4400);
+    }
     spot.after(box);
     if (typeof betShotMount === "function") betShotMount();
     if (typeof quickAddPendingOpen === "function") quickAddPendingOpen();
