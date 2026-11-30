@@ -1038,6 +1038,8 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
         match = findMatch() || board.querySelector(".find-teams .find-match");
       }
       if (!match) return;
+      if (!match.dataset.parlayMatch) match.dataset.parlayMatch = want;
+      window.parlayGameWatch = match.dataset.parlayMatch || want;
       if (match.closest("[data-parlay-games]") && typeof parlayGameExpand === "function") parlayGameExpand(match.dataset.parlayMatch || want);
       else if (match.classList.contains("find-game-shut")) match.classList.remove("find-game-shut");
       const script = match.querySelector(":scope > .find-script:not(.find-bets)") || match.querySelector(":scope > .find-script");

@@ -111,6 +111,7 @@ function parlayGameExpand(want) {
     if (on) opened = match;
   });
   parlayGameFoldBet();
+  window.parlayGameWatch = want;
   if (!opened) return;
   // Wait for the slim THE BET bar, then park THE GAME header just under it.
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -156,12 +157,12 @@ function parlayGameSame(a, b) {
 
 function parlayGameHold(matchName) {
   window.saveGone = false;
-  window.parlayGameHold = String(matchName || "");
+  window.parlayGameHold = String(matchName || window.parlayGameWatch || "");
+  if (window.parlayGameHold) window.parlayGameWatch = window.parlayGameHold;
 }
 
-function parlayGameRelease() {
-  const want = String(window.parlayGameHold || "");
-  window.parlayGameHold = "";
+function parlayGameApply(want) {
+  want = String(want || "");
   if (!want) return;
   const teams = document.querySelector("#desk-glass-in .find-teams");
   if (!teams) return;
@@ -177,6 +178,14 @@ function parlayGameRelease() {
   if (script) script.open = true;
 }
 
+function parlayGameRelease() {
+  const want = String(window.parlayGameHold || window.parlayGameWatch || "");
+  window.parlayGameHold = "";
+  if (!want) return;
+  window.parlayGameWatch = want;
+  parlayGameApply(want);
+}
+
 function parlayGamesPaint() {
   const board = document.querySelector("#desk-glass-in .find-board");
   if (!board || typeof paintMatch !== "function") return;
@@ -190,14 +199,18 @@ function parlayGamesPaint() {
   }
   const games = parlayGameList();
   const sig = games.map(parlayGameKey).join(";");
+  const held = String(window.parlayGameHold || window.parlayGameWatch || "");
   if (!sig) {
     if (teams.dataset.parlayGames) { teams.replaceChildren(); delete teams.dataset.parlayGames; delete teams.dataset.who; }
     return;
   }
-  if (teams.dataset.parlayGames === sig && teams.querySelector(":scope > .find-match[data-parlay-match]")) return;
+  if (teams.dataset.parlayGames === sig && teams.querySelector(":scope > .find-match[data-parlay-match]")) {
+    if (held) parlayGameApply(held);
+    return;
+  }
   const people = board.people || [];
   const open = teams.querySelector(":scope > .find-match[data-parlay-match]:not(.find-game-shut)");
-  const keep = open && parlayGameMatchOf(open);
+  const keep = (open && parlayGameMatchOf(open)) || held;
   teams.replaceChildren();
   delete teams.dataset.who;
   teams.dataset.parlayGames = sig;
@@ -208,22 +221,25 @@ function parlayGamesPaint() {
     match.dataset.parlayMatch = bet.match;
     if (typeof gameBarTools === "function") gameBarTools(match, false);
     parlayGameLabel(match, bet);
-    parlayGameShut(match, !((keep && bet.match === keep) || parlayGameSame(bet.match, window.parlayGameHold)));
+    parlayGameShut(match, !parlayGameSame(bet.match, keep));
   });
 }
 
 document.addEventListener("click", (event) => {
   const bar = event.target.closest && event.target.closest("#desk-glass-in .find-teams[data-parlay-games] .find-match > .find-when");
   if (!bar) return;
-  if (event.target.closest(".find-game-x")) return;
+  if (event.target.closest(".find-game-x, .find-game-fold")) return;
   const match = bar.closest(".find-match");
   const teams = match && match.parentElement;
   if (!match || !teams) return;
   event.preventDefault();
   event.stopPropagation();
   const open = !match.classList.contains("find-game-shut");
-  if (open) parlayGameShut(match, true);
-  else {
+  if (open) {
+    window.parlayGameWatch = "";
+    window.parlayGameHold = "";
+    parlayGameShut(match, true);
+  } else {
     parlayGameExpand(parlayGameMatchOf(match));
   }
 });

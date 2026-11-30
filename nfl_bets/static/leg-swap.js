@@ -186,10 +186,15 @@ function legSwapTrade(key, person, bet) {
 }
 
 function legSwapAdd(person, bet) {
+  const live = document.querySelector("#desk-glass-in .find-teams .find-match:not(.find-game-shut)");
+  const name = (bet && bet.match) || (live && live.dataset.parlayMatch) || window.parlayGameWatch || "";
+  const stay = !!(name && (live || window.parlayGameWatch));
+  if (stay && typeof parlayGameHold === "function") parlayGameHold(name);
   parlayLeg.set(parlayKey(bet), bet);
   if (person && person.name && typeof legOwner !== "undefined") legOwner.set(parlayKey(bet), person.name);
   if (person && !parlayPick.has(person.key)) parlayPick.set(person.key, person);
   paintParlay();
+  if (stay && typeof parlayGameRelease === "function") parlayGameRelease();
 }
 
 function legSwapClose(key) {

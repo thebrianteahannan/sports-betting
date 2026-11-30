@@ -231,7 +231,7 @@ function scriptRecInfo(set, parlay) {
 
 function scriptRecShow(tab) {
   const box = tab.closest(".find-bets"), block = tab.closest(".find-script-bets"), match = tab.closest(".find-match");
-  if (match && match.classList.contains("find-game-shut")) { const fold = match.querySelector(":scope > .find-when .find-game-fold"); if (fold) fold.click(); else match.classList.remove("find-game-shut"); }
+  if (match && match.classList.contains("find-game-shut")) { if (typeof parlayGameShut === "function") parlayGameShut(match, false); else match.classList.remove("find-game-shut"); }
   box.open = true; block.hidden = false; tab.click();
   const tray = document.querySelector(".find-board .find-tray:not([hidden]):not(.find-shut)"), fold = tray && tray.querySelector(".find-fold");
   if (fold) { fold.click(); if (typeof saveAutoShut !== "undefined") { saveAutoShut.add(tray); saveFoldAt = Date.now(); } }
@@ -243,7 +243,7 @@ function scriptRecShow(tab) {
 function scriptRecJump(match, test) {
   const box = match && match.querySelector(":scope > .find-bets");
   if (!box) return;
-  if (match.classList.contains("find-game-shut")) { const fold = match.querySelector(":scope > .find-when .find-game-fold"); if (fold) fold.click(); else match.classList.remove("find-game-shut"); }
+  if (match.classList.contains("find-game-shut")) { if (typeof parlayGameShut === "function") parlayGameShut(match, false); else match.classList.remove("find-game-shut"); }
   const find = () => [...box.querySelectorAll(":scope > .find-script-bets .find-script-tabs button[data-who]")].find((tab) => test(tab.dataset));
   let tab = find();
   if (!tab && box.scriptBets) {

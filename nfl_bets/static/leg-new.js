@@ -131,55 +131,173 @@ function manageTurnRows() {
   return list.filter((item) => !item.locked && (typeof manageShown === "function" ? manageShown(item) : true));
 }
 
-function manageTurnPlan() {
+function manageTurnGather(rows) {
   const chosen = [];
   const seen = new Set();
   const used = [];
-  manageTurnRows().forEach((row) => {
+  let over = false;
+  (rows || []).forEach((row) => {
     const fresh = [];
     (row.legs || []).forEach((leg) => {
       const mark = typeof parlayKey === "function" ? parlayKey(leg) : "";
       if (!mark || seen.has(mark)) return;
       fresh.push({ leg: { ...leg }, mark });
     });
-    if (!fresh.length || chosen.length + fresh.length > 8) return;
+    if (!fresh.length) return;
+    if (chosen.length + fresh.length > 8) { over = true; return; }
     fresh.forEach((item) => { seen.add(item.mark); chosen.push(item.leg); });
     used.push(row);
   });
-  return used.length >= 2 && chosen.length >= 2 ? { legs: chosen, used } : null;
+  return { legs: chosen, used, over };
+}
+
+function manageTurnClearOpen(ids) {
+  if (!ids || !ids.has(window.parlayOpenId)) return;
+  window.parlayOpenId = "";
+  if (typeof parlayLeg !== "undefined") parlayLeg.clear();
+  if (typeof parlayPick !== "undefined") parlayPick.clear();
 }
 
 function manageTurnMake() {
-  const plan = manageTurnPlan();
-  if (!plan || typeof saveList !== "function" || typeof saveStore !== "function") return;
+  const picked = manageTurnRows().filter((row) => window.manageCombine && window.manageCombine.has(row.id));
+  const plan = manageTurnGather(picked);
+  if (plan.over || plan.used.length < 2 || plan.legs.length < 2 || typeof saveList !== "function" || typeof saveStore !== "function") return;
   const stake = Math.round(plan.used.reduce((sum, row) => sum + (Number(row.stake) > 0 ? Number(row.stake) : 5), 0) * 100) / 100;
-  const entry = { id: `p${Date.now()}`, at: Date.now(), stake, stakeTyped: true, legs: plan.legs, picks: [] };
+  const picks = [];
+  const seen = new Set();
+  plan.used.forEach((row) => (row.picks || []).forEach((one) => {
+    const key = one.key || one.name;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    picks.push(one);
+  }));
+  const entry = { id: `p${Date.now()}`, at: Date.now(), stake, stakeTyped: true, legs: plan.legs, picks };
   const drop = new Set(plan.used.map((row) => row.id));
+  manageTurnClearOpen(drop);
   saveStore([entry, ...saveList().filter((row) => !drop.has(row.id))].slice(0, 20));
+  window.manageCombining = false;
+  window.manageCombine = new Set();
   if (typeof saveOpen === "function") saveOpen(entry.id);
   else if (typeof paintParlay === "function") paintParlay();
 }
 
+function manageSplit(id) {
+  if (typeof saveList !== "function" || typeof saveStore !== "function") return;
+  const row = saveList().find((item) => item.id === id);
+  const legs = (row && row.legs) || [];
+  if (!row || row.locked || legs.length < 2) return;
+  const rest = saveList().filter((item) => item.id !== id);
+  if (rest.length + legs.length > 20) return;
+  const typed = !!row.stakeTyped;
+  const stake = Number(row.stake) > 0 ? Number(row.stake) : 5;
+  const cents = Math.round((typed ? stake : 5 * legs.length) * 100);
+  const base = Math.floor(cents / legs.length);
+  let left = cents;
+  const now = Date.now();
+  const made = legs.map((leg, i) => {
+    const mine = i === legs.length - 1 ? left : base;
+    left -= mine;
+    const picks = (row.picks || []).filter((one) => one.name && String(leg.label || "").startsWith(one.name));
+    return { id: `p${now}-${i}`, at: now + i, stake: mine / 100, stakeTyped: typed, legs: [{ ...leg }], picks };
+  });
+  manageTurnClearOpen(new Set([id]));
+  saveStore([...made, ...rest].slice(0, 20));
+  if (window.manageCombine) window.manageCombine.delete(id);
+  if (typeof saveOpen === "function") saveOpen(made[0].id);
+  else if (typeof paintParlay === "function") paintParlay();
+}
+
+function manageCombineFlip(id, on) {
+  if (!window.manageCombine) window.manageCombine = new Set();
+  const next = typeof on === "boolean" ? on : !window.manageCombine.has(id);
+  if (next) window.manageCombine.add(id);
+  else window.manageCombine.delete(id);
+  manageTurnMount();
+}
+
 function manageTurnMount() {
-  const plan = manageTurnPlan();
+  const rows = manageTurnRows();
+  const combining = !!window.manageCombining;
+  const picked = combining ? rows.filter((row) => window.manageCombine && window.manageCombine.has(row.id)) : [];
+  const plan = combining ? manageTurnGather(picked) : null;
+  const ready = !!(plan && !plan.over && plan.used.length >= 2 && plan.legs.length >= 2);
+  document.querySelectorAll(".manage-board").forEach((board) => {
+    board.classList.toggle("manage-combining", combining);
+    board.querySelectorAll(".manage-card").forEach((card) => {
+      const id = card.dataset.id || "";
+      const row = rows.find((item) => item.id === id);
+      const on = !!(row && window.manageCombine && window.manageCombine.has(id));
+      card.classList.toggle("on-pick", combining && on);
+      let box = card.querySelector(":scope > .manage-n > .manage-combine-box");
+      if (!combining || !row) { if (box) box.remove(); }
+      else if (!box) {
+        const num = card.querySelector(":scope > .manage-n");
+        box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "manage-combine-box";
+        box.setAttribute("aria-label", "Include this bet");
+        box.addEventListener("click", (event) => event.stopPropagation());
+        box.addEventListener("change", () => manageCombineFlip(id, box.checked));
+        if (num) num.prepend(box);
+      }
+      if (box && combining && row) box.checked = on;
+      let split = card.querySelector(":scope > .manage-split");
+      if (!row || row.locked || (row.legs || []).length < 2) { if (split) split.remove(); return; }
+      if (split) return;
+      split = document.createElement("button");
+      split.type = "button";
+      split.className = "manage-split";
+      split.textContent = "Break into single bets";
+      split.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        manageSplit(id);
+      });
+      card.append(split);
+    });
+  });
   document.querySelectorAll(".find-saved-acts").forEach((acts) => {
-    if (acts.querySelector(".manage-turn")) return;
-    if (!plan) return;
+    acts.querySelectorAll(".manage-turn, .manage-turn-stop").forEach((node) => node.remove());
+    if (rows.length < 2 && !combining) return;
     const go = document.createElement("button");
     go.type = "button";
     go.className = "find-saved-quick manage-turn";
-    go.setAttribute("aria-label", "Turn my bets into a parlay");
     const long = document.createElement("span");
     long.className = "manage-turn-long";
-    long.textContent = "Turn my bets into a parlay";
     const short = document.createElement("span");
     short.className = "manage-turn-short";
-    short.textContent = "Make a parlay";
+    if (!combining) {
+      go.setAttribute("aria-label", "Turn my bets into a parlay");
+      long.textContent = "Turn my bets into a parlay";
+      short.textContent = "Make a parlay";
+      go.addEventListener("click", () => {
+        window.manageCombining = true;
+        window.manageCombine = new Set();
+        manageTurnMount();
+      });
+    } else {
+      go.setAttribute("aria-label", "Make the parlay");
+      long.textContent = "Make the parlay";
+      short.textContent = "Make parlay";
+      go.disabled = !ready;
+      go.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
+      go.addEventListener("click", () => manageTurnMake());
+    }
     go.append(long, short);
-    go.addEventListener("click", () => manageTurnMake());
-    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide"));
+    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide") && !button.classList.contains("manage-turn"));
     if (quick) quick.before(go);
     else acts.append(go);
+    if (!combining) return;
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "find-saved-quick manage-turn-stop";
+    stop.textContent = "Cancel";
+    stop.addEventListener("click", () => {
+      window.manageCombining = false;
+      window.manageCombine = new Set();
+      manageTurnMount();
+    });
+    go.after(stop);
   });
 }
 
@@ -235,3 +353,6 @@ if (typeof saveNow === "function" && !window.betCurrentWrapped) {
 window.legNewClose = legNewClose;
 window.betCurrentMark = betCurrentMark;
 window.betCurrentOpen = betCurrentOpen;
+window.manageCombineFlip = manageCombineFlip;
+window.manageSplit = manageSplit;
+window.manageTurnMount = manageTurnMount;

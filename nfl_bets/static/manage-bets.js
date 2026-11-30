@@ -231,6 +231,7 @@ function manageParseOdds(text) {
 
 function manageRefresh() {
   document.querySelectorAll(".find-saved .manage-pick").forEach((host) => manageFill(host));
+  if (typeof manageTurnMount === "function") manageTurnMount();
 }
 
 function manageAmerican(odds) {
@@ -316,7 +317,7 @@ function manageTagsWait(board) {
     const ready = typeof homeRecs !== "undefined" && homeRecs && !homeRecs.loading;
     if (!board.isConnected || ready || ++tries > 20) {
       clearInterval(wait);
-      if (board.isConnected && ready) manageFill(board);
+      if (board.isConnected && ready) { manageFill(board); if (typeof manageTurnMount === "function") manageTurnMount(); }
     }
   }, 300);
 }
@@ -564,12 +565,14 @@ function manageCard(row, n) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, a, input, form, .manage-who, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add")) return;
+    if (window.manageCombining && !row.locked && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
     openBet();
   });
   card.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     if (event.target !== card) return;
     event.preventDefault();
+    if (window.manageCombining && !row.locked && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
     openBet();
   });
   return card;
