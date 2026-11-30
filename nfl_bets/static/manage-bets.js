@@ -168,14 +168,32 @@ function manageNextLine(rows) {
     });
   });
   if (!best) { line.hidden = true; return line; }
-  const when = typeof window.when === "function" ? window.when(best.kick) : "";
-  line.append(`Next up is ${[...best.games].join(" and ")}${when ? `, ${when} ET. ` : ". "}`);
+  const games = document.createElement("b");
+  games.textContent = [...best.games].join(" · ");
+  line.append(games);
   const until = document.createElement("span");
   until.className = "find-until";
   until.dataset.kick = best.kick;
   if (typeof gameUntilPaint === "function") gameUntilPaint(until);
   line.append(until);
+  const when = typeof window.when === "function" ? window.when(best.kick) : "";
+  if (when) line.title = `${when} ET`;
   return line;
+}
+
+function manageBankFold(line) {
+  const span = typeof manageWhen === "string" && manageWhen === "week" ? "week" : "today";
+  const label = span === "week" ? "This week" : "Today";
+  const roll = typeof manageBankRoll === "function" ? manageBankRoll(span) : 0;
+  const money = typeof bankMoney === "function" ? bankMoney(roll) : String(Math.round(Number(roll) || 0));
+  const fold = document.createElement("details");
+  fold.className = "manage-filter-fold manage-bank-fold";
+  if (window.manageBankOpen) fold.open = true;
+  fold.addEventListener("toggle", () => { window.manageBankOpen = fold.open; });
+  const summary = document.createElement("summary");
+  summary.textContent = `${label} $${money}`;
+  fold.append(summary, line);
+  return fold;
 }
 
 function manageGames(row) {
@@ -535,10 +553,16 @@ function manageFill(board) {
   const filters = document.createElement("div");
   filters.className = "manage-filters";
   if (typeof manageFilters === "function") manageFilters(filters);
+  const next = manageNextLine(shown);
+  if (!next.hidden) filters.append(next);
+  if (typeof bankBar === "function") {
+    const bar = bankBar();
+    const span = typeof manageWhen === "string" ? manageWhen : "";
+    if (!bar.hidden && (span === "today" || span === "week")) filters.append(manageBankFold(bar));
+    else if (!bar.hidden) board.append(bar);
+  }
   filters.append(manageZoomBar());
   board.append(filters);
-  board.append(manageNextLine(shown));
-  if (typeof bankBar === "function") board.append(bankBar());
   manageZoomApply(manageZoom, { quiet: true, board, filling: true });
   if (!shown.length) {
     const none = document.createElement("div");
