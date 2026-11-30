@@ -1247,8 +1247,9 @@ function startRecRecord() {
     const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}${metal("Anytime TD", tally.tdSingles, "golden", "td-single")}</div>`;
     const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}${metal("TD parlay", tally.tdParlays, "golden", "td-parlay")}</div>`;
     const tagEmpty = startTagEnough ? `No tag has ${enoughN} bets yet.` : (startTagLeague ? `No ${escHtml(startTagLeague)} tags have settled yet.` : "No tags have settled yet.");
-    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${tagEmpty}</p>`}` : singles;
-    const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");
+    const styles = typeof edgeStyleHtml === "function" ? edgeStyleHtml(history) : "";
+    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${tagEmpty}</p>`}` : startRecordPart === "styles" ? (styles || `<p class="quiet">No style is up on 8 bets yet.</p>`) : singles;
+    const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"], ["styles", "Styles"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
     box.innerHTML = `<div class="rec-record-tabs">${tabs}</div>${body}`;
     box.querySelectorAll(".rec-record-tab").forEach((button) => button.addEventListener("click", () => { if (startRecordPart === button.dataset.part) return; startRecordPart = button.dataset.part; paint(data); }));

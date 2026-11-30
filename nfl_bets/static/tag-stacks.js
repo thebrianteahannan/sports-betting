@@ -188,7 +188,9 @@ function tagStackPayLoad() {
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error("tags"))))
     .then((data) => {
       tagStackPayLoad.wait = null;
-      const up = tagStackPayFill((data && data.tally && data.tally.history) || []);
+      const history = (data && data.tally && data.tally.history) || [];
+      const up = tagStackPayFill(history);
+      if (typeof edgeStyleFill === "function") edgeStyleFill(history);
       if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1);
       return up;
     })
