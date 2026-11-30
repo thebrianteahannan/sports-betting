@@ -57,16 +57,27 @@ function bankKellyCore(p, odds, roll, free) {
   return { full, bet: Math.min(quarter, room), quarter, edge: true, ev };
 }
 
-function bankKelly(legs) {
+function bankStrategyRate(row) {
+  const read = String((row && row.strategyRead) || "");
+  const hit = read.match(/They hit (\d+(?:\.\d+)?)%/);
+  const p = hit ? Number(hit[1]) / 100 : 0;
+  return p > 0 && p < 1 ? p : 0;
+}
+
+function bankKelly(legs, saved) {
   const rows = Array.isArray(legs) ? legs : [];
   if (!rows.length) return null;
   const records = rows.map(bankLegRate);
-  if (records.some((row) => !row)) return null;
-  const p = records.reduce((prod, row) => prod * row.rate, 1);
+  const strategy = bankStrategyRate(saved);
+  if (records.some((row) => !row) && !strategy) return null;
+  const logged = records.every(Boolean) ? records.reduce((prod, row) => prod * row.rate, 1) : 0;
+  const p = strategy || logged;
+  if (!(p > 0)) return null;
   const odds = rows.length === 1 ? bankOddsNum(rows[0].odds) : bankPriceNum(rows);
   const span = typeof manageBankSpan !== "function" ? "" : manageBankSpan({ legs: rows }, "today") ? "today" : manageBankSpan({ legs: rows }, "week") ? "week" : "";
   const roll = (span && typeof manageBankRoll === "function" ? manageBankRoll(span) : bankRoll()) || 100;
-  return { ...bankKellyCore(p, odds, roll, roll), odds, p, records, roll };
+  const read = strategy && saved ? `${saved.strategyCode ? `${saved.strategyCode} ` : ""}${saved.strategyRead}` : "";
+  return { ...bankKellyCore(p, odds, roll, roll), odds, p, records: records.filter(Boolean), roll, strategy: !!strategy, read };
 }
 
 const bankCards = new Map();
@@ -150,6 +161,7 @@ function bankAskCard(leg) {
 function bankPct(rate) { const v = Math.round(Number(rate) * 1000) / 10; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); }
 
 function bankHitSay(kelly) {
+  if (kelly && kelly.strategy && kelly.read) return kelly.read;
   const records = kelly.records || [];
   const bits = records.map((row) => `${row.who} ${row.did} ${row.hits} of ${row.n}`);
   const list = bits.length < 2 ? (bits[0] || "") : bits.length === 2 ? `${bits[0]} and ${bits[1]}` : `${bits.slice(0, -1).join(", ")}, and ${bits[bits.length - 1]}`;
@@ -162,7 +174,7 @@ function bankHitSay(kelly) {
 }
 
 function bankCall(kelly) {
-  if (!kelly || !(kelly.records || []).length) return null;
+  if (!kelly || (!(kelly.records || []).length && !kelly.strategy)) return null;
   return kelly.edge && kelly.bet > 0 ? { kind: "bet", text: "Lock in" } : { kind: "leave", text: "Don't lock" };
 }
 
@@ -183,7 +195,7 @@ function bankLockedCall(row) {
 }
 
 function bankSay(kelly, fallback) {
-  if (!kelly || !(kelly.records || []).length) return "";
+  if (!kelly || (!(kelly.records || []).length && !kelly.strategy)) return "";
   const roll = bankMoney(kelly.roll != null ? kelly.roll : bankRoll() || 100);
   const why = bankHitSay(kelly);
   if (kelly.edge && kelly.bet > 0) return `Bet $${bankMoney(kelly.bet)} of the $${roll}. ${why} A quarter of that edge is $${bankMoney(kelly.bet)}.`;
@@ -443,7 +455,7 @@ function bankCard(card, row) {
   if (!card || !row) return;
   const legs = row.legs || [];
   legs.forEach(bankAskCard);
-  const kelly = bankKelly(legs);
+  const kelly = bankKelly(legs, row);
   if (!kelly) bankWatchRecords();
   const stake = typeof saveRowStake === "function" ? saveRowStake(row) : (Number(row.stake) > 0 ? Number(row.stake) : 5);
   const said = bankSay(kelly, stake);

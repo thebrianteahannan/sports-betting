@@ -880,7 +880,22 @@ function quickAddPut(board, fresh) {
     if (person.kind === "player" && !parlayPick.has(person.key) && parlayPick.size < 8) parlayPick.set(person.key, person);
     if (typeof paintParlay === "function") paintParlay();
   }
-  quickAddShowAdded(bet);
+  quickAddFoldValue(bet);
+  return bet;
+}
+
+function quickAddFoldValue(bet) {
+  quickAdd.prop = "";
+  quickAdd.value = "";
+  quickAdd.added = (bet && bet.label) || "";
+  document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add").forEach((node) => {
+    const board = node.closest(".find-board") || document.querySelector("#desk-glass-in .find-board");
+    if (!board || !node.parentNode) return;
+    const next = quickAddBox(board);
+    if (node.classList.contains("quick-add-leg")) next.classList.add("quick-add-leg");
+    node.replaceWith(next);
+    quickAddReveal(next);
+  });
 }
 
 function quickAddBox(board) {
@@ -1144,10 +1159,19 @@ function quickAddBox(board) {
   const chipFor = ([key, row]) => quickAddChip(row.label, quickAdd.prop === key, () => {
     quickAdd.prop = key;
     quickAdd.value = "";
+    quickAdd.added = "";
     paint();
   }, { rec: row.rec });
   const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), { className: "quick-add-none", textContent: "No props posted." })];
   const propStep = quickAddStep("1. Prop", props.length ? (open ? shown.concat(extra) : shown).map(chipFor) : propEmpty, "prop");
+  if (quickAdd.added && !quickAdd.prop) {
+    const note = document.createElement("p");
+    note.className = "quick-add-added find-flash";
+    note.textContent = `${quickAdd.added} is on the bet. Pick the next leg.`;
+    const picks = propStep.querySelector(".quick-add-picks");
+    if (picks) propStep.insertBefore(note, picks);
+    else propStep.append(note);
+  }
   if (extra.length) {
     const more = document.createElement("label");
     more.className = "quick-add-hide";

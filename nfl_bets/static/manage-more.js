@@ -162,7 +162,7 @@ function manageBankPlan(span) {
     if (!row || settled[row.id] || !manageBankSpan(row, span)) return sum;
     if (out[row.id]) return sum + (Number(out[row.id].stake) || 0);
     if (row.locked) return sum + (typeof saveRowStake === "function" ? saveRowStake(row) : Number(row.stake) || 0);
-    const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || []) : null;
+    const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || [], row) : null;
     const stake = kelly && kelly.edge && kelly.bet > 0 ? Number(kelly.bet) : (typeof saveRowStake === "function" ? saveRowStake(row) : Number(row.stake) || 0);
     return sum + (Number(stake) || 0);
   }, 0) * 100) / 100;
@@ -175,7 +175,7 @@ function manageBankTake(span) {
   const settled = book.settled || {};
   return list.reduce((sum, row) => {
     if (!row || settled[row.id] || !manageBankSpan(row, span)) return sum;
-    const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || []) : null;
+    const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || [], row) : null;
     const saved = typeof saveRowStake === "function" ? saveRowStake(row) : Number(row.stake) || 0;
     const stake = out[row.id] ? Number(out[row.id].stake) || 0 : row.locked ? saved : kelly && kelly.edge && kelly.bet > 0 ? Number(kelly.bet) : saved;
     const win = typeof saveRowWin === "function" ? saveRowWin(row) : 0;
@@ -467,7 +467,7 @@ function manageSwapShow() {
 function manageLockStake(row) {
   const saved = typeof saveRowStake === "function" ? saveRowStake(row) : Number(row.stake) || 0;
   if (row && row.stakeTyped) return saved;
-  const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || []) : null;
+  const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || [], row) : null;
   return kelly && kelly.edge && kelly.bet > 0 ? kelly.bet : saved;
 }
 
