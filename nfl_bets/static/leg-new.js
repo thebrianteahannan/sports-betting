@@ -176,6 +176,8 @@ function manageTurnMake() {
   manageTurnClearOpen(drop);
   saveStore([entry, ...saveList().filter((row) => !drop.has(row.id))].slice(0, 20));
   window.manageCombining = false;
+  window.manageSplitting = false;
+  window.manageShiftOpen = false;
   window.manageCombine = new Set();
   if (typeof saveOpen === "function") saveOpen(entry.id);
   else if (typeof paintParlay === "function") paintParlay();
@@ -203,6 +205,8 @@ function manageSplit(id) {
   manageTurnClearOpen(new Set([id]));
   saveStore([...made, ...rest].slice(0, 20));
   if (window.manageCombine) window.manageCombine.delete(id);
+  window.manageSplitting = false;
+  window.manageShiftOpen = false;
   if (typeof saveOpen === "function") saveOpen(made[0].id);
   else if (typeof paintParlay === "function") paintParlay();
 }
@@ -215,14 +219,39 @@ function manageCombineFlip(id, on) {
   manageTurnMount();
 }
 
+function manageShiftStop() {
+  window.manageCombining = false;
+  window.manageSplitting = false;
+  window.manageShiftOpen = false;
+  window.manageCombine = new Set();
+}
+
+function manageShiftButton(label, go) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "find-saved-quick manage-shift";
+  button.textContent = label;
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    go();
+  });
+  return button;
+}
+
 function manageTurnMount() {
   const rows = manageTurnRows();
   const combining = !!window.manageCombining;
+  const splitting = !!window.manageSplitting;
+  const choosing = !!window.manageShiftOpen && !combining && !splitting;
   const picked = combining ? rows.filter((row) => window.manageCombine && window.manageCombine.has(row.id)) : [];
   const plan = combining ? manageTurnGather(picked) : null;
   const ready = !!(plan && !plan.over && plan.used.length >= 2 && plan.legs.length >= 2);
+  const canBreak = rows.some((row) => (row.legs || []).length >= 2);
+  const canMake = rows.length >= 2;
   document.querySelectorAll(".manage-board").forEach((board) => {
     board.classList.toggle("manage-combining", combining);
+    board.classList.toggle("manage-splitting", splitting);
     board.querySelectorAll(".manage-card").forEach((card) => {
       const id = card.dataset.id || "";
       const row = rows.find((item) => item.id === id);
@@ -242,12 +271,14 @@ function manageTurnMount() {
       }
       if (box && combining && row) box.checked = on;
       let split = card.querySelector(":scope > .manage-split");
-      if (!row || row.locked || (row.legs || []).length < 2) { if (split) split.remove(); return; }
+      const breakable = !!(splitting && row && (row.legs || []).length >= 2);
+      if (!breakable) { if (split) split.remove(); return; }
       if (split) return;
       split = document.createElement("button");
       split.type = "button";
       split.className = "manage-split";
-      split.textContent = "Break into single bets";
+      split.textContent = "Break";
+      split.setAttribute("aria-label", "Break into single bets");
       split.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -257,47 +288,45 @@ function manageTurnMount() {
     });
   });
   document.querySelectorAll(".find-saved-acts").forEach((acts) => {
-    acts.querySelectorAll(".manage-turn, .manage-turn-stop").forEach((node) => node.remove());
-    if (rows.length < 2 && !combining) return;
+    acts.querySelectorAll(".manage-turn, .manage-turn-stop, .manage-shift").forEach((node) => node.remove());
+    if (!canMake && !canBreak && !combining && !splitting) return;
     const go = document.createElement("button");
     go.type = "button";
-    go.className = "find-saved-quick manage-turn";
-    const long = document.createElement("span");
-    long.className = "manage-turn-long";
-    const short = document.createElement("span");
-    short.className = "manage-turn-short";
-    if (!combining) {
-      go.setAttribute("aria-label", "Turn my bets into a parlay");
-      long.textContent = "Turn my bets into a parlay";
-      short.textContent = "Make a parlay";
-      go.addEventListener("click", () => {
-        window.manageCombining = true;
-        window.manageCombine = new Set();
-        manageTurnMount();
-      });
-    } else {
-      go.setAttribute("aria-label", "Make the parlay");
-      long.textContent = "Make the parlay";
-      short.textContent = "Make parlay";
-      go.disabled = !ready;
-      go.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
-      go.addEventListener("click", () => manageTurnMake());
-    }
-    go.append(long, short);
-    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide") && !button.classList.contains("manage-turn"));
-    if (quick) quick.before(go);
-    else acts.append(go);
-    if (!combining) return;
-    const stop = document.createElement("button");
-    stop.type = "button";
-    stop.className = "find-saved-quick manage-turn-stop";
-    stop.textContent = "Cancel";
-    stop.addEventListener("click", () => {
-      window.manageCombining = false;
-      window.manageCombine = new Set();
+    go.className = `find-saved-quick manage-turn${choosing || combining || splitting ? " on" : ""}`;
+    go.textContent = "Shift Legs";
+    go.setAttribute("aria-expanded", choosing || combining || splitting ? "true" : "false");
+    go.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (choosing || combining || splitting) manageShiftStop();
+      else window.manageShiftOpen = true;
       manageTurnMount();
     });
-    go.after(stop);
+    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide"));
+    if (quick) quick.before(go);
+    else acts.append(go);
+    const extra = [];
+    if (choosing && canMake) extra.push(manageShiftButton("Make a parlay", () => {
+      window.manageShiftOpen = false;
+      window.manageSplitting = false;
+      window.manageCombining = true;
+      window.manageCombine = new Set();
+      manageTurnMount();
+    }));
+    if (choosing && canBreak) extra.push(manageShiftButton("Break a parlay", () => {
+      window.manageShiftOpen = false;
+      window.manageCombining = false;
+      window.manageCombine = new Set();
+      window.manageSplitting = true;
+      manageTurnMount();
+    }));
+    if (combining) {
+      const make = manageShiftButton("Make the parlay", () => manageTurnMake());
+      make.disabled = !ready;
+      make.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
+      extra.push(make);
+    }
+    extra.reduce((after, button) => { after.after(button); return button; }, go);
   });
 }
 
