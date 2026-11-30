@@ -184,7 +184,8 @@ function deskNavPaint() {
   const onFind = page && page.page === "find";
   const onRec = page && page.page === "rec";
   const bets = onFind && deskSeeingBets();
-  const button = (item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? ` <b>${count}</b>` : ""}</button>`;
+  const badge = count ? ` <b>${count}</b>` : "";
+  const button = (item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? badge : ""}</button>`;
   const mine = button(["manage", "My Bets", "manage"]);
   const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : mine) : onRec ? mine : "";
   const html = toggle + DESK_NAV.filter((item) => item[0] !== here && !((onFind || onRec) && (item[0] === "find" || item[0] === "manage"))).map(button).join("");

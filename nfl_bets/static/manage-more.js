@@ -127,11 +127,21 @@ function manageFilters(box) {
     button.addEventListener("click", () => { pick(); if (typeof manageRefresh === "function") manageRefresh(); });
     parent.append(button);
   };
-  [["all", "All"], ["locked", "Locked"], ["open", "Still Building"]].forEach(([key, label]) => chip(box, label, manageFilter === key, () => { manageFilter = key; }));
+  const fold = document.createElement("details");
+  fold.className = "manage-filter-fold";
+  if (window.manageFiltersOpen) fold.open = true;
+  fold.addEventListener("toggle", () => { window.manageFiltersOpen = fold.open; });
+  const summary = document.createElement("summary");
+  summary.textContent = "Filters";
+  const row = document.createElement("div");
+  row.className = "manage-filter-row";
+  [["all", "All"], ["locked", "Locked"], ["open", "Still Building"]].forEach(([key, label]) => chip(row, label, manageFilter === key, () => { manageFilter = key; }));
   const when = document.createElement("span");
   when.className = "manage-when";
   [["all", "Any day"], ["live", "Live"], ["today", "Today"], ["week", "This week"]].forEach(([key, label]) => chip(when, label, manageWhen === key, () => { manageWhen = key; if (key === "live") { if (typeof homeLaterLoad === "function") homeLaterLoad(); if (typeof trayLiveLoad === "function") trayLiveLoad(); } }));
-  box.append(when);
+  row.append(when);
+  fold.append(summary, row);
+  box.append(fold);
 }
 
 function manageBankSpan(row, span) {

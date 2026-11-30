@@ -316,12 +316,15 @@ function liveFilterBits() {
 
 let liveBetN = 0;
 function liveNav() {
-  return `<nav class="live-nav"><a href="/build">Build a bet</a><a href="/bets">My Bets <b>${liveBetN}</b></a><a href="/recommended">Recommended</a></nav>`;
+  return `<nav class="live-nav"><a href="/build">Build a bet</a><a href="/bets">My Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}</a><a href="/recommended">Recommended</a></nav>`;
+}
+function liveBetBadge() {
+  const link = document.querySelector('.live-nav a[href="/bets"]');
+  if (link) link.innerHTML = `My Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}`;
 }
 fetch("/api/parlays", { credentials: "same-origin" }).then((res) => res.ok ? res.json() : null).then((data) => {
   liveBetN = data && Array.isArray(data.parlays) ? data.parlays.length : 0;
-  const badge = document.querySelector(".live-nav b");
-  if (badge) badge.textContent = String(liveBetN);
+  liveBetBadge();
 }).catch(() => {});
 
 function liveFiltersDirty() {
@@ -635,8 +638,7 @@ async function liveRecTake(anchor) {
     liveLegsFrom({ parlays: saved });
     try { localStorage.setItem("pod-saved-parlays", JSON.stringify(saved.slice(0, 20))); } catch (error) {}
     liveBetN = saved.length;
-    const badge = document.querySelector(".live-nav b");
-    if (badge) badge.textContent = String(liveBetN);
+    liveBetBadge();
     if (liveLast) livePaint(liveLast, true);
   } finally {
     if (anchor.isConnected) delete anchor.dataset.taking;
