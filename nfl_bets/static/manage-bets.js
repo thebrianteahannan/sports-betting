@@ -438,6 +438,31 @@ function manageLegLine(leg, legs, own) {
   return line;
 }
 
+function manageStrategyOf(row) {
+  if (!row) return null;
+  if (row.strategyRead) return { code: row.strategyCode || "", read: row.strategyRead };
+  if (typeof strategyLiveRows !== "function") return null;
+  const key = (row.legs || []).map((leg) => String(leg.label || "").toLowerCase()).sort().join("~");
+  if (!key) return null;
+  const hit = strategyLiveRows().find((item) => (item.legs || []).map((leg) => String(leg.pick.label || "").toLowerCase()).sort().join("~") === key);
+  if (!hit || !hit.read) return null;
+  const found = { code: hit.strategyCode || "", read: hit.read, name: hit.strategy || "" };
+  if (row.id && typeof savePatch === "function") savePatch(row.id, { strategy: found.name, strategyCode: found.code, strategyRead: found.read });
+  row.strategy = found.name;
+  row.strategyCode = found.code;
+  row.strategyRead = found.read;
+  return found;
+}
+
+function manageStrategyLine(row) {
+  const hit = manageStrategyOf(row);
+  if (!hit || !hit.read) return null;
+  const line = document.createElement("p");
+  line.className = "manage-strategy";
+  line.textContent = hit.code ? `${hit.code} ${hit.read}` : hit.read;
+  return line;
+}
+
 function manageFold(legs, odds, pct, pay) {
   const fold = document.createElement("div");
   fold.className = "manage-fold";
@@ -454,6 +479,16 @@ function manageFold(legs, odds, pct, pay) {
   if (typeof manageAddLeg === "function") manageAddLeg(legsLine);
   fold.append(top, legsLine);
   return fold;
+}
+
+function manageStrategyMount(row, fold, legsBox, slip) {
+  const line = manageStrategyLine(row);
+  if (!line) return;
+  if (fold) fold.insertBefore(line, fold.querySelector(".manage-fold-legs"));
+  const open = line.cloneNode(true);
+  const price = legsBox && legsBox.querySelector(":scope > .manage-bet-price");
+  if (price) price.after(open);
+  else if (legsBox) legsBox.prepend(open);
 }
 
 function manageSlip(row) {
@@ -538,6 +573,7 @@ function manageCard(row, n) {
     card.append(indent);
   }
   if (fold) card.insertBefore(fold, acts);
+  manageStrategyMount(row, fold, legsBox, card.querySelector(".manage-slip"));
   if (typeof bankCard === "function") bankCard(card, row);
   const openBet = () => {
     if (manageEditId && manageEditId !== row.id) {

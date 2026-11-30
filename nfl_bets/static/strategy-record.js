@@ -126,5 +126,115 @@ function strategyRecordHtml() {
   return `<section class="tag-stacks edge-styles"><h3>Strategies</h3><ul>${items}</ul></section>`;
 }
 
+function strategyLiveImp(odds) {
+  const n = Number(odds);
+  if (!Number.isFinite(n) || !n) return null;
+  return n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100);
+}
+
+function strategyLiveDec(odds) {
+  const n = Number(odds);
+  if (!Number.isFinite(n) || !n) return null;
+  return n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
+}
+
+function strategyLiveAmerican(dec) {
+  if (!Number.isFinite(dec) || dec <= 1) return null;
+  return dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1));
+}
+
+function strategyLivePrice(picks) {
+  const dec = picks.reduce((p, pick) => {
+    const one = strategyLiveDec(pick.odds);
+    return one == null ? NaN : p * one;
+  }, 1);
+  return strategyLiveAmerican(dec);
+}
+
+function strategyLiveId(name) {
+  if (name === "Four near 80% each" || name === "Five near 90% each") return "hits";
+  const names = typeof CARD_NAMES !== "undefined" ? CARD_NAMES : {};
+  return Object.keys(names).find((id) => names[id] === name) || "";
+}
+
+function strategyLivePart(name) {
+  if (name === "Five near 90% each") return "five";
+  if (name === "Four near 80% each") return "four";
+  return "";
+}
+
+function strategyLiveSay(book) {
+  const hit = Math.round((100 * book.all.won) / book.all.n);
+  const need = Math.round((100 * book.all.need) / book.all.n);
+  const bets = `${book.all.n} bet${book.all.n === 1 ? "" : "s"}`;
+  return `${book.name} is ${strategyRecordMoney(book.all.cash)} on ${bets}, $5 on each. They hit ${hit}%. The price needs ${need}%.`;
+}
+
+function strategyLiveRow(name, book, picks) {
+  const price = strategyLivePrice(picks);
+  const need = strategyLiveImp(price);
+  if (price == null || need == null) return null;
+  const hit = book.all.won / book.all.n;
+  const pct = Math.round(hit * 100);
+  const id = strategyLiveId(name);
+  const code = typeof strategyNo === "function" ? strategyNo(id, strategyLivePart(name)) : "";
+  return {
+    strategy: name,
+    strategyCode: code,
+    record: true,
+    strategyHit: pct >= 70 ? 70 : pct >= 60 ? 60 : 0,
+    place: "known",
+    known: true,
+    price,
+    need,
+    ours: hit,
+    gap: Math.round((hit - need) * 1000) / 10,
+    score: null,
+    read: strategyLiveSay(book),
+    legs: picks.map((pick) => ({ who: pick.who || "", rate: strategyLiveImp(pick.odds), pick })),
+  };
+}
+
+let strategyLiveCards = [];
+let strategyLiveWait = null;
+let strategyLiveDone = false;
+
+function strategyLiveLoad() {
+  if (strategyLiveDone || strategyLiveWait) return;
+  strategyLiveWait = fetch("/api/strategy-live", { cache: "no-store" }).then((response) => response.ok ? response.json() : {}).then((data) => {
+    strategyLiveDone = true;
+    strategyLiveCards = Array.isArray(data.cards) ? data.cards : [];
+    if (!strategyLiveCards.length) return;
+    if (typeof recParlayBuilt !== "undefined") recParlayBuilt = { key: "", value: null };
+    const on = document.querySelector(".desk-games-tab.on");
+    if (on && on.textContent.trim().startsWith("Parlays") && typeof startShow === "function") startShow();
+    if (typeof manageRefresh === "function" && document.querySelector(".manage-card")) manageRefresh();
+  }).catch(() => {}).finally(() => { strategyLiveWait = null; });
+}
+
+function strategyLiveRows() {
+  strategyLiveLoad();
+  const archive = window.state && state.board && state.board.archive;
+  if (!archive || typeof strategyRecordRows !== "function") return [];
+  const up = new Map(strategyRecordRows(archive).filter((book) => book.up).map((book) => [book.name, book]));
+  if (!up.size) return [];
+  const found = new Map();
+  strategyLiveCards.forEach((card) => {
+    const book = up.get(card && card.name);
+    const picks = ((card && card.legs) || []).map((leg) => ({ label: leg.label, text: leg.label, odds: leg.odds, market: leg.market || "", match: leg.match || "", kickoff: leg.kickoff || "", sport: leg.sport || "", who: leg.who || "" }));
+    const id = `${card.name}|${picks.map((pick) => pick.label).join("~")}`;
+    if (!book || picks.length < 2 || found.has(id)) return;
+    const row = strategyLiveRow(card.name, book, picks);
+    if (row) found.set(id, row);
+  });
+  return [...found.values()].sort((a, b) => (b.ours - b.need) - (a.ours - a.need));
+}
+
+function strategyLiveKey() {
+  return strategyLiveCards.map((card) => `${card.name}|${card.american}|${(card.legs || []).length}`).join("~");
+}
+
 window.strategyRecordHtml = strategyRecordHtml;
 window.strategyRecordRows = strategyRecordRows;
+window.strategyLiveRows = strategyLiveRows;
+window.strategyLiveKey = strategyLiveKey;

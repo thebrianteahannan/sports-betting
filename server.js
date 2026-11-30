@@ -672,6 +672,13 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, { note: clock.freshNote(), games: clock.freshGames() });
       return;
     }
+    if (req.method === "GET" && url.pathname === "/api/strategy-live") {
+      const who = await memberFrom(req);
+      if (refuseBoard(res, who)) return;
+      const now = await board().catch(() => ({}));
+      sendJson(res, await require("./strategy-live-api").strategyLive(now.games || []));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/live") {
       const who = await memberFrom(req);
       if (refuseBoard(res, who)) return;

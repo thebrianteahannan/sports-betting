@@ -234,6 +234,16 @@ function saveNow() {
     if (list[at].lockedBook) entry.lockedBook = list[at].lockedBook;
     if ("lockedBonus" in list[at]) entry.lockedBonus = list[at].lockedBonus;
   }
+  if (window.parlayNote) {
+    entry.strategy = window.parlayNote.strategy || "";
+    entry.strategyCode = window.parlayNote.strategyCode || "";
+    entry.strategyRead = window.parlayNote.strategyRead || "";
+    window.parlayNote = null;
+  } else if (at >= 0 && saveSig(entry.legs) === saveSig(list[at].legs || [])) {
+    if (list[at].strategy) entry.strategy = list[at].strategy;
+    if (list[at].strategyCode) entry.strategyCode = list[at].strategyCode;
+    if (list[at].strategyRead) entry.strategyRead = list[at].strategyRead;
+  }
   const stake = Number(window.parlayStake) > 0 ? Number(window.parlayStake) : (at >= 0 && Number(list[at].stake)) || 5;
   entry.stake = stake;
   if (window.parlayStakeTyped || (at >= 0 && list[at].stakeTyped)) entry.stakeTyped = true;
