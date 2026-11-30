@@ -403,7 +403,8 @@
 .manage-board .find-chose > .manage-price-call { flex: 1 0 100%; width: 100%; min-width: 0; }
 .manage-board .manage-price-call { margin: 0.05rem 0 0.2rem; color: #ffc56b; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .manage-card[data-manage-zoom="0"] .manage-price-call,
-.manage-card[data-manage-zoom="1"] .manage-price-call { display: none !important; }
+.manage-card[data-manage-zoom="1"] .manage-price-call,
+.manage-card[data-manage-zoom="0"] .manage-strategy { display: none !important; }
 .manage-board .manage-price-call[data-call="wait"] { color: #d7e2ee; }
 .manage-card[data-manage-zoom="3"] .manage-leg-note,
 .manage-card[data-manage-zoom="4"] .manage-leg-note,
