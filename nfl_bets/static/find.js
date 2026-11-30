@@ -721,9 +721,8 @@ function profileMarkAdded(acts) {
 
 function profileAskPut(acts, hit) {
   if (!acts || !hit) return;
-  const ask = acts.querySelector(".desk-rec-ask");
+  const ask = acts.nextElementSibling && acts.nextElementSibling.classList.contains("desk-rec-ask") ? acts.nextElementSibling : null;
   if (ask) { ask.remove(); return; }
-  if (typeof parlayLeg === "undefined" || !parlayLeg.size) { if (profileBetPut(hit, false)) profileMarkAdded(acts); return; }
   const row = document.createElement("span");
   row.className = "desk-rec-ask";
   row.innerHTML = `<i>You have a bet open.</i><span role="button" tabindex="0" data-bet-go="add">Add to this bet</span><span role="button" tabindex="0" data-bet-go="new">Start a new bet</span>`;
@@ -733,7 +732,9 @@ function profileAskPut(acts, hit) {
     event.preventDefault();
     event.stopPropagation();
     row.remove();
-    if (profileBetPut(hit, go.dataset.betGo === "new")) profileMarkAdded(acts);
+    const fresh = go.dataset.betGo === "new";
+    if (!fresh && typeof parlayLeg !== "undefined" && !parlayLeg.size && typeof betCurrentOpen === "function") betCurrentOpen();
+    if (profileBetPut(hit, fresh)) profileMarkAdded(acts);
   });
   acts.after(row);
 }
@@ -983,11 +984,17 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
       closePlayerPop();
       window.saveGone = true;
       if (typeof paintParlay === "function") paintParlay();
+      document.querySelectorAll("#desk-glass-in .find-start").forEach((node) => {
+        node.hidden = true;
+        node.classList.remove("find-start-open");
+      });
       if (!board) return;
       const bet = (preferHit && preferHit.bet) || rows[0];
       if (!bet || !bet.match) return;
       const want = String(bet.match);
       const findMatch = () => [...board.querySelectorAll(".find-teams .find-match")].find((node) => {
+        const named = node.dataset.parlayMatch || "";
+        if (named && (named === want || want.includes(named) || named.includes(want))) return true;
         const sides = [...node.querySelectorAll(":scope > .find-side-go")].map((side) => side.textContent.split(",")[0].trim());
         return sides.length >= 2 && sides.every((side) => want.includes(side));
       });
@@ -1012,17 +1019,11 @@ function openPlayerPop(person, list, bets, prefer, anchor) {
         match = findMatch() || board.querySelector(".find-teams .find-match");
       }
       if (!match) return;
-      if (match.classList.contains("find-game-shut")) {
-        const fold = match.querySelector(":scope > .find-when .find-game-fold");
-        if (fold) fold.click();
-        else match.classList.remove("find-game-shut");
-      }
+      if (match.closest("[data-parlay-games]") && typeof parlayGameExpand === "function") parlayGameExpand(match.dataset.parlayMatch || want);
+      else if (match.classList.contains("find-game-shut")) match.classList.remove("find-game-shut");
       const script = match.querySelector(":scope > .find-script:not(.find-bets)") || match.querySelector(":scope > .find-script");
       if (script) script.open = true;
       const head = match.querySelector(":scope > .find-when") || match;
-      const glass = document.getElementById("desk-glass-in");
-      const chrome = glass ? (parseFloat(getComputedStyle(glass).borderTopWidth) || 0) : 0;
-      head.style.scrollMarginTop = `${chrome + 8}px`;
       if (typeof gameScrollTo === "function") gameScrollTo(head);
       else head.scrollIntoView({ behavior: "smooth", block: "start" });
     });

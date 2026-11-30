@@ -1177,12 +1177,13 @@ function quickAddOpen() {
     box.classList.add("find-start-open");
   }
   const glass = document.getElementById("desk-glass-in");
-  const target = add || box;
+  const target = (add && add.querySelector(".quick-add-head")) || add || box;
   if (!target) return;
   const scroll = () => {
     if (!target.isConnected) return;
     if (glass && glass.contains(target)) {
-      glass.scrollTo({ top: Math.max(0, glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - 8), behavior: "smooth" });
+      const chrome = (parseFloat(getComputedStyle(glass).borderTopWidth) || 0) + 8;
+      glass.scrollTo({ top: Math.max(0, glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - chrome), behavior: "smooth" });
     } else target.scrollIntoView({ block: "start", behavior: "smooth" });
   };
   requestAnimationFrame(() => requestAnimationFrame(scroll));

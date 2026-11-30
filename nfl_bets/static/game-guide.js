@@ -193,7 +193,9 @@ function gameScrollTo(node) {
   const go = () => {
     if (moved || !node.isConnected) return;
     if (!glass || !glass.contains(node)) { node.scrollIntoView({ block: "start" }); return; }
-    const top = glass.scrollTop + node.getBoundingClientRect().top - glass.getBoundingClientRect().top - (parseFloat(getComputedStyle(node).scrollMarginTop) || 0);
+    const chrome = (parseFloat(getComputedStyle(glass).borderTopWidth) || 0) + 8;
+    const asked = parseFloat(getComputedStyle(node).scrollMarginTop) || 0;
+    const top = glass.scrollTop + node.getBoundingClientRect().top - glass.getBoundingClientRect().top - Math.max(chrome, asked);
     if (Math.abs(top - glass.scrollTop) > 1) glass.scrollTop = top;
   };
   const watch = new ResizeObserver(() => go());
