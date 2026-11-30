@@ -108,9 +108,33 @@ function liveHurt(game) {
   return `<span class="live-hurt"><b>Injured</b>${hurt.map((one) => `<i title="${liveEsc(one.head)}"><em>${liveEsc(one.name)}</em> ${liveEsc([one.team, starters.has(liveFold(one.name)) ? "starter" : "", one.part.toLowerCase(), one.out ? "ruled out" : one.status].filter(Boolean).join(" · "))}</i>`).join("")}</span>`;
 }
 
+let liveTopKeys = null;
+
+function liveRecKey(pick) {
+  return `${pick && pick.label}|${(pick && pick.market) || ""}|${pick && pick.match}`;
+}
+
+function liveRecUp(pick) {
+  if (typeof tagStackPays !== "function") return true;
+  if (tagStackPays(pick)) return true;
+  return typeof edgeStyleMatch === "function" && !!edgeStyleMatch(pick);
+}
+
+function liveRecShow(pick) {
+  if (liveTopKeys && !liveTopKeys.has(liveRecKey(pick))) return false;
+  if (!liveRecUp(pick)) return false;
+  if (typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function") return recStyleBand(pick) >= recHitFloor;
+  if (typeof recDialOk === "function") return recDialOk(pick);
+  return true;
+}
+
+function liveRecKept() {
+  return liveRecs.filter(liveRecShow);
+}
+
 function liveRecPicks(game, picks) {
   const mine = new Set(picks.map((pick) => `${liveFold(pick.who)}|${pick.text}`));
-  return liveMine(game, liveRecs).filter((pick) => !mine.has(`${liveFold(pick.who)}|${pick.text}`));
+  return liveMine(game, liveRecKept()).filter((pick) => !mine.has(`${liveFold(pick.who)}|${pick.text}`));
 }
 
 function liveRecRow(game, picks, show) {
@@ -128,7 +152,7 @@ function liveGroup(group, key, many, mine, recs, known) {
 }
 
 function liveGame(game) {
-  const away = Number(game.away.score), home = Number(game.home.score), picks = liveMine(game), mine = new Set(picks.map((pick) => liveFold(pick.who))), recs = new Set(liveMine(game, liveRecs).map((pick) => liveFold(pick.who)));
+  const away = Number(game.away.score), home = Number(game.home.score), picks = liveMine(game), mine = new Set(picks.map((pick) => liveFold(pick.who))), recs = new Set(liveMine(game, liveRecKept()).map((pick) => liveFold(pick.who)));
   const known = !game.final && (game.teams || []).some((team) => team.groups.some((group) => group.rows.some((row) => row.on)));
   const teams = (game.teams || []).map((team) => {
     const side = [game.away, game.home].find((row) => row.short === team.short) || {};
@@ -653,6 +677,7 @@ async function liveLoad() {
 
 async function liveFetch(again) {
   const legsJob = fetch("/api/parlays", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+  const topJob = fetch("/api/top-picks", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
   try {
     const res = await fetch("/api/live?all=1", { credentials: "same-origin", signal: AbortSignal.timeout(8000) });
     if (res.status === 401) { document.getElementById("live").innerHTML = `<p class="live-note">Sign in on <a href="/">Parlay of the Day</a> to see live games.</p>`; return; }
@@ -660,7 +685,17 @@ async function liveFetch(again) {
     const data = await res.json();
     const mine = await Promise.race([legsJob, new Promise((resolve) => setTimeout(() => resolve(null), 200))]);
     if (mine) liveLegsFrom(mine);
+    const top = await topJob;
+    if (top && Array.isArray(top.picks)) {
+      liveTopKeys = new Set(top.picks.map(liveRecKey));
+      ["golden", "silver", "bronze"].forEach((spot) => { if (top[spot]) liveTopKeys.add(liveRecKey(top[spot])); });
+    }
     liveTickets = data.tickets || {};
+    if (typeof tagStackPayReady === "function" && !tagStackPayReady() && typeof tagStackPayFill === "function") {
+      const history = (data.tally && data.tally.history) || [];
+      tagStackPayFill(history);
+      if (typeof edgeStyleFill === "function") edgeStyleFill(history);
+    }
     liveRecs = data.recs || [];
     if (liveOnlyId) {
       liveSpan = "live";
