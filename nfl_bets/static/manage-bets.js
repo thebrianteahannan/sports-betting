@@ -599,7 +599,6 @@ function manageFill(board) {
     if (!bar.hidden && (span === "today" || span === "week")) filters.append(manageBankFold(bar));
     else if (!bar.hidden) board.append(bar);
   }
-  filters.append(manageZoomBar());
   board.append(filters);
   manageZoomApply(manageZoom, { quiet: true, board, filling: true });
   if (!shown.length) {

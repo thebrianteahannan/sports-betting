@@ -488,6 +488,43 @@ function quickAddOnPick(bet, sport, gameKey) {
   return true;
 }
 
+function quickAddPropNorm(stat) {
+  return typeof legUsualNorm === "function" ? legUsualNorm(stat) : String(stat || "").toLowerCase().replace(/\byards\b/g, "yds").replace(/\s+/g, " ").trim();
+}
+
+function quickAddPropRare(stat) {
+  const text = quickAddPropNorm(stat);
+  return /\bqtr\b|\bquarter\b|\bhalf\b/.test(text) || /^(anytime|any time)\s/.test(text) || /^(1st|first|last|second|third|most)\b/.test(text);
+}
+
+function quickAddPropMain(person) {
+  if (!person || person.kind === "team") return ["moneyline", "spread", "total"];
+  const sport = String(quickAdd.sport || person.sport || ((person.bets || []).find((bet) => bet.sport) || {}).sport || "").toUpperCase();
+  const usual = typeof legUsualOrder === "function" ? legUsualOrder(person) : [];
+  let main = [];
+  if (/NHL|HOCKEY/.test(sport)) main = ["shots on goal", "shots", "goals", "assists", "points", "saves", "goals against", "anytime goal scorer"];
+  else if (/NBA|NCAAB|WNBA|BASKET/.test(sport)) main = ["points", "rebounds", "assists", "threes", "pts + reb + ast", "steals", "blocks", "pts + reb", "pts + ast", "reb + ast"];
+  else if (/MLB|BASEBALL/.test(sport)) main = ["hits", "home runs", "total bases", "rbis", "runs", "strikeouts", "hits + runs + rbis", "pitcher strikeouts"];
+  else main = ["passing yds", "passing tds", "rushing yds", "rushing attempts", "receiving yds", "receptions", "touchdowns", "passing + rushing yds", "rushing + receiving yds", "kicking points", "field goals made", "extra points made", "player to record a sack", "tackles"];
+  return [...new Set(usual.concat(main))];
+}
+
+function quickAddPropCommon(person, stat) {
+  const text = quickAddPropNorm(stat);
+  const main = quickAddPropMain(person);
+  const at = main.findIndex((name) => quickAddPropNorm(name) === text);
+  if (at < 0) return false;
+  const usual = typeof legUsualOrder === "function" && person.kind !== "team" ? legUsualOrder(person) : [];
+  if (usual.some((name) => quickAddPropNorm(name) === text)) return true;
+  return !quickAddPropRare(text);
+}
+
+function quickAddPropRank(person, stat) {
+  const text = quickAddPropNorm(stat);
+  const at = quickAddPropMain(person).findIndex((name) => quickAddPropNorm(name) === text);
+  return at < 0 ? 99 : at;
+}
+
 function quickAddPropSay(stat) {
   const raw = String(stat || "").replace(/\bn\+\b/g, "").replace(/\s+/g, " ").trim();
   return raw.replace(/\b\w/g, (c) => c.toUpperCase()) || "Prop";
@@ -529,7 +566,7 @@ function quickAddPropList(person, sport, gameKey) {
     if (!had) seen.set(key, { label: quickAddPropSay(key), rec });
     else if (rec) had.rec = true;
   });
-  return [...seen.entries()].sort((a, b) => Number(b[1].rec) - Number(a[1].rec) || a[1].label.localeCompare(b[1].label));
+  return [...seen.entries()].sort((a, b) => Number(b[1].rec) - Number(a[1].rec) || quickAddPropRank(person, a[0]) - quickAddPropRank(person, b[0]) || a[1].label.localeCompare(b[1].label));
 }
 
 function quickAddLineNum(person, bet) {
@@ -1095,12 +1132,33 @@ function quickAddBox(board) {
   }
 
   const props = quickAddPropList(person, quickAdd.sport, quickAdd.team);
-  const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), { className: "quick-add-none", textContent: "No props posted." })];
-  box.append(quickAddStep("1. Prop", props.length ? props.map(([key, row]) => quickAddChip(row.label, quickAdd.prop === key, () => {
+  const whoId = person.key || person.name || "";
+  if (quickAdd.propsFor !== whoId) {
+    quickAdd.propsFor = whoId;
+    quickAdd.propsMore = false;
+  }
+  const shown = props.filter(([key, row]) => row.rec || quickAddPropCommon(person, key));
+  const extra = props.filter(([key, row]) => !row.rec && !quickAddPropCommon(person, key));
+  if (extra.some(([key]) => key === quickAdd.prop)) quickAdd.propsMore = true;
+  const open = !!quickAdd.propsMore;
+  const chipFor = ([key, row]) => quickAddChip(row.label, quickAdd.prop === key, () => {
     quickAdd.prop = key;
     quickAdd.value = "";
     paint();
-  }, { rec: row.rec })) : propEmpty, "prop"));
+  }, { rec: row.rec });
+  const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), { className: "quick-add-none", textContent: "No props posted." })];
+  const propStep = quickAddStep("1. Prop", props.length ? (open ? shown.concat(extra) : shown).map(chipFor) : propEmpty, "prop");
+  if (extra.length) {
+    const more = document.createElement("label");
+    more.className = "quick-add-hide";
+    const moreBox = document.createElement("input");
+    moreBox.type = "checkbox";
+    moreBox.checked = open;
+    moreBox.addEventListener("change", () => { quickAdd.propsMore = moreBox.checked; paint(); });
+    more.append(moreBox, " Show the rest");
+    propStep.append(more);
+  }
+  box.append(propStep);
 
   if (!quickAdd.prop) return box;
 
