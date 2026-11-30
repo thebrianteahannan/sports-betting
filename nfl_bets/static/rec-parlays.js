@@ -45,7 +45,10 @@ function recParlayLegs(board) {
   return (pool.picks || []).map((pick) => {
     const hits = Number(pick.hits), n = Number(pick.n), book = recParlayChance(pick.odds);
     const hot = typeof recDialHot === "function" && recDialHot(pick);
-    const counted = !hot && (pick.golden || pick.silver || pick.bronze || (typeof recDialClose === "function" && recDialClose(pick)));
+    const floor = typeof recHitFloor === "number" ? recHitFloor : 0;
+    const counted = floor
+      ? typeof recStyleBand === "function" && recStyleBand(pick) >= floor
+      : !hot && (pick.golden || pick.silver || pick.bronze || (typeof recDialClose === "function" && recDialClose(pick)));
     if (!counted || !(n >= 5) || !Number.isFinite(hits) || book == null) return null;
     const pull = typeof edgePull === "function" ? edgePull(hits, n) : null;
     const rate = pull ? pull.pulled : hits / n;
@@ -232,7 +235,8 @@ function recParlayJoin(rows) {
 
 function recParlayRanked(board) {
   const all = recParlayLegs(board);
-  const key = all.map((leg) => `${leg.pick.label}|${leg.pick.odds}|${leg.pick.hits}|${leg.pick.match}`).join("~");
+  const floor = typeof recHitFloor === "number" ? recHitFloor : 0;
+  const key = `${floor}|` + all.map((leg) => `${leg.pick.label}|${leg.pick.odds}|${leg.pick.hits}|${leg.pick.match}`).join("~");
   if (recParlayMade.key !== key || !recParlayMade.pool) {
     let raw = [];
     let best = null;
@@ -312,7 +316,10 @@ function recParlayBuild(board) {
 }
 
 function recParlayCount(board) {
-  return recParlayDialCounts(recParlayBuild(board).rows.filter(recParlayFit)).all;
+  const rows = recParlayBuild(board).rows.filter(recParlayFit);
+  const floor = typeof recHitFloor === "number" ? recHitFloor : 0;
+  const open = floor ? rows.filter((row) => typeof recStyleBand === "function" && recStyleBand(row) >= floor).slice(0, 12) : rows;
+  return recParlayDialCounts(open).all;
 }
 
 function recParlayName(place) {
@@ -328,6 +335,10 @@ function recParlayCard(board, row) {
   card.dataset.legs = String((row.legs || []).length);
   card.dataset.team = recParlayTeamRow(row) ? "1" : "";
   card.dataset.place = row.place || "";
+  card.dataset.recRank = String(recParlayRankOf(row.place));
+  const band = typeof recStyleBand === "function" ? recStyleBand(row) : 0;
+  if (band) card.dataset.styleHit = String(band);
+  else delete card.dataset.styleHit;
   if (row.place === "golden") card.dataset.recGolden = "1";
   if (row.place === "silver") card.dataset.recSilver = "1";
   if (row.place === "golden" || row.place === "silver" || row.place === "bronze") card.dataset.recMetal = "1";
@@ -401,13 +412,23 @@ function recParlayHit(board, pick) {
   return { person: { key: label, name: recParlayWho(pick), bets: [] }, bet: { label: pick.label, odds: pick.odds, market: pick.market || "", match } };
 }
 
+function recParlayRankOf(place) {
+  if (place === "golden" || place === "silver" || place === "bronze") return 0;
+  if (place === "edge") return 1;
+  if (place === "known") return 2;
+  if (place === "close") return 3;
+  return 5;
+}
+
 function recParlayDialCounts(rows) {
-  const golden = rows.filter((row) => row.place === "golden").length;
-  const silver = rows.filter((row) => row.place === "silver").length;
-  const metal = rows.filter((row) => row.place === "golden" || row.place === "silver" || row.place === "bronze").length;
-  const close = rows.filter((row) => row.place === "known" || row.place === "close").length;
-  const hot = rows.filter((row) => row.place === "edge").length;
-  return { golden, silver, metal, close, hot, all: metal + close + hot };
+  const ranks = [0, 0, 0, 0, 0, 0];
+  let golden = 0;
+  (rows || []).forEach((row) => {
+    const place = row && row.place;
+    if (place === "golden") golden += 1;
+    ranks[recParlayRankOf(place)] += 1;
+  });
+  return { golden, ranks, all: ranks.reduce((sum, n) => sum + n, 0) };
 }
 
 function recParlayTune(box) {
@@ -438,16 +459,27 @@ function recParlayPaint(board, box) {
   box.dataset.teams = window.recParlayTeams ? "1" : "";
   const counts = recParlayDialCounts(shown);
   if (typeof recDialCountPaint === "function") recDialCountPaint(counts);
-  const tab = document.querySelector(".desk-games-tab.on .desk-tab-n");
-  if (tab && tab.parentElement && tab.parentElement.textContent.startsWith("Parlays")) tab.textContent = String(counts.all);
-  if (!made.rows.length) {
-    const say = (made.pool || []).length ? "None of these parlays clear a ticket, and no strategy on the board is a known edge or a good pick that beats the price." : "A parlay needs two recommended picks that beat FanDuel, or a strategy that is already a known edge.";
+  const floor = typeof recHitFloor === "number" ? recHitFloor : 0;
+  const open = made.rows.filter((row) => !floor || (typeof recStyleBand === "function" && recStyleBand(row) >= floor));
+  if (!open.length) {
+    const say = floor
+      ? (typeof recHitSay === "function" ? recHitSay() : `Nothing on the board hits ${floor}% and is still up.`)
+      : (made.pool || []).length ? "None of these parlays clear a ticket, and no strategy on the board is a known edge or a good pick that beats the price." : "A parlay needs two recommended picks that beat FanDuel, or a strategy that is already a known edge.";
     box.append(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: say }));
     return;
   }
   const list = document.createElement("div");
   list.className = "rec-parlay-list";
-  made.rows.filter((row) => row.place === "golden" || row.place === "silver" || row.place === "bronze" || row.place === "known" || row.place === "close" || row.place === "edge").forEach((row) => list.append(recParlayCard(board, row)));
+  const placeOrder = { golden: 0, silver: 1, bronze: 2, edge: 3, known: 4, close: 5 };
+  const byMoney = (a, b) => (b.legs || []).reduce((sum, leg) => sum + ((typeof recStyleRead === "function" && recStyleRead(leg.pick) || {}).cash || 0), 0) - (a.legs || []).reduce((sum, leg) => sum + ((typeof recStyleRead === "function" && recStyleRead(leg.pick) || {}).cash || 0), 0);
+  const ranked = open.filter((row) => row.place === "golden" || row.place === "silver" || row.place === "bronze" || row.place === "known" || row.place === "close" || row.place === "edge").slice().sort((a, b) => floor ? byMoney(a, b) : (placeOrder[a.place] ?? 9) - (placeOrder[b.place] ?? 9) || (Number(b.score) || 0) - (Number(a.score) || 0));
+  (floor ? ranked.slice(0, 12) : ranked).forEach((row) => list.append(recParlayCard(board, row)));
+  const tab = document.querySelector(".desk-games-tab.on .desk-tab-n");
+  if (tab && tab.parentElement && tab.parentElement.textContent.startsWith("Parlays")) tab.textContent = String(list.childElementCount);
+  if (!list.childElementCount) {
+    box.append(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: floor && typeof recHitSay === "function" ? recHitSay() : "No parlays at this leg count." }));
+    return;
+  }
   box.append(list);
   const next = box.querySelector("button.rec-dial-next") || (typeof recDialNext === "function" ? recDialNext() : null);
   if (next) box.append(next);

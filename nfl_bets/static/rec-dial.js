@@ -1,4 +1,4 @@
-/** Recommended dial: Golden, then Silver, then Bronze, then the other recommended bets, then other recommendations, then the price history.
+/** Recommended dial: tickets on the left, then more bets as the record's edge gets smaller.
  * Same drag pattern as Live Less↔More: step any, pointer capture, no rebuild while the thumb moves. */
 
 const REC_DIAL_MAX = 5;
@@ -29,18 +29,45 @@ let recDial = (() => {
 let recDialDrag = false;
 let recDialArrived = false;
 
+function recDialEdge(pick) {
+  if (!pick || typeof edgeGap !== "function") return null;
+  const row = edgeGap(pick.hits, pick.n, pick.need, pick.odds);
+  if (!row) return null;
+  const moved = typeof matchupUse === "function" ? matchupUse(row.pulled, pick.matchupShift) : null;
+  const used = moved ? moved.used : row.pulled;
+  return Math.round((used - row.price) * 1000) / 10;
+}
+
+function recDialRank(pick) {
+  if (!pick) return 5;
+  if (pick.golden || pick.silver || pick.bronze) return 0;
+  const edge = recDialEdge(pick);
+  if (edge == null) return 5;
+  if (edge >= 10) return 1;
+  if (edge >= 5) return 2;
+  if (edge >= 0) return 3;
+  if (edge >= -5) return 4;
+  return 5;
+}
+
+function recDialSort(a, b) {
+  const ea = recDialEdge(a);
+  const eb = recDialEdge(b);
+  const gap = (eb == null ? -999 : eb) - (ea == null ? -999 : ea);
+  if (gap) return gap;
+  const metal = (pick) => (pick && pick.golden ? 0 : pick && pick.silver ? 1 : pick && pick.bronze ? 2 : 3);
+  return metal(a) - metal(b);
+}
+
+function recDialRankList(counts) {
+  const ranks = counts && counts.ranks;
+  if (!Array.isArray(ranks)) return [0, 0, 0, 0, 0, 0];
+  return [0, 1, 2, 3, 4, 5].map((i) => Math.max(0, Number(ranks[i]) || 0));
+}
+
 function recDialBest(counts) {
-  const golden = Math.max(0, Number(counts && counts.golden) || 0);
-  const silver = Math.max(0, Number(counts && counts.silver) || 0);
-  const metal = Math.max(0, Number(counts && counts.metal) || 0);
-  const close = Math.max(0, Number(counts && counts.close) || 0);
-  const hot = Math.max(0, Number(counts && counts.hot) || 0);
-  if (golden) return 0;
-  if (silver) return 1;
-  if (metal > golden + silver) return 2;
-  if (close) return 3;
-  if (hot) return 4;
-  return null;
+  const at = recDialRankList(counts).findIndex((n) => n > 0);
+  return at < 0 ? null : at;
 }
 
 function recDialVisit() {
@@ -71,32 +98,22 @@ function recDialInBand(odds) {
 }
 
 function recDialTone(level) {
-  return ["golden", "silver", "bronze", "edge", "hot", "history"][Math.max(0, Math.min(REC_DIAL_MAX, Math.round(Number(level) || 0)))] || "golden";
+  return ["golden", "edge", "edge", "hot", "hot", "history"][Math.max(0, Math.min(REC_DIAL_MAX, Math.round(Number(level) || 0)))] || "golden";
 }
 
 function recDialSay(level, showing) {
   const n = Number(showing);
   const count = Number.isFinite(n) ? ` · ${Math.max(0, Math.round(n))}` : "";
-  if (level <= 0) return `Golden Ticket${count}`;
-  if (level === 1) return `Silver Ticket${count}`;
-  if (level === 2) return `Bronze Ticket${count}`;
-  if (level === 3) return `Recommended bets${count}`;
-  if (level === 4) return `Other recommendations${count}`;
-  return `Price history${count}`;
+  if (level <= 0) return `Tickets${count}`;
+  return `Show more${count}`;
 }
 
-function recDialShowingOf(level, counts) {
-  const golden = Math.max(0, Number(counts && counts.golden) || 0);
-  const silver = Math.max(0, Number(counts && counts.silver) || 0);
-  const metal = Math.max(0, Number(counts && counts.metal) || 0);
-  const close = Math.max(0, Number(counts && counts.close) || 0);
-  const hot = Math.max(0, Number(counts && counts.hot) || 0);
-  if (level <= 0) return golden;
-  if (level === 1) return golden + silver;
-  if (level === 2) return metal;
-  if (level === 3) return metal + close;
-  if (level === 4) return hot;
-  return metal + close + hot;
+function recDialShowingOf(level, ranks) {
+  const at = Math.max(0, Math.min(REC_DIAL_MAX, Math.round(Number(level) || 0)));
+  const rows = Array.isArray(ranks) ? ranks : [];
+  let sum = 0;
+  for (let i = 0; i <= at && i < rows.length; i += 1) sum += Number(rows[i]) || 0;
+  return sum;
 }
 
 function recDialSave(level) {
@@ -119,25 +136,17 @@ function recDialClose(pick) {
   });
 }
 
+function recDialStyle(pick) {
+  return !!(pick && typeof edgeStyleMatch === "function" && edgeStyleMatch(pick));
+}
+
 function recDialHot(pick) {
-  if (!pick || typeof edgeGap !== "function" || typeof matchupUse !== "function") return false;
-  const row = edgeGap(pick.hits, pick.n, pick.need, pick.odds);
-  if (!row) return false;
-  const moved = matchupUse(row.pulled, pick.matchupShift);
-  const used = moved ? moved.used : row.pulled;
-  return Math.round((used - row.price) * 1000) / 10 >= 10;
+  const edge = recDialEdge(pick);
+  return edge != null && edge >= 10;
 }
 
 function recDialOk(pick) {
-  if (!pick) return false;
-  const hot = recDialHot(pick);
-  if (recDial >= 5) return hot || !!pick.golden || !!pick.silver || !!pick.bronze || recDialClose(pick);
-  if (recDial >= 4) return hot;
-  if (hot) return false;
-  if (pick.golden) return true;
-  if (recDial >= 1 && pick.silver) return true;
-  if (recDial >= 2 && pick.bronze) return true;
-  return recDial >= 3 && recDialClose(pick);
+  return !!pick && recDialRank(pick) <= recDial;
 }
 
 function recDialPrice(odds) {
@@ -198,11 +207,7 @@ function recDialWhy(kind) {
 }
 
 function recDialEmptySay() {
-  if (recDial <= 0) return "There is no Golden Ticket bet available right now.";
-  if (recDial === 1) return "There is no Silver Ticket bet available right now.";
-  if (recDial === 2) return "There is no Bronze Ticket bet available right now.";
-  if (recDial === 3) return "Nothing else recommended right now.";
-  if (recDial === 4) return "There are no other recommendations right now.";
+  if (recDial <= 0) return "There is no ticket right now.";
   return "There are no recommended bets right now.";
 }
 
@@ -211,11 +216,7 @@ function recDialEmptyText(node) {
   const n = Number(box && box.dataset.legs);
   if (!n) return recDialEmptySay();
   const word = `${n}-leg`;
-  if (recDial <= 0) return `There is no ${word} Golden Ticket parlay right now.`;
-  if (recDial === 1) return `There is no ${word} Silver Ticket parlay right now.`;
-  if (recDial === 2) return `There is no ${word} Bronze Ticket parlay right now.`;
-  if (recDial === 3) return `There are no ${word} recommended parlays.`;
-  if (recDial === 4) return "There are no other recommended parlays right now.";
+  if (recDial <= 0) return `There is no ${word} ticket parlay right now.`;
   return `There are no ${word} recommended parlays right now.`;
 }
 
@@ -231,15 +232,9 @@ function recDialCardOn(card) {
 
 function recDialMark(card, pick) {
   if (!card || !pick) return card;
-  if (recDialHot(pick)) {
-    card.dataset.recHot = "1";
-    delete card.dataset.recGolden;
-    delete card.dataset.recSilver;
-    delete card.dataset.recMetal;
-    delete card.dataset.recClose;
-    return card;
-  }
-  delete card.dataset.recHot;
+  card.dataset.recRank = String(recDialRank(pick));
+  if (recDialHot(pick)) card.dataset.recHot = "1";
+  else delete card.dataset.recHot;
   if (pick.golden) card.dataset.recGolden = "1";
   else delete card.dataset.recGolden;
   if (pick.silver) card.dataset.recSilver = "1";
@@ -248,6 +243,11 @@ function recDialMark(card, pick) {
   else delete card.dataset.recMetal;
   if (recDialClose(pick)) card.dataset.recClose = "1";
   else delete card.dataset.recClose;
+  if (recDialStyle(pick)) card.dataset.recStyle = "1";
+  else delete card.dataset.recStyle;
+  const band = typeof recStyleBand === "function" ? recStyleBand(pick) : 0;
+  if (band) card.dataset.styleHit = String(band);
+  else delete card.dataset.styleHit;
   return card;
 }
 
@@ -270,14 +270,8 @@ function recDialShowingPaint(level) {
   const at = level == null ? recDial : Math.max(0, Math.min(REC_DIAL_MAX, Math.round(Number(level) || 0)));
   let showing = 0;
   document.querySelectorAll(".rec-dial").forEach((bar) => {
-    const counts = {
-      golden: Number(bar.dataset.golden) || 0,
-      silver: Number(bar.dataset.silver) || 0,
-      metal: Number(bar.dataset.metal) || 0,
-      close: Number(bar.dataset.close) || 0,
-      hot: Number(bar.dataset.hot) || 0,
-    };
-    showing = recDialShowingOf(at, counts);
+    const ranks = String(bar.dataset.ranks || "").split(",").map((n) => Number(n) || 0);
+    showing = recDialShowingOf(at, ranks);
     const now = bar.querySelector(".rec-dial-now");
     if (now) now.textContent = String(showing);
     bar.dataset.showing = String(showing);
@@ -323,6 +317,7 @@ function recDialApply(next, opts) {
     node.textContent = recDialNextSay(recDial);
   });
   recDialCharts();
+  if (typeof recHitMark === "function") recHitMark();
   if (!quiet && typeof opts?.onCommit === "function") opts.onCommit(recDial);
 }
 
@@ -331,7 +326,7 @@ function recDialCharts() {
   recDialHosts().forEach((host) => host.querySelectorAll(".desk-rec").forEach((card) => {
     const input = card.querySelector(".desk-rec-range");
     const last = input && Number(input.value) >= Number(input.max);
-    const show = last && (card.dataset.recMetal === "1" || card.dataset.recClose === "1" || card.dataset.recHot === "1");
+    const show = !!last;
     const mine = card.querySelector(":scope > .manage-price-chart.price-chart-dial");
     if (!show) {
       if (mine) mine.remove();
@@ -345,13 +340,8 @@ function recDialCharts() {
   }));
 }
 
-function recDialNextSay(level) {
-  const next = Math.round(Number(level) || 0) + 1;
-  if (next <= 1) return "Show the silver ticket";
-  if (next === 2) return "Show the bronze ticket";
-  if (next === 3) return "More recommended bets ...";
-  if (next === 4) return "Show other recommendations";
-  return "Show the price history";
+function recDialNextSay() {
+  return "Show more";
 }
 
 function recDialNext() {
@@ -378,33 +368,27 @@ function recDialEmptyNote() {
 function recDialCountOf(picks) {
   const rows = picks || [];
   recDialPicks = rows;
-  const cool = rows.filter((pick) => pick && !recDialHot(pick));
-  const golden = cool.filter((pick) => pick.golden).length;
-  const silver = cool.filter((pick) => pick.silver).length;
-  const metal = cool.filter((pick) => pick.golden || pick.silver || pick.bronze).length;
-  const close = cool.filter((pick) => recDialClose(pick)).length;
-  const hot = rows.filter((pick) => pick && recDialHot(pick)).length;
-  return { golden, silver, metal, close, hot, all: metal + close + hot };
+  const ranks = [0, 0, 0, 0, 0, 0];
+  let golden = 0;
+  rows.forEach((pick) => {
+    if (!pick) return;
+    ranks[recDialRank(pick)] += 1;
+    if (pick.golden) golden += 1;
+  });
+  return { golden, ranks, all: ranks.reduce((sum, n) => sum + n, 0) };
 }
 
 function recDialCountPaint(counts) {
-  const golden = Math.max(0, Number(counts && counts.golden) || 0);
-  const silver = Math.max(0, Number(counts && counts.silver) || 0);
-  const metal = Math.max(0, Number(counts && counts.metal) || 0);
-  const close = Math.max(0, Number(counts && counts.close) || 0);
-  const hot = Math.max(0, Number(counts && counts.hot) || 0);
-  const all = metal + close;
+  const ranks = recDialRankList(counts);
+  const tickets = ranks[0] || 0;
+  const rest = ranks.reduce((sum, n) => sum + n, 0) - tickets;
   document.querySelectorAll(".rec-dial").forEach((bar) => {
     const less = bar.querySelector(".rec-dial-less .rec-dial-n");
     const more = bar.querySelector(".rec-dial-more .rec-dial-n");
-    if (less) less.textContent = String(golden);
-    if (more) more.textContent = String(hot);
-    bar.dataset.golden = String(golden);
-    bar.dataset.silver = String(silver);
-    bar.dataset.metal = String(metal);
-    bar.dataset.close = String(close);
-    bar.dataset.hot = String(hot);
-    bar.dataset.all = String(all);
+    if (less) less.textContent = String(tickets);
+    if (more) more.textContent = String(rest);
+    bar.dataset.ranks = ranks.join(",");
+    bar.dataset.all = String(tickets + rest);
   });
   recDialShowingPaint(recDial);
   document.querySelectorAll(".rec-dial-empty").forEach((node) => {
@@ -418,10 +402,10 @@ function recDialBar(onCommit) {
   bar.className = "rec-dial";
   const less = document.createElement("span");
   less.className = "rec-dial-less";
-  less.innerHTML = `Golden Ticket <i class="rec-dial-n">0</i>`;
+  less.innerHTML = `Tickets <i class="rec-dial-n">0</i>`;
   const more = document.createElement("span");
   more.className = "rec-dial-more";
-  more.innerHTML = `Other recommendations <i class="rec-dial-n">0</i>`;
+  more.innerHTML = `Show more <i class="rec-dial-n">0</i>`;
   const slide = document.createElement("span");
   slide.className = "rec-dial-slide";
   const input = document.createElement("input");
@@ -465,7 +449,11 @@ function recDialBar(onCommit) {
   slide.append(input, now);
   bar.append(less, slide, more);
   if (typeof rowSlide === "function") rowSlide(input);
-  return bar;
+  const wrap = document.createElement("div");
+  wrap.className = "rec-dial-wrap";
+  wrap.append(bar);
+  if (typeof recHitBar === "function") wrap.append(recHitBar());
+  return wrap;
 }
 
 window.recDial = recDial;

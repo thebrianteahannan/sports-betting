@@ -531,6 +531,8 @@ function startRecPool(games, opts) {
   if (homeRecs.silver) push(homeRecs.silver);
   if (homeRecs.bronze) push(homeRecs.bronze);
   (homeRecs.picks || []).forEach(push);
+  if (typeof recHitFloor === "number" && recHitFloor > 0 && typeof recHitSort === "function") picks.sort(recHitSort);
+  else if (typeof recDialSort === "function") picks.sort(recDialSort);
   return { status: "ok", picks: picks.slice(0, START_REC_CAP), held, league, span: homeRecs.span || "today" };
 }
 
@@ -704,7 +706,8 @@ function startFilterBits(games) {
     const names = [...startPickGames].map((match) => typeof gameShort === "function" ? gameShort(match) : match);
     bits.push(names.length <= 2 ? names.join(" and ") : `${names.length} games`);
   } else bits.push("All games");
-  if ((startTab === "rec" || startTab === "parlays") && typeof window.recDialSay === "function") {
+  if ((startTab === "rec" || startTab === "parlays") && typeof recHitFloor === "number" && recHitFloor > 0) bits.push(`${recHitFloor}% and up`);
+  else if ((startTab === "rec" || startTab === "parlays") && typeof window.recDialSay === "function") {
     const level = Number(window.recDial);
     if (level >= 0 && level <= 5) bits.push(window.recDialSay(level));
   }
@@ -818,6 +821,11 @@ function startFiltersClear(box) {
   startKinds.clear();
   if (typeof recParlaySize === "number") recParlaySize = 0;
   window.recParlayTeams = false;
+  if (typeof recHitFloor === "number") {
+    recHitFloor = 0;
+    window.recHitFloor = 0;
+    try { localStorage.setItem("rec-hit", "0"); } catch (error) {}
+  }
   const spanChanged = startSpan !== "next";
   startSpan = "next";
   try { localStorage.setItem("startSpan", "next"); } catch (error) {}
@@ -831,7 +839,7 @@ function startFiltersClear(box) {
 
 function startFilterChanged() {
   const league = typeof homeLeague === "string" ? homeLeague : "";
-  return !!(league || startPickGames.size || startKinds.size || startSpan !== "next" || (startTab === "parlays" && ((typeof recParlaySize === "number" && recParlaySize) || window.recParlayTeams)));
+  return !!(league || startPickGames.size || startKinds.size || startSpan !== "next" || (typeof recHitFloor === "number" && recHitFloor > 0) || (startTab === "parlays" && ((typeof recParlaySize === "number" && recParlaySize) || window.recParlayTeams)));
 }
 
 function startFilterSay(games, box) {
@@ -1359,7 +1367,7 @@ function startPaint(again) {
   const tabList = history
     ? [["stats", "Hit Rates", null], ["golden", "Golden", goldenN], ["close", "The close", null]]
     : [
-      ["rec", "Players", typeof recDialCountOf === "function" ? recDialCountOf(picks).all : picks.length],
+      ["rec", "Players", typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function" ? picks.filter((pick) => recStyleBand(pick) >= recHitFloor).length : (typeof recDialCountOf === "function" ? recDialCountOf(picks).all : picks.length)],
       ["parlays", "Parlays", typeof recParlayCount === "function" ? recParlayCount(board) : null],
     ];
   tabList.forEach(([id, label, count]) => {

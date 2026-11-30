@@ -261,27 +261,25 @@
 :is(.rec-board, #choice-result) .find-start button.desk-game { display: grid !important; width: 100% !important; min-height: 0 !important; margin: 0 0 10px !important; padding: 12px 14px !important; border: 1px solid rgba(61, 255, 110, 0.35) !important; border-radius: 12px !important; background: #041018 !important; box-shadow: none !important; color: #f4f7fb !important; font: inherit !important; text-align: left !important; text-transform: none !important; letter-spacing: normal !important; }
 :is(.rec-board, #choice-result) .find-start button.desk-game:hover { border-color: #3dff6e !important; }
 :is(.rec-board, #choice-result) .find-start button.desk-rec { margin: 0 0 12px !important; }
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="0"] button.desk-rec:not([data-rec-golden]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="1"] button.desk-rec:not([data-rec-golden]):not([data-rec-silver]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="2"] button.desk-rec:not([data-rec-metal]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="3"] button.desk-rec:not([data-rec-metal]):not([data-rec-close]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="0"] button.desk-rec[data-rec-hot],
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="1"] button.desk-rec[data-rec-hot],
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="2"] button.desk-rec[data-rec-hot],
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="3"] button.desk-rec[data-rec-hot],
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="4"] button.desk-rec:not([data-rec-hot]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="0"] .rec-parlay-card:not([data-rec-golden]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="1"] .rec-parlay-card:not([data-rec-golden]):not([data-rec-silver]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="2"] .rec-parlay-card:not([data-rec-metal]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="3"] .rec-parlay-card:not([data-rec-metal]):not([data-rec-close]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="4"] .rec-parlay-card:not([data-rec-hot]) { display: none !important; }
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="5"] button.desk-rec:not([data-rec-metal]):not([data-rec-close]):not([data-rec-hot]),
-:is(.rec-board, #choice-result) .find-start[data-rec-dial="5"] .rec-parlay-card:not([data-rec-metal]):not([data-rec-close]):not([data-rec-hot]) { display: none !important; }
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="0"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]),
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="1"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]):not([data-rec-rank="1"]),
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="2"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]),
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="3"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]),
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="4"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]):not([data-rec-rank="4"]),
+:is(.rec-board, #choice-result) .find-start:not([data-rec-hit])[data-rec-dial="5"] :is(button.desk-rec, .rec-parlay-card):not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]):not([data-rec-rank="4"]):not([data-rec-rank="5"]) { display: none !important; }
+:is(.rec-board, #choice-result) .find-start[data-rec-hit="70"] :is(button.desk-rec, .rec-parlay-card):not([data-style-hit="70"]),
+:is(.rec-board, #choice-result) .find-start[data-rec-hit="60"] :is(button.desk-rec, .rec-parlay-card):not([data-style-hit="70"]):not([data-style-hit="60"]) { display: none !important; }
 .find-start .find-start-recs { display: flex; flex-direction: column; gap: 0; }
 .find-start .find-start-recs-more { margin: 0.2rem 0 0.8rem; }
 :is(.rec-board, #choice-result, #desk-games) button.rec-dial-next { width: fit-content !important; min-height: 0 !important; margin: 0.35rem 0 0.9rem !important; padding: 0.35rem 0.95rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; cursor: pointer; }
 :is(.rec-board, #choice-result, #desk-games) button.rec-dial-next:hover { background: rgba(61, 255, 110, 0.12) !important; }
 button.rec-dial-next[hidden] { display: none !important; }
+.rec-dial-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+.rec-hit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.45rem; }
+.rec-hit > i { color: #9fb3c8; font: 800 13px Outfit, system-ui, sans-serif; font-style: normal; letter-spacing: 0.04em; text-transform: uppercase; }
+:is(.rec-board, #choice-result, #desk-games) .rec-hit > button { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.28rem 0.6rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; cursor: pointer; }
+:is(.rec-board, #choice-result, #desk-games) .rec-hit > button.on { background: #3dff6e !important; color: #04140c !important; }
+:is(.find-start, #desk-games)[data-rec-hit] .rec-dial { opacity: 0.4; pointer-events: none; }
 .find-start .rec-dial,
 #desk-games .rec-dial {
   display: inline-flex;

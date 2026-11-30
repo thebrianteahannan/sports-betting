@@ -98,16 +98,14 @@ body.home-games-on #who { top: var(--home-games-top); right: 16px; bottom: auto;
 :is(#desk-games, #rec-page, .find-start) .desk-rec-silver { border-color: #d5deea !important; box-shadow: 0 0 0 1px rgba(213, 222, 234, 0.35); }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-bronze { border-color: #d0894f !important; box-shadow: 0 0 0 1px rgba(208, 137, 79, 0.35); }
 /* Dial filters in place — never rebuild the list while the thumb moves. */
-:is(#desk-games, .find-start)[data-rec-dial="0"] .desk-rec:not([data-rec-golden]) { display: none !important; }
-:is(#desk-games, .find-start)[data-rec-dial="1"] .desk-rec:not([data-rec-golden]):not([data-rec-silver]) { display: none !important; }
-:is(#desk-games, .find-start)[data-rec-dial="2"] .desk-rec:not([data-rec-metal]) { display: none !important; }
-:is(#desk-games, .find-start)[data-rec-dial="3"] .desk-rec:not([data-rec-metal]):not([data-rec-close]) { display: none !important; }
-:is(#desk-games, .find-start)[data-rec-dial="0"] .desk-rec[data-rec-hot],
-:is(#desk-games, .find-start)[data-rec-dial="1"] .desk-rec[data-rec-hot],
-:is(#desk-games, .find-start)[data-rec-dial="2"] .desk-rec[data-rec-hot],
-:is(#desk-games, .find-start)[data-rec-dial="3"] .desk-rec[data-rec-hot],
-:is(#desk-games, .find-start)[data-rec-dial="4"] .desk-rec:not([data-rec-hot]) { display: none !important; }
-:is(#desk-games, .find-start)[data-rec-dial="5"] .desk-rec:not([data-rec-metal]):not([data-rec-close]):not([data-rec-hot]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="0"] .desk-rec:not([data-rec-rank="0"]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="1"] .desk-rec:not([data-rec-rank="0"]):not([data-rec-rank="1"]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="2"] .desk-rec:not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="3"] .desk-rec:not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="4"] .desk-rec:not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]):not([data-rec-rank="4"]) { display: none !important; }
+:is(#desk-games, .find-start):not([data-rec-hit])[data-rec-dial="5"] .desk-rec:not([data-rec-rank="0"]):not([data-rec-rank="1"]):not([data-rec-rank="2"]):not([data-rec-rank="3"]):not([data-rec-rank="4"]):not([data-rec-rank="5"]) { display: none !important; }
+:is(#desk-games, .find-start)[data-rec-hit="70"] .desk-rec:not([data-style-hit="70"]),
+:is(#desk-games, .find-start)[data-rec-hit="60"] .desk-rec:not([data-style-hit="70"]):not([data-style-hit="60"]) { display: none !important; }
 :is(#desk-games, .find-start) .rec-dial-empty[hidden] { display: none !important; }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-golden-tag,
 :is(#desk-games, #rec-page, .find-start) .desk-rec-silver-tag,

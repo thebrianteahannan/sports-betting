@@ -224,7 +224,7 @@ function tagStackPays(pick) {
 
 function tagStackSay(pick) {
   const row = tagStackOf(pick);
-  if (!row || !row.all || !row.all.n) return null;
+  if (!row || !row.all || row.all.n < TAG_ENOUGH) return null;
   const sport = tagStackSport(pick);
   const cash = row.all.cash;
   const tone = cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat";
