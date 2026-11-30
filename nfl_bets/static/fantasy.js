@@ -1091,14 +1091,18 @@ window.fantasyGo = function fantasyGo() { paintFantasy(); return true; };
 
 function fantasyFromUrl() {
   if (location.pathname !== "/fantasy") return;
-  const open = (n) => {
-    if (document.body.classList.contains("needs-member") || !document.getElementById("desk")) {
-      if (n < 40) setTimeout(() => open(n + 1), 200);
-      return;
-    }
-    paintFantasy();
+  const born = Date.now();
+  const open = () => {
+    if (location.pathname !== "/fantasy") return;
+    const shown = document.querySelector('.rec-board[data-page="fantasy"]');
+    if (shown && shown.isConnected) return;
+    const desk = document.getElementById("desk");
+    if (desk && !document.body.classList.contains("needs-member") && window.goFull) paintFantasy();
+    const live = document.querySelector('.rec-board[data-page="fantasy"]');
+    if (live && live.isConnected) return;
+    if (Date.now() - born < 30000) setTimeout(open, 200);
   };
-  setTimeout(() => open(0), 200);
+  setTimeout(open, 200);
 }
 fantasyFromUrl();
 

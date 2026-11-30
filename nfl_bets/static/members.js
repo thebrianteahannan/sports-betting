@@ -253,6 +253,7 @@ async function bootMember() {
     return;
   }
   if (window.startDesk) window.startDesk();
+  if (location.pathname === "/fantasy" && window.fantasyGo) fantasyGo();
   if (new URLSearchParams(location.search).get("go") === "profile") { history.replaceState(null, "", "/"); setTimeout(() => { const me = document.getElementById("member-profile"); if (me) me.click(); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("desk-going"))); }, 600); }
 }
 
