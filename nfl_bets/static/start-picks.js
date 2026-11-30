@@ -495,6 +495,12 @@ function startOnRecPage() {
   return !!(board && board.dataset.page === "rec");
 }
 
+function startRecUp(pick) {
+  if (typeof tagStackPays !== "function") return true;
+  if (tagStackPays(pick)) return true;
+  return typeof edgeStyleMatch === "function" && !!edgeStyleMatch(pick);
+}
+
 function startRecPool(games, opts) {
   if (startOnRecPage() && typeof tagStackPayReady === "function" && !tagStackPayReady()) {
     if (typeof tagStackPayLoad === "function") tagStackPayLoad();
@@ -517,7 +523,7 @@ function startRecPool(games, opts) {
     if (!startGameOk(pick.match)) return;
     if (!startKindOk(pick)) return;
     if (startFavOnly && !startFavGame(pick.match)) return;
-    if (startOnRecPage() && typeof tagStackPays === "function" && !tagStackPays(pick)) { held += 1; return; }
+    if (startOnRecPage() && !startRecUp(pick)) { held += 1; return; }
     seen.add(key);
     picks.push(pick);
   };
@@ -592,7 +598,7 @@ function startRecFeed(board, box, root) {
   if (pool.status === "loading") return { recs: [...recs, Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "Looking up the picks." })], picks: [], all: [] };
   if (pool.status === "tonight") return { recs: [...recs, typeof homeWeekNote === "function" ? homeWeekNote(box, pool.league || "") : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "No picks tonight." })], picks: [], all: [] };
   if (pool.status === "empty" || !pool.picks.length) {
-    const heldSay = pool.league ? `No ${pool.league} picks are on a tag that's up.` : "None of these picks are on a tag that's up.";
+    const heldSay = pool.league ? `No ${pool.league} picks are on a tag or a style that's still up.` : "None of these picks are on a tag or a style that's still up.";
     const say = pool.held
       ? Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: heldSay })
       : pool.league

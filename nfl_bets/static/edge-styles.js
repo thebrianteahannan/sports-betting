@@ -211,6 +211,68 @@ function edgeStyleSay(pick) {
   };
 }
 
+const EDGE_BET = {
+  "Anytime TD": "an anytime touchdown",
+  "Passing + rushing yards": "passing and rushing yards",
+  "Passing TDs": "passing touchdowns",
+  "Passing yards": "passing yards",
+  "Rushing + receiving yards": "rushing and receiving yards",
+  "Rushing yards": "rushing yards",
+  "Rushing attempts": "rushing attempts",
+  "Receiving yards": "receiving yards",
+  Receptions: "receptions",
+  Threes: "threes",
+  "Pts + reb + ast": "points, rebounds, and assists",
+  Points: "points",
+  Rebounds: "rebounds",
+  Assists: "assists",
+  Shots: "shots",
+  Goals: "goals",
+  Saves: "saves",
+  Moneyline: "the moneyline",
+  Spread: "the spread",
+  Total: "the game total",
+};
+
+function edgeStyleHead(name) {
+  const bits = String(name || "").split(" · ");
+  const head = bits[0] || "";
+  const sport = head.split(" ")[0] || "";
+  let market = head.slice(sport.length).trim();
+  let side = "";
+  if (/\sOver$/.test(market)) { side = "Over"; market = market.slice(0, -5).trim(); }
+  else if (/\sUnder$/.test(market)) { side = "Under"; market = market.slice(0, -6).trim(); }
+  return { sport, market, side, tags: bits.slice(1) };
+}
+
+function edgeStyleBetLine(market, side) {
+  const say = EDGE_BET[market] || String(market || "").toLowerCase();
+  const team = market === "Moneyline" || market === "Spread" || market === "Total";
+  if (market === "Anytime TD" && !side) return "The bet is an anytime touchdown.";
+  if (side === "Over") return `The bet is over the ${say} line.`;
+  if (side === "Under") return `The bet is under the ${say} line.`;
+  if (team) return `The bet is ${say}.`;
+  return `The bet is on ${say}.`;
+}
+
+function edgeStyleTagLine(tag, sport) {
+  if (typeof tagStackLine !== "function") return "";
+  return tagStackLine(`${tag} - ${sport}`) || tagStackLine(tag);
+}
+
+function edgeStyleNote(name, escHtml) {
+  const { sport, market, side, tags } = edgeStyleHead(name);
+  const parts = [];
+  if (market) parts.push({ label: [market, side].filter(Boolean).join(" "), line: edgeStyleBetLine(market, side) });
+  tags.forEach((tag) => {
+    const line = edgeStyleTagLine(tag, sport);
+    if (line) parts.push({ label: tag, line });
+  });
+  if (!parts.length) return "";
+  if (parts.length === 1) return escHtml(parts[0].line);
+  return parts.map((part) => `<span><b>${escHtml(part.label)}.</b> ${escHtml(part.line)}</span>`).join("");
+}
+
 function edgeStyleHtml(history) {
   const rows = [...(history && history.length ? edgeStyleFill(history) : edgeStyleBook || new Map()).values()];
   if (!rows.length) return "";
@@ -219,7 +281,9 @@ function edgeStyleHtml(history) {
     const hit = Math.round((100 * book.all.won) / book.all.n);
     const price = Math.round((100 * book.all.need) / book.all.n);
     const bets = `${book.all.n} bet${book.all.n === 1 ? "" : "s"}`;
-    return `<li class="up"><b>${escHtml(book.name)}</b><span class="up"><b>${escHtml(edgeStyleMoney(book.all.cash))}</b> <i>${escHtml(`${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`)}</i></span></li>`;
+    const note = edgeStyleNote(book.name, escHtml);
+    const rowHtml = `<b>${escHtml(book.name)}</b><span class="up"><b>${escHtml(edgeStyleMoney(book.all.cash))}</b> <i>${escHtml(`${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`)}</i></span>`;
+    return `<li class="up"><details><summary>${rowHtml}</summary>${note ? `<p class="tag-stack-say">${note}</p>` : ""}</details></li>`;
   }).join("");
   return `<section class="tag-stacks edge-styles"><h3>Styles that are still up</h3><ul>${items}</ul></section>`;
 }
@@ -232,5 +296,5 @@ edgeStyleRoot.edgeStyleSearch = edgeStyleSearch;
 edgeStyleRoot.edgeStyleShown = edgeStyleShown;
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { edgeStyleSearch, edgeStyleShown, edgeStyleFamily, edgeStyleNames, edgeStyleFill, edgeStyleMatch, edgeStyleSay };
+  module.exports = { edgeStyleSearch, edgeStyleShown, edgeStyleFamily, edgeStyleNames, edgeStyleFill, edgeStyleMatch, edgeStyleSay, edgeStyleNote };
 }
