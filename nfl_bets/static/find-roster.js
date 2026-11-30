@@ -142,6 +142,14 @@ function rosterPlus(button, person) {
     }
     window.saveGone = false;
     window.saveShut = false;
+    const playing = plus.closest(".find-match");
+    if (playing) {
+      const posted = ((person.bets || []).find((bet) => bet.match) || {}).match || playing.dataset.parlayMatch || "";
+      if (typeof parlayGameHold === "function") parlayGameHold(posted);
+      if (typeof paintParlay === "function") paintParlay();
+      if (typeof parlayGameRelease === "function") parlayGameRelease();
+      return;
+    }
     if (typeof birdMenu === "function") birdMenu("manage");
     const id = row && row.id;
     if (!id) return;

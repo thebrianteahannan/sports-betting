@@ -699,6 +699,8 @@ function profileBetPut(hit, fresh) {
     closePlayerPop();
     return false;
   }
+  const inGame = !!(document.querySelector("#desk-glass-in .find-teams .find-match"));
+  if (inGame && typeof parlayGameHold === "function") parlayGameHold(hit.bet.match);
   if (typeof legSwapAdd === "function") legSwapAdd(hit.person, hit.bet);
   else {
     parlayLeg.set(parlayKey(hit.bet), hit.bet);
@@ -706,8 +708,9 @@ function profileBetPut(hit, fresh) {
     if (hit.person && hit.person.kind === "player" && !parlayPick.has(hit.person.key) && parlayPick.size < 8) parlayPick.set(hit.person.key, hit.person);
     if (typeof paintParlay === "function") paintParlay();
   }
+  if (inGame && typeof parlayGameRelease === "function") parlayGameRelease();
   closePlayerPop();
-  parlayOpenTray();
+  if (!inGame) parlayOpenTray();
   return true;
 }
 

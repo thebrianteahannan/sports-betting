@@ -420,7 +420,9 @@ function scriptPickPut(hit, fresh) {
   if (fresh && parlayLeg.size && typeof saveNew === "function") saveNew();
   if (parlayLeg.has(parlayKey(hit.bet)) || parlayLeg.size >= 8) return;
   if (typeof betFromSay === "function") betFromSay("Game script", fresh);
+  if (typeof parlayGameHold === "function") parlayGameHold(hit.bet.match);
   if (typeof legSwapAdd === "function") legSwapAdd(hit.person, hit.bet);
+  if (typeof parlayGameRelease === "function") parlayGameRelease();
 }
 
 function scriptPickAsk(row, hit) {
