@@ -228,7 +228,8 @@ function legSwapCatKey(person, bet) {
 
 function legSwapCatSay(person, bet) {
   const raw = String(legSwapStat(person, bet) || "").replace(/\bn\+\b/g, "").trim();
-  return raw.replace(/\b\w/g, (c) => c.toUpperCase()) || "Prop";
+  if (raw === "player to record a n+ yard reception") return "Long reception";
+  return raw.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bTds\b/g, "TDs") || "Prop";
 }
 
 function legSwapRoster() {
@@ -333,6 +334,42 @@ function legCatLines(key, mode, cat) {
   return rows.sort((a, b) => num(a.bet) - num(b.bet) || /\bunder\b/i.test(a.bet.label || "") - /\bunder\b/i.test(b.bet.label || ""));
 }
 
+function legUsualNorm(stat) {
+  return String(stat || "").toLowerCase().replace(/\byards\b/g, "yds").replace(/\s+/g, " ").trim();
+}
+
+function legUsualOrder(person) {
+  const sport = String(((person.bets || []).find((bet) => bet.sport) || {}).sport || person.sport || "").toUpperCase();
+  const pos = String((person && person.pos) || (typeof quickAddPersonPos === "function" ? quickAddPersonPos(person) : "") || "").toUpperCase();
+  if (/NHL|HOCKEY/.test(sport)) return pos === "G" ? ["saves", "goals against"] : ["shots on goal", "shots", "goals", "assists", "points", "anytime goal scorer"];
+  if (/NBA|NCAAB|WNBA|BASKET/.test(sport)) return ["points", "rebounds", "assists", "threes", "pts + reb + ast"];
+  if (pos === "QB") return ["passing tds", "passing yds", "touchdowns", "rushing yds", "passing + rushing yds"];
+  if (pos === "RB" || pos === "FB") return ["rushing yds", "touchdowns", "receptions", "receiving yds", "rushing attempts", "rushing + receiving yds"];
+  if (pos === "WR" || pos === "TE") return ["receptions", "receiving yds", "touchdowns", "player to record a n+ yard reception", "rushing yds"];
+  if (pos === "K" || pos === "PK") return ["kicking points", "field goals made", "extra points made"];
+  if (/^(LB|ILB|OLB|MLB|DT|DE|DL|NT|EDGE|CB|S|FS|SS|DB)$/.test(pos)) return ["player to record a sack", "tackles"];
+  return ["touchdowns", "receiving yds", "receptions", "rushing yds", "passing yds"];
+}
+
+function legUsualSide(stat) {
+  const text = legUsualNorm(stat);
+  return /\b(1st|2nd|3rd|4th)\s+(qtr|quarter|half)\b/.test(text) || /^(anytime|any time)\s/.test(text) || /^(1st|first|last|second|third|most)\b/.test(text);
+}
+
+function legUsualFind(key, mode) {
+  const rows = legCatFind(key, mode);
+  if (!rows.length) return [];
+  const person = rows[0].person;
+  const order = legUsualOrder(person);
+  const rank = new Map(order.map((name, at) => [name, at]));
+  const sport = String(((person.bets || []).find((bet) => bet.sport) || {}).sport || person.sport || "").toUpperCase();
+  const foot = !/NBA|NCAAB|WNBA|NHL|HOCKEY|MLB/.test(sport);
+  const hit = (row) => rank.has(legUsualNorm(row.cat));
+  const ranked = rows.filter(hit).sort((a, b) => rank.get(legUsualNorm(a.cat)) - rank.get(legUsualNorm(b.cat)));
+  const rest = rows.filter((row) => !hit(row) && !(foot && legUsualSide(row.cat))).sort((a, b) => b.count - a.count || legSwapCatSay(a.person, a.bet).localeCompare(legSwapCatSay(b.person, b.bet)));
+  return ranked.concat(rest).slice(0, 5);
+}
+
 function legSwapBox(key, mode) {
   const box = document.createElement("div");
   box.className = "find-tray-swap";
@@ -340,7 +377,8 @@ function legSwapBox(key, mode) {
   const cats = mode === "who" || mode === "kind";
   const usedRec = !!(cats && legSwapRec);
   const recRows = usedRec ? legRecFind(key, mode) : null;
-  const drill = cats && !usedRec ? legSwapDrill.get(key) || "" : "";
+  const usual = !!(usedRec && recRows && !recRows.length);
+  const drill = cats && (!usedRec || usual) ? legSwapDrill.get(key) || "" : "";
   const top = document.createElement("div");
   top.className = "find-swap-top";
   const title = document.createElement("b");
@@ -391,7 +429,8 @@ function legSwapBox(key, mode) {
   }
   let rows, listMode = mode;
   if (cats && drill) { rows = legCatLines(key, mode, drill); listMode = "line"; }
-  else if (usedRec) { rows = recRows; listMode = "line"; }
+  else if (usedRec && !usual) { rows = recRows; listMode = "line"; }
+  else if (usual) { rows = legUsualFind(key, mode); listMode = "cat"; }
   else if (cats) { rows = legCatFind(key, mode); listMode = "cat"; }
   else rows = mode === "line" ? legLineFind(key) : legSwapFind(key);
   if ((mode === "kind" || mode === "line") && !legSwapPerson(key, mode) && !rows.some((row) => !row.now)) {

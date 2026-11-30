@@ -81,9 +81,7 @@ function paintCard(list, heading, person, bet) {
         const go = () => {
           const hit = profileStatBet(person, stat.label, stat.value);
           if (!hit) return;
-          const host = box.parentElement;
-          const acts = host && (host.querySelector(".find-profile-acts") || host.querySelector(".td-more-acts"));
-          if (typeof profileAskPut === "function" && acts) profileAskPut(acts, hit);
+          if (typeof profileAskPut === "function") profileAskPut(item, hit);
           else if (typeof profileBetPut === "function") profileBetPut(hit, false);
         };
         item.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); go(); });

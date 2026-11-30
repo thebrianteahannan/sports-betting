@@ -982,6 +982,11 @@
 :is(#find-profile-pop, .manage-search-keep) .find-card .find-log > span > b { display: block; margin: 0 0 0.12rem; color: #f4f7fb; font-size: 0.82rem; font-weight: 700; line-height: 1.2; }
 :is(#find-profile-pop, .manage-search-keep) .find-card .find-log > span > .find-swing { display: inline-block; margin: 0 0 0 0.25rem; vertical-align: 0.08em; white-space: nowrap; }
 .find-card .find-log > span.find-log-bet { cursor: pointer; border-radius: 8px; padding: 0.2rem 0.25rem; margin: -0.2rem -0.25rem; }
+.find-card .find-log > span.find-log-pick { background: rgba(61, 255, 110, 0.12); box-shadow: inset 0 0 0 1px #3dff6e; }
+.find-card .find-log > .desk-rec-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0.1rem 0 0.15rem; }
+.find-card .find-log > .desk-rec-ask i { color: #f4f7fb; font-size: 13px; font-style: normal; font-weight: 700; }
+.find-card .find-log > .desk-rec-ask [data-bet-go] { padding: 0.25rem 0.8rem; border: 1px solid #3dff6e; border-radius: 999px; background: #3dff6e; color: #04140c; font-size: 13px; font-weight: 800; cursor: pointer; }
+.find-card .find-log > .desk-rec-ask [data-bet-go="new"] { background: transparent; color: #3dff6e; }
 .find-card .find-log > span.find-log-bet:hover, .find-card .find-log > span.find-log-bet:focus { outline: none; background: rgba(61, 255, 110, 0.12); box-shadow: inset 0 0 0 1px rgba(61, 255, 110, 0.45); }
 .find-card .find-log > span.find-log-bet:hover > b, .find-card .find-log > span.find-log-bet:focus > b { color: #3dff6e; }
 @media (max-width: 699px) {

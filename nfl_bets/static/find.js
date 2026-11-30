@@ -719,12 +719,26 @@ function profileMarkAdded(acts) {
   acts.append(note);
 }
 
+function profileAskMark(root, acts) {
+  const box = root || (acts && acts.closest(".find-profile, .find-card, .td-more"));
+  if (box) box.querySelectorAll(".find-log-pick").forEach((node) => node.classList.remove("find-log-pick"));
+  if (acts && acts.classList.contains("find-log-bet")) acts.classList.add("find-log-pick");
+}
+
 function profileAskPut(acts, hit) {
   if (!acts || !hit) return;
-  const ask = acts.nextElementSibling && acts.nextElementSibling.classList.contains("desk-rec-ask") ? acts.nextElementSibling : null;
-  if (ask) { ask.remove(); return; }
+  const key = hit.bet && typeof parlayKey === "function" ? parlayKey(hit.bet) : "";
+  const mine = acts.nextElementSibling && acts.nextElementSibling.classList.contains("desk-rec-ask") ? acts.nextElementSibling : null;
+  const root = acts.closest(".find-profile, .find-card, .td-more") || acts.parentElement;
+  if (mine && mine.dataset.key === key) {
+    mine.remove();
+    profileAskMark(root, null);
+    return;
+  }
+  if (root) root.querySelectorAll(".desk-rec-ask").forEach((node) => { if (!node.closest(".find-tray-swap")) node.remove(); });
   const row = document.createElement("span");
   row.className = "desk-rec-ask";
+  if (key) row.dataset.key = key;
   row.innerHTML = `<i>You have a bet open.</i><span role="button" tabindex="0" data-bet-go="add">Add to this bet</span><span role="button" tabindex="0" data-bet-go="new">Start a new bet</span>`;
   row.addEventListener("click", (event) => {
     const go = event.target.closest("[data-bet-go]");
@@ -732,11 +746,13 @@ function profileAskPut(acts, hit) {
     event.preventDefault();
     event.stopPropagation();
     row.remove();
+    profileAskMark(root, null);
     const fresh = go.dataset.betGo === "new";
     if (!fresh && typeof parlayLeg !== "undefined" && !parlayLeg.size && typeof betCurrentOpen === "function") betCurrentOpen();
     if (profileBetPut(hit, fresh)) profileMarkAdded(acts);
   });
   acts.after(row);
+  profileAskMark(root, acts);
 }
 
 function profileTdBet(person, kind, tip) {
