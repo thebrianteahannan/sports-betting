@@ -288,45 +288,62 @@ function manageTurnMount() {
     });
   });
   document.querySelectorAll(".find-saved-acts").forEach((acts) => {
-    acts.querySelectorAll(".manage-turn, .manage-turn-stop, .manage-shift").forEach((node) => node.remove());
+    acts.querySelectorAll(".manage-shift-wrap").forEach((node) => node.remove());
     if (!canMake && !canBreak && !combining && !splitting) return;
+    const open = choosing || combining || splitting;
+    const wrap = document.createElement("span");
+    wrap.className = "manage-shift-wrap";
     const go = document.createElement("button");
     go.type = "button";
-    go.className = `find-saved-quick manage-turn${choosing || combining || splitting ? " on" : ""}`;
+    go.className = `find-saved-quick manage-turn${open ? " on" : ""}`;
     go.textContent = "Shift Legs";
-    go.setAttribute("aria-expanded", choosing || combining || splitting ? "true" : "false");
+    go.setAttribute("aria-expanded", open ? "true" : "false");
     go.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (choosing || combining || splitting) manageShiftStop();
+      if (open) manageShiftStop();
       else window.manageShiftOpen = true;
       manageTurnMount();
     });
-    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide"));
-    if (quick) quick.before(go);
-    else acts.append(go);
-    const extra = [];
-    if (choosing && canMake) extra.push(manageShiftButton("Make a parlay", () => {
-      window.manageShiftOpen = false;
-      window.manageSplitting = false;
-      window.manageCombining = true;
-      window.manageCombine = new Set();
-      manageTurnMount();
-    }));
-    if (choosing && canBreak) extra.push(manageShiftButton("Break a parlay", () => {
-      window.manageShiftOpen = false;
-      window.manageCombining = false;
-      window.manageCombine = new Set();
-      window.manageSplitting = true;
-      manageTurnMount();
-    }));
-    if (combining) {
-      const make = manageShiftButton("Make the parlay", () => manageTurnMake());
-      make.disabled = !ready;
-      make.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
-      extra.push(make);
+    wrap.append(go);
+    if (open) {
+      const menu = document.createElement("div");
+      menu.className = "manage-shift-menu";
+      if (canMake) {
+        const make = manageShiftButton("Make a parlay", () => {
+          if (combining) return;
+          window.manageShiftOpen = false;
+          window.manageSplitting = false;
+          window.manageCombining = true;
+          window.manageCombine = new Set();
+          manageTurnMount();
+        });
+        if (combining) make.classList.add("on");
+        menu.append(make);
+      }
+      if (canBreak) {
+        const split = manageShiftButton("Break a parlay", () => {
+          if (splitting) return;
+          window.manageShiftOpen = false;
+          window.manageCombining = false;
+          window.manageCombine = new Set();
+          window.manageSplitting = true;
+          manageTurnMount();
+        });
+        if (splitting) split.classList.add("on");
+        menu.append(split);
+      }
+      if (combining) {
+        const done = manageShiftButton("Make the parlay", () => manageTurnMake());
+        done.disabled = !ready;
+        done.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
+        menu.append(done);
+      }
+      wrap.append(menu);
     }
-    extra.reduce((after, button) => { after.after(button); return button; }, go);
+    const quick = [...acts.querySelectorAll(".find-saved-quick")].find((button) => !button.classList.contains("find-saved-hide"));
+    if (quick) quick.before(wrap);
+    else acts.append(wrap);
   });
 }
 

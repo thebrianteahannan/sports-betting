@@ -401,7 +401,7 @@
 .rec-board .find-saved.find-saved-slim > p.find-say > .find-saved-title,
 .rec-board .find-saved.find-saved-slim > p.find-say > .find-saved-pay,
 .rec-board .find-saved.find-saved-slim > p.find-say > .find-saved-new,
-.rec-board .find-saved.find-saved-slim > p.find-say > .find-saved-acts > :not(.find-fold, .find-saved-manage, .find-saved-quick),
+.rec-board .find-saved.find-saved-slim > p.find-say > .find-saved-acts > :not(.find-fold, .find-saved-manage, .find-saved-quick, .manage-shift-wrap),
 .rec-board .find-saved.find-saved-slim > p.find-say > button.chat-send,
 .rec-board .find-saved.find-saved-slim > p.find-say > button.share-bet,
 .rec-board .find-saved.find-saved-slim > p.find-say > button.find-close { display: none !important; }

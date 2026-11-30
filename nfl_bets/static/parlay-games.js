@@ -105,13 +105,13 @@ function parlayGameExpand(want) {
   const teams = board && board.querySelector(":scope > .find-teams");
   if (!teams || !teams.dataset.parlayGames || !want) return;
   let opened = null;
+  window.parlayGameWatch = want;
   teams.querySelectorAll(":scope > .find-match[data-parlay-match]").forEach((match) => {
     const on = parlayGameMatchOf(match) === want;
     parlayGameShut(match, !on);
     if (on) opened = match;
   });
   parlayGameFoldBet();
-  window.parlayGameWatch = want;
   if (!opened) return;
   // Wait for the slim THE BET bar, then park THE GAME header just under it.
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -155,10 +155,14 @@ function parlayGameSame(a, b) {
   return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
 }
 
+function parlayGameName(value) {
+  return typeof value === "string" ? value : "";
+}
+
 function parlayGameHold(matchName) {
   window.saveGone = false;
-  window.parlayGameHold = String(matchName || window.parlayGameWatch || "");
-  if (window.parlayGameHold) window.parlayGameWatch = window.parlayGameHold;
+  window.parlayGameKept = parlayGameName(matchName) || parlayGameName(window.parlayGameWatch);
+  if (window.parlayGameKept) window.parlayGameWatch = window.parlayGameKept;
 }
 
 function parlayGameApply(want) {
@@ -179,8 +183,8 @@ function parlayGameApply(want) {
 }
 
 function parlayGameRelease() {
-  const want = String(window.parlayGameHold || window.parlayGameWatch || "");
-  window.parlayGameHold = "";
+  const want = parlayGameName(window.parlayGameKept) || parlayGameName(window.parlayGameWatch);
+  window.parlayGameKept = "";
   if (!want) return;
   window.parlayGameWatch = want;
   parlayGameApply(want);
@@ -199,7 +203,7 @@ function parlayGamesPaint() {
   }
   const games = parlayGameList();
   const sig = games.map(parlayGameKey).join(";");
-  const held = String(window.parlayGameHold || window.parlayGameWatch || "");
+  const held = parlayGameName(window.parlayGameKept) || parlayGameName(window.parlayGameWatch);
   if (!sig) {
     if (teams.dataset.parlayGames) { teams.replaceChildren(); delete teams.dataset.parlayGames; delete teams.dataset.who; }
     return;
@@ -237,7 +241,7 @@ document.addEventListener("click", (event) => {
   const open = !match.classList.contains("find-game-shut");
   if (open) {
     window.parlayGameWatch = "";
-    window.parlayGameHold = "";
+    window.parlayGameKept = "";
     parlayGameShut(match, true);
   } else {
     parlayGameExpand(parlayGameMatchOf(match));

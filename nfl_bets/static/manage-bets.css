@@ -538,10 +538,18 @@
 .manage-board.manage-combining .manage-card.on-pick { box-shadow: inset 3px 0 0 #3dff6e !important; }
 .manage-board .manage-split { display: none !important; }
 .manage-board.manage-splitting .manage-split { display: inline-flex !important; grid-column: 1 / -1; justify-self: start; align-items: center; width: auto !important; min-height: 0 !important; height: auto !important; margin: 0.1rem 0 0.25rem 1.7rem !important; padding: 0.18rem 0.7rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 12px !important; font-weight: 800 !important; letter-spacing: 0 !important; line-height: 1.2 !important; text-transform: none !important; cursor: pointer; }
-.find-saved-acts .manage-turn.on { background: #3dff6e !important; color: #04140c !important; }
+#desk.tv-full #desk-glass .rec-board .find-saved button.manage-turn.on,
+.rec-board .find-saved button.manage-turn.on,
+#desk.tv-full #desk-glass .rec-board .find-saved .manage-shift-menu button.manage-shift.on,
+.rec-board .find-saved .manage-shift-menu button.manage-shift.on { background: #3dff6e !important; color: #04140c !important; }
+.find-saved-acts .manage-shift-wrap { position: relative; display: inline-flex; z-index: 60; }
+.find-saved > p.find-say:has(.manage-shift-menu) { position: relative; z-index: 60; }
+.find-saved-acts .manage-shift-menu { position: absolute; top: calc(100% + 0.35rem); right: 0; z-index: 60; display: flex; flex-direction: column; gap: 0.3rem; min-width: 11.5rem; margin: 0; padding: 0.4rem; border: 1px solid #3dff6e; border-radius: 12px; background: #020806; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72); }
+.find-saved-acts .manage-shift-menu .manage-shift { display: flex !important; width: 100% !important; justify-content: flex-start; white-space: nowrap; }
 .manage-board .manage-combine-pick { display: none; }
 .manage-board.manage-combining .find-chose .manage-combine-pick { display: inline-block; width: 1rem; height: 1rem; margin: 0 0.2rem 0 0; accent-color: #3dff6e; align-self: center; cursor: pointer; }
 .find-saved-acts .manage-turn:disabled,
+.find-saved-acts .manage-shift:disabled,
 .find-saved-acts .manage-combine-make:disabled { opacity: 0.45; cursor: default; }
 .manage-board .manage-add { flex: 1 0 100%; min-width: 0; margin: 0.35rem 0 0.15rem; }
 .manage-board .manage-add-leg { align-self: flex-start; }
