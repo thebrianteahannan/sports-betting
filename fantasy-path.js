@@ -231,8 +231,18 @@ function buildPath(teams, games, meId, spots, info) {
     : lock != null
       ? `${recordOf(me)}, ${where}. Win ${lock} of ${left}.`
       : `${recordOf(me)}, ${where}. Win out is not enough.`;
+  const brief = lock === 0
+    ? "In."
+    : lock != null
+      ? (lock === 1 ? "Win 1 to clinch." : `Win ${lock} to clinch.`)
+      : left === 0
+        ? "Out."
+        : soft != null
+          ? (soft === 1 ? "Win 1, then points." : `Win ${soft}, then points.`)
+          : "Win out is not enough.";
   return {
     summary,
+    brief,
     record: recordOf(me),
     place,
     teams: teams.length,
@@ -281,7 +291,8 @@ async function oneLeague(user, leagueId, week) {
     const cut = spots > 0 ? (spots === 1 ? " 1 team gets in." : ` ${spots} teams get in.`) : "";
     const call = made == null ? "The playoffs are on." : made ? "You made the playoffs." : "You missed the playoffs.";
     const verdict = made == null ? ` The playoffs started in week ${start}.` : made ? " You are in." : " You are out.";
-    return { summary: `${recordOf(me)}. ${call}`, lines: [`${finish}${cut}${verdict}`] };
+    const brief = made == null ? "" : made ? "In." : "Out.";
+    return { summary: `${recordOf(me)}. ${call}`, brief, lines: [`${finish}${cut}${verdict}`] };
   }
   const weeks = [];
   for (let at = week || start; at < start; at += 1) weeks.push(at);

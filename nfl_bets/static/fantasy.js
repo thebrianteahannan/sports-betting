@@ -21,7 +21,7 @@ function fantasyMatchApply(next) {
   document.querySelectorAll(".fantasy-board").forEach((board) => { board.dataset.matchZoom = String(fantasyMatchZoom); });
   try { localStorage.setItem("fantasyMatchZoom", String(fantasyMatchZoom)); } catch (error) {}
   if (fantasyMatchZoom > 0) fantasyAskMatchups();
-  if (fantasyMatchZoom >= FANTASY_MATCH_MAX) fantasyPathWarm();
+  if (fantasyMatchZoom >= FANTASY_MATCH_MAX - 1) fantasyPathWarm();
 }
 
 const FANTASY_ZOOM_MAX = 2;
@@ -252,6 +252,7 @@ function fantasyPathFill(leagueId) {
   const path = fantasyPaths[leagueId];
   if (!path) return;
   document.querySelectorAll(`.fantasy-path[data-league="${leagueId}"]`).forEach((box) => fantasyPathApply(box, path));
+  document.querySelectorAll(`button.fantasy-league[data-league="${leagueId}"] .league-brief`).forEach((node) => { node.textContent = path.brief || ""; });
 }
 
 function fantasyPathLoad(leagueId) {
@@ -270,7 +271,7 @@ function fantasyPathLoad(leagueId) {
 }
 
 function fantasyPathWarm() {
-  if (fantasyMatchZoom < FANTASY_MATCH_MAX) return;
+  if (fantasyMatchZoom < FANTASY_MATCH_MAX - 1) return;
   document.querySelectorAll(".fantasy-leagues .fantasy-path[data-league]").forEach((box) => fantasyPathLoad(box.dataset.league));
 }
 
@@ -622,7 +623,7 @@ function fantasyLeaguePicker(board) {
     const tagHtml = tags
       ? `<span class="league-tags">${tags.map((tag) => `<i class="league-tag ${fantasyEsc(tag.id)}">${fantasyEsc(tag.label)}</i>`).join("") || `<i class="league-tag ok">All set</i>`}</span>`
       : "";
-    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}`;
+    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}<em class="league-brief"></em>`;
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";
@@ -630,6 +631,7 @@ function fantasyLeaguePicker(board) {
     box.append(card);
   });
   fantasyPathWarm();
+  fantasyState.leagues.forEach((league) => fantasyPathFill(league.league_id));
   const again = document.createElement("button");
   again.type = "button";
   again.className = "fantasy-back";

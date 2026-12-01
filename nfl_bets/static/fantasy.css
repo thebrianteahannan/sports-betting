@@ -295,6 +295,15 @@
 .fantasy-board .league-win,
 .fantasy-board .league-record { color: #f4f7fb; font-style: normal; }
 .fantasy-board .league-playoff { color: #e7c15a; font-style: normal; }
+.fantasy-board .league-brief { display: none; }
+.fantasy-board[data-match-zoom="3"] .league-brief:not(:empty) {
+  display: block;
+  flex: 1 0 100%;
+  color: #e7c15a;
+  font-style: normal;
+  font-weight: 750;
+  font-size: 13px;
+}
 .fantasy-board .league-who { color: #d5deea; font-style: normal; }
 
 .fantasy-board[data-match-zoom="1"] .league-proj,
