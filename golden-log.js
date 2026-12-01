@@ -90,7 +90,7 @@ function snap(pick) {
 }
 
 async function load(force) {
-  if (!force && book && Date.now() - bookAt < 60000) return book;
+  if (!force && book && Date.now() - bookAt < 10 * 60000) return book;
   const rows = await kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,v`);
   book = new Map();
   (rows || []).forEach((row) => { if (row && row.v && row.v.id) book.set(row.v.id, row.v); });
@@ -105,7 +105,7 @@ async function save(row) {
 }
 
 async function retireOpen() {
-  const have = await load(true);
+  const have = await load();
   for (const row of [...have.values()]) {
     if (row.result || ticketOk(row, placeOf(row))) continue;
     const k = KEY + encodeURIComponent(row.id);
@@ -118,7 +118,7 @@ async function retireOpen() {
 async function note(pick, place) {
   if (!pick || !pick.label || !pick.match) return;
   const spot = place === "silver" || place === "bronze" ? place : "golden";
-  const have = await load(true);
+  const have = await load();
   const day = dayKey(pick.kickoff || Date.now());
   if ([...have.values()].some((row) => placeOf(row) === spot && dayKey(row.kickoff || row.markedAt) === day && (row.result || ticketOk(row, spot)))) return;
   if (!ticketOk(pick, spot)) return;
@@ -170,7 +170,7 @@ async function choose(ranked) {
 }
 
 async function settle() {
-  const have = await load(true);
+  const have = await load();
   const due = [...have.values()].filter((row) => Date.now() - Date.parse(row.kickoff) > 2 * 3600000 && (!row.result || (row.result === "void" && row.got == null && !row.voidKept))).slice(0, 6);
   if (!due.length) return;
   const { gradeSaved } = require("./live-grade");

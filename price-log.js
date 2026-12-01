@@ -202,10 +202,14 @@ async function write(game, rows, at) {
   const { kv } = require("./live-recs");
   if (Number.isFinite(kick) && now - kick > WEEK) {
     await kv(`?k=eq.${encodeURIComponent(KEY + id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
+    books = books.filter((item) => String(item.id || "") !== id);
     return;
   }
-  const found = await kv(`?k=eq.${encodeURIComponent(KEY + id)}&select=v`);
-  const saved = found && found[0] && found[0].v;
+  let saved = books.find((item) => String(item.id || "") === id) || null;
+  if (!saved) {
+    const found = await kv(`?k=eq.${encodeURIComponent(KEY + id)}&select=v`);
+    saved = found && found[0] && found[0].v;
+  }
   const made = apply(saved, game, rows, now);
   holdOne(made.book);
   if (!made.dirty) return;
@@ -228,6 +232,7 @@ async function seed(board) {
   for (const game of games) {
     const id = String(game.id);
     if (seeded.has(id) || n >= 8) continue;
+    if (books.some((item) => String(item.id || "") === id)) { seeded.add(id); continue; }
     const have = await kv(`?k=eq.${encodeURIComponent(KEY + id)}&select=k`);
     if (have && have.length) { seeded.add(id); continue; }
     const found = await kv(`?k=eq.${encodeURIComponent(`bets/props/${id}`)}&select=v`);
@@ -242,24 +247,23 @@ async function seed(board) {
 
 async function prune() {
   const { kv } = require("./live-recs");
-  const rows = await kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,v`);
-  hold(rows);
   const now = Date.now();
-  for (const row of rows || []) {
-    const kick = Date.parse(row && row.v && row.v.kickoff || "");
-    const at = Number(row && row.v && row.v.at);
+  const keep = [];
+  for (const game of books) {
+    const kick = Date.parse(game && game.kickoff || "");
+    const at = Number(game && game.at);
     const old = (Number.isFinite(kick) && now - kick > WEEK) || (!Number.isFinite(kick) && Number.isFinite(at) && now - at > WEEK);
-    if (!old || !row.k) continue;
-    books = books.filter((game) => game !== row.v);
-    await kv(`?k=eq.${encodeURIComponent(row.k)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
+    if (!old || !game.id) { keep.push(game); continue; }
+    await kv(`?k=eq.${encodeURIComponent(KEY + game.id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
   }
+  books = keep;
 }
 
 async function movers() {
-  const { kv, recsList } = require("./live-recs");
+  const { recsList } = require("./live-recs");
+  if (!books.length) await prime();
   const picks = await recsList().catch(() => []);
-  const rows = await kv(`?k=like.${encodeURIComponent(KEY)}*&select=v`);
-  hold(rows);
+  const rows = books.map((game) => ({ v: game }));
   const now = Date.now();
   const bag = [];
   let tracked = 0;

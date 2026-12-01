@@ -5,6 +5,7 @@ const KEY = "bets/live-recs/";
 const SKIP = /under|quarter|qtr|half|each|most|touchdown|1st|first|minutes|double|triple/i;
 let recs = {};
 let warmAt = 0, pullAt = 0, pulling = null, warming = false;
+const PULL_MS = 30 * 60 * 1000;
 
 async function kv(query, options = {}) {
   const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/$/, ""), key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -16,20 +17,36 @@ async function kv(query, options = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+function slim(row) {
+  if (!row || !row.story) return row;
+  const { story, ...rest } = row;
+  return rest;
+}
+
 function pull() {
-  if (Date.now() - pullAt < 60000) return pulling || Promise.resolve();
+  if (Date.now() - pullAt < PULL_MS) return pulling || Promise.resolve();
   pullAt = Date.now();
   pulling = kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,v`).then((rows) => {
     const fresh = {};
-    (rows || []).forEach((row) => { if (row && row.v && row.v.match) fresh[`${row.v.match}|${row.v.kickoff}`] = row.v; });
+    (rows || []).forEach((row) => {
+      if (!row || !row.v || !row.v.match) return;
+      const key = `${row.v.match}|${row.v.kickoff}`;
+      const got = row.v;
+      if (got.story && row.k) kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: row.k, v: slim(got) } }).catch((error) => console.error("live recs slim failed:", error));
+      const local = recs[key];
+      if (local && local.story && !got.story) got.story = local.story;
+      fresh[key] = local && local.at > got.at ? local : got;
+    });
     Object.keys(recs).forEach((key) => { if (!fresh[key] || recs[key].at > fresh[key].at) fresh[key] = recs[key]; });
     recs = fresh;
-  }).catch((error) => { pullAt = 0; console.error("live recs load failed:", error); });
+  }).catch((error) => { pullAt = Date.now() - PULL_MS + 5 * 60 * 1000; console.error("live recs load failed:", error); });
   return pulling;
 }
 
 function save(key) {
-  kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: KEY + key, v: recs[key] } }).catch((error) => console.error("live recs save failed:", error));
+  const row = recs[key];
+  if (!row) return;
+  kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: KEY + key, v: slim(row) } }).catch((error) => console.error("live recs save failed:", error));
 }
 
 function prune() {

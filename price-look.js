@@ -132,13 +132,9 @@ async function booksLine(label, match, market, sport) {
 }
 
 async function gameOf(match) {
-  const saved = BAG.get("logs");
-  if (!saved || Date.now() - saved.at >= 2 * 60 * 1000) {
-    const { kv } = require("./live-recs");
-    const rows = await kv(`?k=like.${encodeURIComponent("bets/price-log/")}*&select=v`);
-    BAG.set("logs", { at: Date.now(), rows: (rows || []).map((row) => row.v).filter(Boolean) });
-  }
-  return (BAG.get("logs").rows || []).find((game) => game && game.match === match) || null;
+  const logs = require("./price-log");
+  if (!logs.logged().length) await logs.prime();
+  return logs.logged().find((game) => game && game.match === match) || null;
 }
 
 function movedRows(game, fromAt) {

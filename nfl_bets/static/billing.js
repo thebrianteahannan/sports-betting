@@ -2,15 +2,6 @@
 const BILLING_PLANS = [
   { id: "pro", name: "VIP Pass", price: "$19.99 a month" },
 ];
-const VIP_LINE = "The parrot picks. You watch it land. You still place the bet.";
-const VIP_OFFER = [
-  "Today's card and this week's, with the price and what $5 wins.",
-  "A live count on each leg while the game is on.",
-  "Build a bet, or change a prop when you picked the wrong one.",
-  "The wins, the losses, and every ticket still open.",
-  "Send a bet to a friend, or read the one they send back.",
-];
-
 function billingKey(member) {
   if (!member || member.plan !== "pro") return "";
   return "pro";
@@ -34,11 +25,12 @@ function paintBilling(member) {
   else if (member.board === false) line.textContent = "Your free trial is over. Get the VIP Pass to keep the board.";
   else line.textContent = "Free membership. The board is open.";
   const manage = member.billing ? `<button type="button" id="billing-manage">Manage billing</button>` : "";
-  const offer = `<div class="vip-offer"><p>${esc(VIP_LINE)}</p><ul>${VIP_OFFER.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></div>`;
-  box.innerHTML = BILLING_PLANS.map((plan) => {
+  const plans = member.admin && !key ? "" : BILLING_PLANS.map((plan) => {
     const on = plan.id === key;
     return `<button type="button" data-plan="${plan.id}"${on ? " disabled" : ""}><b>${esc(plan.name)}</b> · ${esc(plan.price)}</button>`;
-  }).join("") + manage + offer;
+  }).join("");
+  box.innerHTML = plans + manage;
+  box.hidden = !box.innerHTML.trim();
 }
 
 async function openBilling(path, body) {

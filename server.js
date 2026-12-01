@@ -88,9 +88,13 @@ async function sb(pathname, options = {}) {
 const kvCache = new Map();
 const KV_TTL_MS = 60 * 1000;
 
+function kvTtl(key) {
+  return key === "bets/archive.json" ? 60 * 60 * 1000 : KV_TTL_MS;
+}
+
 async function readKey(key) {
   const hit = kvCache.get(key);
-  if (hit && Date.now() - hit.at < KV_TTL_MS) return hit.value;
+  if (hit && Date.now() - hit.at < kvTtl(key)) return hit.value;
   const rows = await sb("kv?k=eq." + encodeURIComponent(key) + "&select=v");
   const value = Array.isArray(rows) && rows[0] ? rows[0].v : null;
   kvCache.set(key, { at: Date.now(), value });

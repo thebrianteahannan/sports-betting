@@ -73,13 +73,43 @@ function favTeamsOpen(done) {
   if (!favLogos) fetch("/api/logos").then((reply) => reply.json()).then((data) => { favLogos = data || {}; if (box.isConnected) paint(); }).catch((error) => { favLogos = {}; console.log("[fav-teams] could not load logos", error); });
 }
 
+function favLogoMark(team) {
+  const img = document.createElement("img");
+  img.alt = "";
+  const dark = team.replace("/500/", "/500-dark/");
+  img.src = dark || team;
+  if (dark && dark !== team) img.addEventListener("error", () => { img.src = team; }, { once: true });
+  return img;
+}
+
 function favTeamsProfile() {
   const spot = document.getElementById("call-teams");
   if (!spot) return;
+  const teams = window.memberTeams || [];
+  const mark = `${teams.join("~")}|${favLogos ? 1 : 0}`;
+  if (spot.dataset.mark === mark) return;
+  spot.dataset.mark = mark;
+  spot.replaceChildren();
+  if (!teams.length) { spot.textContent = "No teams picked yet."; return; }
   const leagues = new Map();
-  (window.memberTeams || []).forEach((key) => { const [league, nick] = key.split("|"); if (!leagues.has(league)) leagues.set(league, []); leagues.get(league).push(nick); });
-  const text = leagues.size ? [...leagues].map(([league, nicks]) => `${league}: ${nicks.join(", ")}`).join(" · ") : "No teams picked yet.";
-  if (spot.textContent !== text) spot.textContent = text;
+  teams.forEach((key) => { const [league, nick] = String(key).split("|"); if (!league || !nick) return; if (!leagues.has(league)) leagues.set(league, []); leagues.get(league).push(nick); });
+  leagues.forEach((nicks, league) => {
+    const group = document.createElement("span");
+    group.className = "call-league";
+    const label = document.createElement("b");
+    label.textContent = league;
+    group.append(label);
+    nicks.forEach((nick) => {
+      const chip = document.createElement("span");
+      chip.className = "call-team";
+      const src = favLogo(league, nick);
+      if (src) chip.append(favLogoMark(src));
+      chip.append(document.createTextNode(nick));
+      group.append(chip);
+    });
+    spot.append(group);
+  });
+  if (!favLogos) fetch("/api/logos").then((reply) => reply.json()).then((data) => { favLogos = data || {}; spot.dataset.mark = ""; favTeamsProfile(); }).catch(() => { favLogos = {}; });
 }
 
 document.addEventListener("click", (event) => {
