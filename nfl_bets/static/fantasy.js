@@ -1010,6 +1010,18 @@ function fantasyLineup(board, result) {
       fantasyRun(board, fantasyState.leagueId, { refresh: true });
     });
   }
+  const leagueId = result.league && result.league.league_id;
+  const acts = meta.querySelector(".fantasy-meta-acts");
+  if (acts && leagueId) {
+    const sleeper = document.createElement("button");
+    sleeper.type = "button";
+    sleeper.className = "fantasy-back";
+    sleeper.textContent = "Open in Sleeper";
+    sleeper.addEventListener("click", () => {
+      window.open(`https://sleeper.com/leagues/${encodeURIComponent(leagueId)}/team`, "_blank", "noopener,noreferrer");
+    });
+    acts.append(sleeper);
+  }
   if (result.league && result.league.league_id) wrap.append(fantasyPathBox(result.league.league_id));
   wrap.append(meta);
 
