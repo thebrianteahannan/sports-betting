@@ -412,10 +412,15 @@ function bankBar() {
 
 function bankStamp(parent, text) {
   if (!parent || !text || parent.querySelector(":scope > .bank-kelly")) return;
+  const card = parent.closest(".manage-card");
+  if (card && card.querySelector(":scope > .bank-kelly")) return;
   const bit = document.createElement("i");
   bit.className = "bank-kelly";
   bit.textContent = text;
-  parent.append(bit);
+  const line = parent.classList.contains("manage-bet-price") || parent.classList.contains("manage-fold-line") || parent.classList.contains("manage-slip-head");
+  const acts = card && line && card.querySelector(":scope > .manage-card-acts");
+  if (acts && window.matchMedia("(max-width: 800px)").matches) acts.after(bit);
+  else parent.append(bit);
 }
 
 function bankMark(parent, text, call) {
@@ -423,7 +428,7 @@ function bankMark(parent, text, call) {
   if (!parent || !call || parent.querySelector(":scope > .bank-call")) return;
   const tag = document.createElement("button");
   tag.type = "button"; tag.className = `bank-call c-${call.kind}`; tag.textContent = call.text;
-  const why = parent.querySelector(":scope > .bank-kelly");
+  const why = parent.querySelector(":scope > .bank-kelly") || (parent.closest(".manage-card") && parent.closest(".manage-card").querySelector(":scope > .bank-kelly"));
   if (why && (call.kind === "bet" || call.kind === "leave")) {
     tag.title = "Why"; tag.setAttribute("aria-expanded", "false");
     tag.addEventListener("click", (event) => { event.stopPropagation(); tag.setAttribute("aria-expanded", why.classList.toggle("on") ? "true" : "false"); });
