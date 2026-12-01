@@ -799,7 +799,7 @@ function buildLineup(pack, ctx) {
   const holes = pickupHoles(lineup.start, slots, scored);
   const map = ctx.map || {};
   const taken = new Set((pack.roster && pack.roster.taken) || []);
-  const pickups = pack.league && pack.league.source === "espn" ? [] : holes.map((hole) => ({
+  const pickups = holes.map((hole) => ({
     slot: hole.slot,
     why: hole.why,
     holding: hole.holding,
@@ -817,31 +817,16 @@ function buildLineup(pack, ctx) {
   };
 }
 
-async function espnPack(body, fresh) {
-  const espn = require("./espn-league");
-  const state = await nflState();
-  const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
-  const loaded = await espn.load(body.leagueId || body.league, season, { fresh });
-  const week = fantasyWeek(state) || loaded.week;
-  if (!body.teamId) return { pick: true, source: "espn", season, week, league: { league_id: loaded.id, name: loaded.name, season: loaded.season, source: "espn" }, teams: espn.teams(loaded) };
-  return espn.rosterPack(loaded, body.teamId, week);
-}
-
 async function startSit(body, board) {
-  const pack = body && body.source === "espn"
-    ? await espnPack(body, true)
-    : await sleeper({
-      user: body.user || body.username,
-      league: body.league || body.leagueId,
-      ownerId: body.ownerId,
-      season: body.season,
-      fresh: true,
-    });
-  if (pack.pick) return pack;
+  const pack = await sleeper({
+    user: body.user || body.username,
+    league: body.league || body.leagueId,
+    ownerId: body.ownerId,
+    season: body.season,
+    fresh: true,
+  });
   const received = new Date().toISOString();
-  const ctx = await loadLineupContext(pack.season, pack.week, board);
-  if (pack.projections) ctx.projections = Object.assign({}, ctx.projections, pack.projections);
-  const lineup = buildLineup(pack, ctx);
+  const lineup = buildLineup(pack, await loadLineupContext(pack.season, pack.week, board));
   return {
     sport: pack.sport || "NFL",
     season: pack.season,
@@ -851,9 +836,7 @@ async function startSit(body, board) {
     owner: pack.owner,
     note: pack.note,
     received,
-    method: pack.source === "espn"
-      ? "Your ESPN lineup stays put. Red Sit / green Start tags tell you what to change."
-      : "Your Sleeper lineup stays put. Red Sit / green Start tags tell you what to change.",
+    method: "Your Sleeper lineup stays put. Red Sit / green Start tags tell you what to change.",
     ...lineup,
   };
 }
@@ -872,74 +855,16 @@ async function mapPool(items, limit, fn) {
   return out;
 }
 
-function espnAsks(body) {
-  return (Array.isArray(body && body.espn) ? body.espn : []).map((row) => ({
-    leagueId: String((row && (row.leagueId || row.id || row.league_id)) || ""),
-    season: String((row && row.season) || ""),
-    teamId: String((row && (row.teamId || row.team_id)) || ""),
-    name: String((row && row.name) || ""),
-  })).filter((row) => /^\d{1,12}$/.test(row.leagueId));
-}
-
-async function espnCheckRows(asks, season, week, board) {
-  const espn = require("./espn-league");
-  return mapPool(asks, 3, async (ask) => {
-    const year = ask.season || season;
-    try {
-      const loaded = await espn.load(ask.leagueId, year, { fresh: true });
-      if (!ask.teamId) {
-        return { league_id: loaded.id, name: loaded.name, source: "espn", ok: true, tags: [{ id: "pick", label: "Pick your team" }], status: "in_season" };
-      }
-      const pack = espn.rosterPack(loaded, ask.teamId, week);
-      const ctx = await loadLineupContext(year, week || loaded.week, board);
-      if (pack.projections) ctx.projections = Object.assign({}, ctx.projections, pack.projections);
-      const tags = actionTags(buildLineup(pack, ctx));
-      return { league_id: loaded.id, name: loaded.name, source: "espn", ok: tags.length === 0, tags, status: "in_season" };
-    } catch (error) {
-      return {
-        league_id: ask.leagueId,
-        name: ask.name || "ESPN league",
-        source: "espn",
-        ok: false,
-        tags: [{ id: "miss", label: String((error && error.message) || "Check failed").slice(0, 48) }],
-        error: String((error && error.message) || error),
-        status: "in_season",
-      };
-    }
-  });
-}
-
-async function espnMatchRows(asks, season) {
-  const espn = require("./espn-league");
-  return mapPool(asks, 3, async (ask) => {
-    try {
-      const loaded = await espn.load(ask.leagueId, ask.season || season, { fresh: false });
-      if (!ask.teamId) return { league_id: loaded.id, name: loaded.name, source: "espn", pick: true };
-      const card = espn.matchup(loaded, ask.teamId);
-      if (card.skip || card.bye || card.error) return { ...card, source: "espn" };
-      return { ...card, source: "espn", win: winPct(card.proj, card.oppProj) };
-    } catch (error) {
-      return { league_id: ask.leagueId, name: ask.name || "ESPN league", source: "espn", error: String((error && error.message) || error) };
-    }
-  });
-}
-
 async function leagueCheck(body, board) {
   if (body && (body.refresh || body.reload)) clearCaches();
   const state = await nflState();
   const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
   const week = fantasyWeek(state) || null;
-  const asks = espnAsks(body);
-  const named = String((body && (body.user || body.username)) || "").trim();
-  if (!named && !asks.length) throw new Error("Enter a Sleeper username.");
-  let user = null;
-  let rows = [];
-  if (named) {
-    user = await resolveUser(named);
-    const leagues = await leaguesFor(user.user_id, season);
-    const live = leagues.some((row) => row.status === "in_season");
-    const ctx = live ? await loadLineupContext(season, week, board) : null;
-    rows = await mapPool(leagues, 3, async (league) => {
+  const user = await resolveUser((body && (body.user || body.username)) || "");
+  const leagues = await leaguesFor(user.user_id, season);
+  const live = leagues.some((row) => row.status === "in_season");
+  const ctx = live ? await loadLineupContext(season, week, board) : null;
+  const rows = await mapPool(leagues, 3, async (league) => {
     if (league.status !== "in_season") {
       return { league_id: league.league_id, name: league.name, ok: true, skip: true, tags: [], status: league.status };
     }
@@ -958,9 +883,7 @@ async function leagueCheck(body, board) {
       };
     }
   });
-  }
-  const extra = await espnCheckRows(asks, season, week, board);
-  return { user, season, week, leagues: rows.concat(extra) };
+  return { user, season, week, leagues: rows };
 }
 
 function teamName(user) {
@@ -1123,14 +1046,10 @@ async function matchups(body, board) {
   const state = await nflState();
   const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
   const week = fantasyWeek(state) || null;
-  const asks = espnAsks(body);
-  const named = String((body && (body.user || body.username)) || "").trim();
-  if (!named && !asks.length) throw new Error("Enter a Sleeper username.");
-  const user = named ? await resolveUser(named) : null;
-  const espnKey = asks.map((row) => `${row.leagueId}:${row.teamId}`).join(",");
-  const key = `kick|${user ? user.user_id : ""}:${season}:${week}:${espnKey}`;
+  const user = await resolveUser((body && (body.user || body.username)) || "");
+  const key = `kick|${user.user_id}:${season}:${week}`;
   if (matchupCache.data && matchupCache.key === key && Date.now() - matchupCache.at < 90 * 1000) return matchupCache.data;
-  const leagues = user ? await leaguesFor(user.user_id, season) : [];
+  const leagues = await leaguesFor(user.user_id, season);
   const live = week && leagues.some((row) => row.status === "in_season");
   const projections = live ? await loadProjections(season, week).catch(() => ({})) : {};
   const stats = live ? await loadWeekStats(season, week).catch(() => ({})) : {};
@@ -1183,8 +1102,7 @@ async function matchups(body, board) {
       return { league_id: league.league_id, name: league.name, error: String((error && error.message) || error) };
     }
   });
-  const extra = await espnMatchRows(asks, season);
-  const data = { user, season, week, leagues: rows.concat(extra) };
+  const data = { user, season, week, leagues: rows };
   matchupCache = { key, at: Date.now(), data };
   return data;
 }

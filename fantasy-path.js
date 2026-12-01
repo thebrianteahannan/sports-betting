@@ -312,29 +312,10 @@ async function oneLeague(user, leagueId, week) {
   return buildPath(teams, games, mine.roster_id, spots, { median, weeks });
 }
 
-async function espnPath(body, season, week) {
-  const espn = require("./espn-league");
-  const loaded = await espn.load(body.leagueId || body.league, body.season || season, { fresh: true });
-  const built = espn.pathFor(loaded, body.teamId, week);
-  if (built.error) throw new Error(built.error);
-  if (built.ready) return { leagueId: loaded.id, week, source: "espn", path: built.path };
-  if (!built.spots) {
-    return { leagueId: loaded.id, week, source: "espn", path: { summary: "Playoff spots are not set.", brief: "", lines: ["This league has not set how many teams get in."] } };
-  }
-  if (!built.games.length) {
-    const me = built.teams.find((team) => team.id === built.meId);
-    const place = built.teams.slice().sort((a, b) => b.wins - a.wins || b.pf - a.pf).findIndex((team) => team.id === built.meId) + 1;
-    const record = me ? (me.ties ? `${me.wins}-${me.losses}-${me.ties}` : `${me.wins}-${me.losses}`) : "";
-    return { leagueId: loaded.id, week, source: "espn", path: { summary: `${record}. Schedule is still posting.`, brief: "", place, teams: built.teams.length, lines: [`You are ${record}. The rest of the schedule is not posted yet.`] } };
-  }
-  return { leagueId: loaded.id, week, source: "espn", path: buildPath(built.teams, built.games, built.meId, built.spots, { median: false, weeks: built.weeks }) };
-}
-
 async function playoffPath(body) {
   const state = await sleeperGet("/state/nfl");
   const season = String((body && body.season) || (state && (state.league_season || state.season)) || new Date().getFullYear());
   const week = weekOf(state);
-  if (body && body.source === "espn") return espnPath(body, season, week);
   const name = String((body && (body.user || body.username)) || "").trim().replace(/^@/, "");
   if (!name) throw new Error("Enter a Sleeper username.");
   const user = await sleeperGet(`/user/${encodeURIComponent(name)}`);

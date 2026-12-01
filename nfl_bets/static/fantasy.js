@@ -1,6 +1,6 @@
 /** Fantasy Sports · Start/Sit from Sleeper + Vegas-implied fantasy points. */
 
-let fantasyState = { user: "", leagues: [], espn: [], espnError: "", leagueId: "", result: null, openId: "", showVegas: false, wantConnect: false, pulling: false, pullError: "", checks: null, checking: false, checkError: "", pickupSlot: "", matchups: null, matchAsked: false, matching: false, matchError: "" };
+let fantasyState = { user: "", leagues: [], leagueId: "", result: null, openId: "", showVegas: false, wantConnect: false, pulling: false, pullError: "", checks: null, checking: false, checkError: "", pickupSlot: "", matchups: null, matchAsked: false, matching: false, matchError: "" };
 
 const FANTASY_MATCH_MAX = 4;
 let fantasyMatchZoom = (() => {
@@ -80,96 +80,6 @@ async function fantasyRemember(user) {
   } catch (error) {}
 }
 
-function fantasyEspnSaved() {
-  const rows = [];
-  const seen = new Set();
-  [window.memberEspn, fantasyState.espn].forEach((bag) => {
-    (Array.isArray(bag) ? bag : []).forEach((row) => {
-      const id = String((row && (row.league_id || row.id || row.leagueId)) || "").trim();
-      if (!/^\d{1,12}$/.test(id) || seen.has(id)) return;
-      seen.add(id);
-      rows.push({
-        league_id: id,
-        name: String((row && row.name) || `ESPN ${id}`),
-        season: String((row && row.season) || ""),
-        teamId: String((row && (row.teamId || row.team_id)) || ""),
-        source: "espn",
-      });
-    });
-  });
-  return rows;
-}
-
-function fantasyLeagues() {
-  const sleeper = (fantasyState.leagues || []).map((row) => ({ ...row, source: row.source || "sleeper" }));
-  const have = new Set(sleeper.map((row) => String(row.league_id)));
-  return sleeper.concat(fantasyEspnSaved().filter((row) => !have.has(row.league_id)));
-}
-
-function fantasyLeague(id) {
-  return fantasyLeagues().find((row) => String(row.league_id) === String(id)) || null;
-}
-
-function fantasyEspnBody() {
-  return fantasyEspnSaved().map((row) => ({
-    leagueId: row.league_id,
-    season: row.season,
-    teamId: row.teamId,
-    name: row.name,
-  }));
-}
-
-function fantasyEspnKeep(rows) {
-  fantasyState.espn = rows;
-  window.memberEspn = rows.map((row) => ({
-    id: row.league_id,
-    season: row.season,
-    teamId: row.teamId,
-    name: row.name,
-  }));
-  if (window.memberCard) window.memberCard.espn = window.memberEspn;
-}
-
-async function fantasyRememberEspn() {
-  if (!window.memberCard || document.body.classList.contains("needs-member")) return;
-  try {
-    const res = await fetch("/api/espn", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ espn: window.memberEspn || fantasyEspnBody() }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.member) return;
-    window.memberEspn = Array.isArray(data.member.espn) ? data.member.espn : [];
-    if (window.memberCard) window.memberCard.espn = window.memberEspn;
-  } catch (error) {}
-}
-
-function fantasyEspnAdd(id) {
-  const leagueId = String(id || "").trim();
-  if (!/^\d{1,12}$/.test(leagueId)) {
-    fantasyState.espnError = "Enter an ESPN league id.";
-    return false;
-  }
-  if (fantasyEspnSaved().some((row) => row.league_id === leagueId)) {
-    fantasyState.espnError = "That league is already on the list.";
-    return false;
-  }
-  fantasyEspnKeep(fantasyEspnSaved().concat([{
-    league_id: leagueId,
-    name: `ESPN ${leagueId}`,
-    season: "",
-    teamId: "",
-    source: "espn",
-  }]));
-  fantasyState.espnError = "";
-  fantasyState.wantConnect = false;
-  fantasyState.matchAsked = false;
-  fantasyRememberEspn();
-  return true;
-}
-
 function fantasyEsc(text) {
   return String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -222,7 +132,6 @@ function fantasyHead(board) {
 async function fantasyPullLeagues(board, user) {
   const name = String(user || "").trim().replace(/^@/, "");
   if (!name) return;
-  fantasyState.sleeperAsked = true;
   fantasyState.pulling = true;
   fantasyState.pullError = "";
   paintFantasy(board, { loading: true, loadSay: "Looking up Sleeper…" });
@@ -259,12 +168,7 @@ function fantasyConnect(board) {
       <input name="user" type="text" autocomplete="username" spellcheck="false" placeholder="yourname" value="${fantasyEsc(fantasyState.user)}">
     </label>
     <button type="submit" class="fantasy-go">Pull leagues</button>
-    <label class="fantasy-field">
-      <span>ESPN league id</span>
-      <input name="espn" type="text" inputmode="numeric" spellcheck="false" placeholder="league id" value="">
-    </label>
-    <button type="button" class="fantasy-go fantasy-espn-add">Add ESPN league</button>
-    <p class="fantasy-note quiet">${fantasyEsc(fantasyState.pullError || fantasyState.espnError || "")}</p>
+    <p class="fantasy-note quiet">${fantasyEsc(fantasyState.pullError || "")}</p>
   `;
   box.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -278,18 +182,6 @@ function fantasyConnect(board) {
     fantasyState.wantConnect = false;
     await fantasyPullLeagues(board, user);
   });
-  const add = box.querySelector(".fantasy-espn-add");
-  if (add) {
-    add.addEventListener("click", () => {
-      const input = box.querySelector('input[name="espn"]');
-      const note = box.querySelector(".fantasy-note");
-      if (!fantasyEspnAdd(input && input.value)) {
-        if (note) note.textContent = fantasyState.espnError;
-        return;
-      }
-      paintFantasy(board);
-    });
-  }
   board.append(box);
 }
 
@@ -317,7 +209,6 @@ function fantasyMatchLine(id) {
   const row = fantasyState.matchups && fantasyState.matchups[id];
   if (fantasyState.matching && !row) return `<i class="league-match">Checking the score.</i>`;
   if (!row) return "";
-  if (row.pick) return `<i class="league-match">Pick your team.</i>`;
   if (row.bye) return `<i class="league-match">No matchup this week.</i>`;
   if (row.error) return `<i class="league-match">Score did not load.</i>`;
   const live = (Number(row.pts) > 0 || Number(row.oppPts) > 0);
@@ -406,7 +297,7 @@ function fantasySortLeagues(leagues) {
 
 function fantasyOrderLeagues(box) {
   const list = box && box.classList && box.classList.contains("fantasy-leagues") ? box : document.querySelector(".fantasy-board .fantasy-leagues");
-  if (!list || !fantasyLeagues().length) return;
+  if (!list || !fantasyState.leagues.length) return;
   const cards = new Map();
   list.querySelectorAll(":scope > .fantasy-team").forEach((card) => {
     const id = (card.querySelector("[data-league]") || {}).dataset;
@@ -414,7 +305,7 @@ function fantasyOrderLeagues(box) {
   });
   list.querySelectorAll(":scope > .league-group").forEach((node) => node.remove());
   let last = -1;
-  fantasySortLeagues(fantasyLeagues()).forEach((league) => {
+  fantasySortLeagues(fantasyState.leagues).forEach((league) => {
     const card = cards.get(String(league.league_id));
     if (!card) return;
     const bucket = fantasyBucket(league);
@@ -454,13 +345,7 @@ function fantasyPathFill(leagueId) {
       mark.className = `league-tag league-stand ${stand.id}`;
       mark.textContent = stand.label;
     } else if (mark) mark.remove();
-    let playoff = card.querySelector(".league-playoff");
-    const called = path.brief === "In." || path.brief === "Out." || path.brief === "Win out is not enough.";
-    if (called && !playoff) {
-      playoff = document.createElement("em");
-      playoff.className = "league-playoff";
-      if (brief) brief.before(playoff);
-    }
+    const playoff = card.querySelector(".league-playoff");
     if (playoff && path.brief === "In.") playoff.textContent = "100% playoffs";
     else if (playoff && (path.brief === "Out." || path.brief === "Win out is not enough.")) playoff.textContent = "0% playoffs";
     if (!(path.place && path.teams)) return;
@@ -479,19 +364,10 @@ function fantasyPathFill(leagueId) {
 }
 
 function fantasyPathLoad(leagueId) {
-  const league = fantasyLeague(leagueId);
-  if (!leagueId || fantasyPaths[leagueId] || fantasyPathBusy.has(leagueId)) return;
-  if (league && league.source === "espn" && !league.teamId) return;
-  if ((!league || league.source !== "espn") && !fantasyState.user) return;
+  if (!leagueId || fantasyPaths[leagueId] || fantasyPathBusy.has(leagueId) || !fantasyState.user) return;
   fantasyPathBusy.add(leagueId);
   const user = fantasyState.user;
-  const body = { user, leagueId };
-  if (league && league.source === "espn") {
-    body.source = "espn";
-    body.teamId = league.teamId;
-    body.season = league.season;
-  }
-  fantasyPost("/api/fantasy/playoff", body).then((data) => {
+  fantasyPost("/api/fantasy/playoff", { user, leagueId }).then((data) => {
     if (fantasyState.user !== user) return;
     fantasyPaths[leagueId] = (data && data.path) || { error: "The playoff path did not load." };
     fantasyPathFill(leagueId);
@@ -523,32 +399,7 @@ function fantasySleeperButton(leagueId) {
   return sleeper;
 }
 
-function fantasyEspnOpen(league) {
-  const id = league.league_id || league.id;
-  const season = league.season || new Date().getFullYear();
-  const team = league.teamId ? `&teamId=${encodeURIComponent(league.teamId)}` : "";
-  window.open(`https://fantasy.espn.com/football/team?leagueId=${encodeURIComponent(id)}&seasonId=${encodeURIComponent(season)}${team}`, "_blank", "noopener,noreferrer");
-}
-
-function fantasyEspnButton(league) {
-  const espn = document.createElement("button");
-  espn.type = "button";
-  espn.className = "fantasy-open";
-  espn.textContent = "ESPN";
-  espn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    fantasyEspnOpen(league);
-  });
-  return espn;
-}
-
-function fantasyAwayButton(league) {
-  if (league && league.source === "espn") return fantasyEspnButton(league);
-  return fantasySleeperButton(league && league.league_id);
-}
-
 function fantasyPathBox(leagueId, hold) {
-  const league = fantasyLeague(leagueId) || { league_id: leagueId, source: "sleeper" };
   const box = document.createElement(hold ? "div" : "details");
   box.className = hold ? "fantasy-path fantasy-path-open" : "fantasy-path";
   box.dataset.league = String(leagueId || "");
@@ -567,7 +418,7 @@ function fantasyPathBox(leagueId, hold) {
     open.textContent = "Open";
     const row = document.createElement("div");
     row.className = "fantasy-path-head";
-    row.append(head, fantasyAwayButton(league), open);
+    row.append(head, fantasySleeperButton(leagueId), open);
     box.append(row, body);
   } else {
     const summary = document.createElement("summary");
@@ -582,15 +433,13 @@ function fantasyPathBox(leagueId, hold) {
 }
 
 async function fantasyAskMatchups() {
-  const leagues = fantasyLeagues();
-  if (fantasyState.matchAsked || fantasyState.matching || !leagues.length) return;
-  if (!fantasyState.user && !leagues.some((row) => row.source === "espn")) return;
+  if (fantasyState.matchAsked || fantasyState.matching || !fantasyState.user || !fantasyState.leagues.length) return;
   fantasyState.matchAsked = true;
   fantasyState.matching = true;
   const user = fantasyState.user;
   const board = fantasyBoard();
   try {
-    const data = await fantasyPost("/api/fantasy/matchups", { user, espn: fantasyEspnBody() });
+    const data = await fantasyPost("/api/fantasy/matchups", { user });
     if (fantasyState.user !== user) return;
     const map = {};
     (data.leagues || []).forEach((row) => { if (row && row.league_id) map[row.league_id] = row; });
@@ -821,47 +670,19 @@ function fantasyRootingBlock() {
   return box;
 }
 
-function fantasyEspnField(board, host) {
-  const field = document.createElement("form");
-  field.className = "fantasy-connect";
-  field.innerHTML = `
-    <label class="fantasy-field">
-      <span>ESPN league id</span>
-      <input name="espn" type="text" inputmode="numeric" spellcheck="false" placeholder="league id">
-    </label>
-    <button type="submit" class="fantasy-go">Add ESPN league</button>
-    <p class="fantasy-note quiet">${fantasyEsc(fantasyState.espnError || "")}</p>
-  `;
-  field.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const input = field.querySelector('input[name="espn"]');
-    if (!fantasyEspnAdd(input && input.value)) {
-      const note = field.querySelector(".fantasy-note");
-      if (note) note.textContent = fantasyState.espnError;
-      return;
-    }
-    paintFantasy(board);
-  });
-  (host || board).append(field);
-}
-
 function fantasyLeaguePicker(board) {
-  const leagues = fantasyLeagues();
-  if (!leagues.length) {
+  if (!fantasyState.leagues.length) {
     const none = document.createElement("p");
     none.className = "fantasy-empty";
-    none.textContent = fantasyState.user
-      ? "No NFL leagues on that Sleeper account for this season."
-      : "Add an ESPN league id.";
+    none.textContent = "No NFL leagues on that Sleeper account for this season.";
     board.append(none);
-    fantasyEspnField(board);
     return;
   }
   const box = document.createElement("div");
   box.className = "fantasy-leagues";
   const label = document.createElement("p");
   label.className = "fantasy-lead";
-  label.textContent = fantasyState.user ? `Leagues for ${fantasyState.user}. Pick one.` : "Your leagues. Pick one.";
+  label.textContent = `Leagues for ${fantasyState.user}. Pick one.`;
   box.append(label);
   const check = document.createElement("button");
   check.type = "button";
@@ -882,7 +703,7 @@ function fantasyLeaguePicker(board) {
     box.append(note);
   }
   if (fantasyState.checks) {
-    const rows = fantasyLeagues().map((league) => fantasyState.checks[league.league_id]).filter(Boolean);
+    const rows = fantasyState.leagues.map((league) => fantasyState.checks[league.league_id]).filter(Boolean);
     const moveTag = (tag) => tag && tag.id !== "miss" && tag.id !== "game" && tag.id !== "later";
     const need = rows.filter((row) => (row.tags || []).some(moveTag)).length;
     const missed = rows.filter((row) => (row.tags || []).some((tag) => tag.id === "miss")).length;
@@ -921,7 +742,7 @@ function fantasyLeaguePicker(board) {
   if (rooting) box.append(rooting);
   box.append(fantasyMatchBar());
   fantasyAskMatchups();
-  fantasySortLeagues(leagues).forEach((league) => {
+  fantasySortLeagues(fantasyState.leagues).forEach((league) => {
     const btn = document.createElement("button");
     btn.type = "button";
     const hit = fantasyState.checks && fantasyState.checks[league.league_id];
@@ -933,8 +754,7 @@ function fantasyLeaguePicker(board) {
     const tagHtml = tags
       ? `<span class="league-tags">${tags.map((tag) => `<i class="league-tag ${fantasyEsc(tag.id)}">${fantasyEsc(tag.label)}</i>`).join("") || `<i class="league-tag ok">All set</i>`}</span>`
       : "";
-    const src = league.source === "espn" ? "ESPN" : "Sleeper";
-    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b><i class="league-src">${src}</i>${fantasyMatchLine(league.league_id)}${tagHtml}`;
+    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}`;
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";
@@ -945,7 +765,7 @@ function fantasyLeaguePicker(board) {
     open.addEventListener("click", () => fantasyRun(board, league.league_id));
     const acts = document.createElement("div");
     acts.className = "fantasy-row-acts";
-    acts.append(open, fantasyAwayButton(league));
+    acts.append(open, fantasySleeperButton(league.league_id));
     const path = fantasyPathBox(league.league_id, true);
     path.addEventListener("click", () => fantasyRun(board, league.league_id));
     card.append(btn, acts, path);
@@ -953,8 +773,7 @@ function fantasyLeaguePicker(board) {
   });
   fantasyOrderLeagues(box);
   fantasyPathWarm();
-  leagues.forEach((league) => fantasyPathFill(league.league_id));
-  fantasyEspnField(board, box);
+  fantasyState.leagues.forEach((league) => fantasyPathFill(league.league_id));
   const again = document.createElement("button");
   again.type = "button";
   again.className = "fantasy-back";
@@ -963,8 +782,6 @@ function fantasyLeaguePicker(board) {
     fantasyState = {
       user: fantasyState.user,
       leagues: [],
-      espn: fantasyState.espn,
-      espnError: "",
       leagueId: "",
       result: null,
       openId: "",
@@ -985,41 +802,25 @@ function fantasyLeaguePicker(board) {
     fantasyPathClear();
     paintFantasy(board);
   });
-  if (fantasyState.user) {
-    actions.append(again);
-    const change = document.createElement("p");
-    change.className = "fantasy-lead";
-    change.textContent = `Sleeper: ${fantasyState.user}`;
-    box.prepend(change);
-  }
+  actions.append(again);
+  // Keep a change control on the league picker too.
+  const change = document.createElement("p");
+  change.className = "fantasy-lead";
+  change.textContent = `Sleeper: ${fantasyState.user}`;
+  box.prepend(change);
   board.append(box);
 }
 
 async function fantasyCheckAll(board) {
-  const leagues = fantasyLeagues();
-  if (fantasyState.checking || (!fantasyState.user && !leagues.some((row) => row.source === "espn"))) return;
+  if (fantasyState.checking || !fantasyState.user) return;
   const refresh = !!fantasyState.checks;
   fantasyState.checking = true;
   fantasyState.checkError = "";
   paintFantasy(board);
   try {
-    const data = await fantasyPost("/api/fantasy/league-check", { user: fantasyState.user, refresh, espn: fantasyEspnBody() });
+    const data = await fantasyPost("/api/fantasy/league-check", { user: fantasyState.user, refresh });
     const checks = {};
-    const named = fantasyEspnSaved();
-    let renamed = false;
-    (data.leagues || []).forEach((row) => {
-      checks[row.league_id] = row;
-      if (row.source !== "espn" || !row.name) return;
-      const mine = named.find((item) => item.league_id === String(row.league_id));
-      if (mine && mine.name !== row.name) {
-        mine.name = row.name;
-        renamed = true;
-      }
-    });
-    if (renamed) {
-      fantasyEspnKeep(named);
-      fantasyRememberEspn();
-    }
+    (data.leagues || []).forEach((row) => { checks[row.league_id] = row; });
     fantasyState.checks = checks;
   } catch (error) {
     fantasyState.checkError = String((error && error.message) || error);
@@ -1049,14 +850,7 @@ async function fantasyQuietRefresh(token, leagueId) {
   const board = fantasyBoard();
   if (!board) return;
   try {
-    const league = fantasyLeague(leagueId);
-    const watchBody = { user: fantasyState.user, leagueId, watch: true };
-    if (league && league.source === "espn") {
-      watchBody.source = "espn";
-      watchBody.teamId = league.teamId;
-      watchBody.season = league.season;
-    }
-    const data = await fantasyPost("/api/fantasy/start-sit", watchBody);
+    const data = await fantasyPost("/api/fantasy/start-sit", { user: fantasyState.user, leagueId, watch: true });
     if (token !== fantasyWatchToken || fantasyState.leagueId !== leagueId) return;
     if (fantasyStamp(data) !== fantasyStamp(fantasyState.result)) {
       fantasyState.result = data;
@@ -1084,22 +878,9 @@ async function fantasyRun(board, leagueId, opts) {
   fantasyState.showVegas = false;
   paintFantasy(board, { loading: true });
   try {
-    const league = fantasyLeague(leagueId);
     const body = { user: fantasyState.user, leagueId };
-    if (league && league.source === "espn") {
-      body.source = "espn";
-      body.teamId = league.teamId;
-      body.season = league.season;
-    }
     if (opts && opts.refresh) body.refresh = true;
     const data = await fantasyPost("/api/fantasy/start-sit", body);
-    if (data && data.pick && data.league) {
-      const named = fantasyEspnSaved().map((row) => (row.league_id === String(data.league.league_id)
-        ? { ...row, name: data.league.name || row.name, season: String(data.season || data.league.season || row.season) }
-        : row));
-      fantasyEspnKeep(named);
-      fantasyRememberEspn();
-    }
     fantasyState.result = data;
     paintFantasy(board);
   } catch (error) {
@@ -1337,11 +1118,9 @@ function fantasyLineup(board, result) {
     const sleeper = document.createElement("button");
     sleeper.type = "button";
     sleeper.className = "fantasy-back";
-    const espnLeague = result.league && result.league.source === "espn";
-    sleeper.textContent = espnLeague ? "Open in ESPN" : "Open in Sleeper";
+    sleeper.textContent = "Open in Sleeper";
     sleeper.addEventListener("click", () => {
-      if (espnLeague) fantasyEspnOpen(result.league);
-      else fantasySleeperOpen(leagueId);
+      fantasySleeperOpen(leagueId);
     });
     acts.append(sleeper);
   }
@@ -1503,85 +1282,32 @@ function paintFantasy(keep, opts) {
     return;
   }
 
-  if (fantasyState.result && fantasyState.result.pick) {
-    fantasyEspnTeams(board, fantasyState.result);
-    return;
-  }
-
   if (fantasyState.result) {
     fantasyLineup(board, fantasyState.result);
     fantasyArmWatch();
     return;
   }
 
-  if (fantasyState.wantConnect) {
-    fantasyConnect(board);
-    return;
-  }
-
-  const saved = fantasySavedUser();
-  if (saved && !fantasyState.leagues.length && !fantasyState.pulling && !fantasyState.sleeperAsked) {
-    fantasyState.user = fantasyState.user || saved;
-    fantasyPullLeagues(board, saved);
-    return;
-  }
-
-  if (fantasyLeagues().length) {
+  if (fantasyState.leagues.length) {
     fantasyLeaguePicker(board);
     if (!fantasyState.checks && !fantasyState.checking) fantasyCheckAll(board);
     return;
   }
 
-  if (fantasyState.pulling) {
-    const load = document.createElement("div");
-    load.className = "bet-load";
-    load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Looking up Sleeper…</p>`;
-    board.append(load);
+  const saved = fantasySavedUser();
+  if (saved && !fantasyState.wantConnect) {
+    fantasyState.user = fantasyState.user || saved;
+    if (!fantasyState.pulling) fantasyPullLeagues(board, saved);
+    else {
+      const load = document.createElement("div");
+      load.className = "bet-load";
+      load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Looking up Sleeper…</p>`;
+      board.append(load);
+    }
     return;
   }
 
   fantasyConnect(board);
-}
-
-function fantasyEspnTeams(board, data) {
-  const box = document.createElement("div");
-  box.className = "fantasy-leagues";
-  const lead = document.createElement("p");
-  lead.className = "fantasy-lead";
-  const league = data.league || {};
-  lead.textContent = `${league.name || "This league"}. Which team is yours?`;
-  box.append(lead);
-  (data.teams || []).forEach((team) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "fantasy-league";
-    const record = team.record ? `<i class="league-match">${fantasyEsc(team.record)}</i>` : "";
-    btn.innerHTML = `<b>${fantasyEsc(team.name)}</b>${record}`;
-    btn.addEventListener("click", () => {
-      const rows = fantasyEspnSaved().map((row) => (row.league_id === String(league.league_id)
-        ? { ...row, teamId: String(team.id), name: league.name || row.name, season: String(data.season || league.season || row.season) }
-        : row));
-      fantasyEspnKeep(rows);
-      fantasyRememberEspn();
-      delete fantasyPaths[league.league_id];
-      fantasyState.matchAsked = false;
-      fantasyState.checks = null;
-      fantasyState.result = null;
-      fantasyRun(board, league.league_id);
-    });
-    box.append(btn);
-  });
-  const back = document.createElement("button");
-  back.type = "button";
-  back.className = "fantasy-back";
-  back.textContent = "Back to leagues";
-  back.addEventListener("click", () => {
-    fantasyState.leagueId = "";
-    fantasyState.result = null;
-    paintFantasy(board);
-  });
-  box.append(back);
-  board.append(box);
 }
 
 function fantasyBack() {
