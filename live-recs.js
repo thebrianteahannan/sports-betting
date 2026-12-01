@@ -10,8 +10,9 @@ async function kv(query, options = {}) {
   const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/$/, ""), key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!url || !key) throw new Error("Supabase is not configured on the host.");
   const response = await fetch(`${url}/rest/v1/kv${query}`, { method: options.method || "GET", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: options.prefer || "return=representation" }, body: options.body ? JSON.stringify(options.body) : undefined, signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error(`Supabase ${response.status}`);
   const text = await response.text();
+  try { require("./egress").add(`kv${query}`, options.method || "GET", Buffer.byteLength(text || "")); } catch { /* the count must not break a read */ }
+  if (!response.ok) throw new Error(`Supabase ${response.status}`);
   return text ? JSON.parse(text) : null;
 }
 

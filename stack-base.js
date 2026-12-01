@@ -157,7 +157,9 @@ async function kvRows(keys) {
   const listed = encodeURIComponent(keys.map((item) => `"${item.replace(/"/g, "")}"`).join(",")).replace(/%2C/g, ",");
   try {
     const response = await fetch(`${url}/rest/v1/kv?k=in.(${listed})&select=k,v`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30000) });
-    return response.ok ? await response.json() : [];
+    const text = await response.text();
+    try { require("./egress").add("kv?k=eq.bets%2Flog%2Fbatch", "GET", Buffer.byteLength(text || "")); } catch { /* the count must not break a read */ }
+    return response.ok && text ? JSON.parse(text) : [];
   } catch (error) {
     return [];
   }

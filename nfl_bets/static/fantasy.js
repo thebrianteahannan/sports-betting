@@ -220,7 +220,7 @@ function fantasyMatchLine(id) {
   const season = record || playoff ? `<span class="league-season">${record}${playoff}</span>` : "";
   const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
   const score = row.bye ? "" : `<em class="league-pts">${pts}–${opp}</em><em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
-  return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}</i>`;
+  return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}<em class="league-brief"></em></i>`;
 }
 
 const fantasyPaths = {};
@@ -623,7 +623,7 @@ function fantasyLeaguePicker(board) {
     const tagHtml = tags
       ? `<span class="league-tags">${tags.map((tag) => `<i class="league-tag ${fantasyEsc(tag.id)}">${fantasyEsc(tag.label)}</i>`).join("") || `<i class="league-tag ok">All set</i>`}</span>`
       : "";
-    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}<em class="league-brief"></em>`;
+    btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}`;
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";

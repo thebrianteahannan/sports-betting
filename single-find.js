@@ -160,8 +160,10 @@ async function savedPack(sport, name) {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(8000),
     });
+    const text = await response.text();
+    try { require("./egress").add(`kv?k=eq.${encodeURIComponent(`bets/log/${league}/${who}`)}`, "GET", Buffer.byteLength(text || "")); } catch { /* the count must not break a read */ }
     if (!response.ok) return null;
-    const rows = await response.json();
+    const rows = text ? JSON.parse(text) : [];
     const pack = rows && rows[0] && rows[0].v;
     return pack && pack.rows && pack.rows.length ? pack : null;
   } catch (err) { return null; }

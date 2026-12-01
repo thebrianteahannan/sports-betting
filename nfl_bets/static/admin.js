@@ -30,7 +30,7 @@ function loginWhen(stamp) {
 }
 
 function showAdminTab(name) {
-  ["members", "notes", "laws", "errors", "fantasy", "sliders", "strategies", "sell"].forEach((id) => {
+  ["members", "notes", "laws", "errors", "egress", "fantasy", "sliders", "strategies", "sell"].forEach((id) => {
     const pane = document.getElementById(`admin-${id}`);
     if (pane) pane.hidden = id !== name;
     const button = document.querySelector(`[data-admin-tab="${id}"]`);
@@ -312,6 +312,42 @@ function paintAdminStrategies() {
   host.replaceChildren(...startStacks());
 }
 
+function egressSize(n) {
+  const bytes = Number(n) || 0;
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1)} GB`;
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(bytes >= 1e7 ? 0 : 1)} MB`;
+  if (bytes >= 1e3) return `${Math.round(bytes / 1e3)} KB`;
+  return `${bytes} B`;
+}
+
+function paintEgress(data) {
+  const total = document.getElementById("egress-total");
+  const list = document.getElementById("egress-list");
+  if (!list) return;
+  const rows = (data && data.rows) || [];
+  const stamp = data && data.since ? new Date(data.since).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  if (total) total.textContent = rows.length ? `This server has pulled ${egressSize(data.total)} since ${stamp} ET. The live site keeps its own count.` : "Nothing has been pulled yet. Use the site and this list fills in.";
+  list.replaceChildren(...rows.map((row) => {
+    const line = document.createElement("p");
+    const pulls = row.calls === 1 ? "1 download" : `${row.calls} downloads`;
+    line.textContent = `${row.name}. ${egressSize(row.bytes)}. ${pulls}.`;
+    return line;
+  }));
+}
+
+async function loadEgress() {
+  const response = await fetch("/api/admin/egress", { cache: "no-store" });
+  if (!response.ok) return;
+  paintEgress(await response.json());
+  if (document.body.dataset.egressWatch) return;
+  document.body.dataset.egressWatch = "1";
+  setInterval(() => {
+    const pane = document.getElementById("admin-egress");
+    if (!pane || pane.hidden) return;
+    fetch("/api/admin/egress", { cache: "no-store" }).then((next) => (next.ok ? next.json() : null)).then((data) => { if (data) paintEgress(data); }).catch(() => {});
+  }, 15000);
+}
+
 function paintAdminHistory() {
   const host = document.getElementById("admin-history");
   if (!host || typeof startRecStats !== "function") return;
@@ -345,6 +381,7 @@ function bindAdmin() {
       if (button.dataset.adminTab === "fantasy" && window.paintFantasyUse) paintFantasyUse();
       if (button.dataset.adminTab === "sliders" && window.sliderTry) window.sliderTry();
       if (button.dataset.adminTab === "strategies") paintAdminStrategies();
+      if (button.dataset.adminTab === "egress") loadEgress();
     }
   });
   const admin = document.getElementById("profile-admin");

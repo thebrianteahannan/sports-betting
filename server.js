@@ -79,6 +79,7 @@ async function sb(pathname, options = {}) {
     signal: AbortSignal.timeout(15000),
   });
   const text = await response.text();
+  try { require("./egress").add(pathname, options.method || "GET", Buffer.byteLength(text || "")); } catch { /* the count must not break a read */ }
   if (!response.ok) throw new Error("Supabase " + response.status);
   return text ? JSON.parse(text) : null;
 }
@@ -541,6 +542,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname.startsWith("/scene/") && !url.pathname.includes("..")) {
       serveStatic(res, url.pathname.slice(1), keepFor(url));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/admin/egress") {
+      const user = await memberFrom(req);
+      if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+      sendJson(res, require("./egress").view());
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/admin/here") {
