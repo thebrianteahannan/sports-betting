@@ -660,9 +660,14 @@ function fantasyLeaguePicker(board) {
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "fantasy-open";
+    open.textContent = "Open";
+    open.addEventListener("click", () => fantasyRun(board, league.league_id));
     const path = fantasyPathBox(league.league_id, true);
     path.addEventListener("click", () => fantasyRun(board, league.league_id));
-    card.append(btn, path);
+    card.append(btn, open, path);
     box.append(card);
   });
   fantasyPathWarm();

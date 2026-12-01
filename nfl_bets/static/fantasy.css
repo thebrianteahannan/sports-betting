@@ -256,6 +256,22 @@
   filter: none !important;
 }
 
+.fantasy-board:not([data-match-zoom="4"]) .fantasy-leagues .fantasy-team {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+#desk.tv-full #desk-glass .fantasy-board .fantasy-leagues .fantasy-team > button.fantasy-open,
+.fantasy-board .fantasy-leagues .fantasy-team > button.fantasy-open {
+  margin: 0 0.15rem 0 0.45rem !important;
+  align-self: center;
+}
+
+#desk.tv-full #desk-glass .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team > button.fantasy-open,
+.fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team > button.fantasy-open {
+  display: none !important;
+}
+
 .fantasy-board .fantasy-path-body p {
   margin: 0.4rem 0 0;
   color: #d5deea;
