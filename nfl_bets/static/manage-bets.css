@@ -365,6 +365,11 @@
   cursor: pointer;
 }
 
+#desk.tv-full #desk-glass .manage-list > .manage-card:first-child,
+.manage-board .manage-list > .manage-card:first-child {
+  border-top: 1px solid #16301f !important;
+}
+
 #desk.tv-full #desk-glass .manage-card[data-manage-zoom="0"]:hover,
 .manage-card[data-manage-zoom="0"]:hover,
 #desk.tv-full #desk-glass .manage-card[data-manage-zoom="1"]:hover,
