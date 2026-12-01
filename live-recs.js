@@ -218,7 +218,11 @@ async function recRanked(days, keepStarted) {
     if (keepStarted) return day(kick) === day(now) && (kick > now || now - kick < 36 * 3600000);
     return kick > now && day(kick) === day(now);
   });
-  const picks = tonight.flatMap((row) => (((row.story || {}).bets || {}).picks || []).map((pick) => ({ ...pick, match: row.match, kickoff: row.kickoff })));
+  const picks = tonight.flatMap((row) => {
+    const story = (((row.story || {}).bets || {}).picks) || [];
+    const src = story.length ? story : (row.picks || []);
+    return src.map((pick) => ({ ...pick, match: row.match, kickoff: row.kickoff }));
+  });
   const cleared = (pick) => {
     if (pick.tier !== "good" || !/^(?:his record is only \d+ games|that game ran hot|those \d+ games ran hot)$/.test(pick.drop || "")) return pick;
     const need = parseFloat(pick.need);

@@ -15,6 +15,15 @@ function quickAddReset(keep) {
   quickAdd.prop = "";
   quickAdd.value = "";
   quickAdd.q = "";
+  quickAdd.added = "";
+}
+
+function quickAddPick(key, side) {
+  if (key !== quickAdd.player) quickAdd.added = "";
+  if (side != null) quickAdd.side = side;
+  quickAdd.player = key || "";
+  quickAdd.prop = "";
+  quickAdd.value = "";
 }
 
 function quickAddPeople(board) {
@@ -896,6 +905,7 @@ function quickAddFoldValue(bet) {
   quickAdd.prop = "";
   quickAdd.value = "";
   quickAdd.added = (bet && bet.label) || "";
+  quickAdd.addedFlash = true;
   quickAddStay();
   document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add").forEach((node) => {
     const board = node.closest(".find-board") || document.querySelector("#desk-glass-in .find-board");
@@ -1082,17 +1092,8 @@ function quickAddBox(board) {
       const teamChip = quickAddChip(side, on, () => {
         if (on) {
           quickAdd.side = "";
-          if (teamPerson && quickAdd.player === teamPerson.key) {
-            quickAdd.player = "";
-            quickAdd.prop = "";
-            quickAdd.value = "";
-          }
-        } else {
-          quickAdd.side = side;
-          if (teamPerson) quickAdd.player = teamPerson.key;
-          quickAdd.prop = "";
-          quickAdd.value = "";
-        }
+          if (teamPerson && quickAdd.player === teamPerson.key) quickAddPick("");
+        } else quickAddPick(teamPerson ? teamPerson.key : quickAdd.player, side);
         paint();
       }, {
         rec: teamPerson ? quickAddPersonRec(teamPerson, quickAdd.sport, quickAdd.team) : quickAddGameRec(people, game, quickAdd.sport),
@@ -1106,10 +1107,7 @@ function quickAddBox(board) {
         if (quickAddHideDef && quickAddIsDefense(person)) return;
         const rec = quickAddPersonRec(person, quickAdd.sport, quickAdd.team);
         row.append(quickAddChip(quickAddPersonSay(person), quickAdd.player === person.key, () => {
-          quickAdd.side = side;
-          quickAdd.player = person.key;
-          quickAdd.prop = "";
-          quickAdd.value = "";
+          quickAddPick(person.key, side);
           paint();
         }, { rec }));
       });
@@ -1128,9 +1126,7 @@ function quickAddBox(board) {
         if (quickAddHideDef && quickAddIsDefense(person)) return;
         const rec = quickAddPersonRec(person, quickAdd.sport, quickAdd.team);
         row.append(quickAddChip(quickAddPersonSay(person), quickAdd.player === person.key, () => {
-          quickAdd.player = person.key;
-          quickAdd.prop = "";
-          quickAdd.value = "";
+          quickAddPick(person.key);
           paint();
         }, { rec }));
       });
@@ -1178,7 +1174,8 @@ function quickAddBox(board) {
   const propStep = quickAddStep("1. Prop", props.length ? (open ? shown.concat(extra) : shown).map(chipFor) : propEmpty, "prop");
   if (quickAdd.added && !quickAdd.prop) {
     const note = document.createElement("p");
-    note.className = "quick-add-added find-flash";
+    note.className = quickAdd.addedFlash ? "quick-add-added find-flash" : "quick-add-added";
+    quickAdd.addedFlash = false;
     note.textContent = `${quickAdd.added} is on the bet. Pick the next leg.`;
     const picks = propStep.querySelector(".quick-add-picks");
     if (picks) propStep.insertBefore(note, picks);
