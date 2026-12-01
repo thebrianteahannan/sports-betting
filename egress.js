@@ -2,9 +2,14 @@
 
 const fs = require("fs");
 const path = require("path");
+const { AsyncLocalStorage } = require("async_hooks");
 
 const FILE = path.join(__dirname, "output", "egress.json");
+const CAP = 5 * 1e9;
+const DAY = 24 * 60 * 60 * 1000;
 const buckets = new Map();
+const users = new Map();
+const who = new AsyncLocalStorage();
 let since = Date.now();
 let dirty = false;
 
@@ -61,20 +66,74 @@ function bucket(pathname) {
   return fold(table);
 }
 
+const PERSON = /^(Saved parlays|Bank|Friends|Chat|Chat shots|bets\/shared\/)/;
+
+function kindOf(name) {
+  return PERSON.test(name) ? "person" : "site";
+}
+
+function scope(fn) {
+  return who.run({ id: "", name: "" }, fn);
+}
+
+function noteUser(user) {
+  const store = who.getStore();
+  if (!store || !user || !user.id) return;
+  store.id = String(user.id);
+  store.name = String(user.name || "Member").trim() || "Member";
+}
+
 function add(pathname, method, bytes) {
   if (String(method || "GET").toUpperCase() !== "GET") return;
+  const n = Math.max(0, Number(bytes) || 0);
   const name = bucket(pathname);
   const row = buckets.get(name) || { name, bytes: 0, calls: 0, last: 0 };
-  row.bytes += Math.max(0, Number(bytes) || 0);
+  row.bytes += n;
   row.calls += 1;
   row.last = Date.now();
   buckets.set(name, row);
+  const store = who.getStore();
+  if (store && store.id) {
+    const one = users.get(store.id) || { id: store.id, name: store.name, bytes: 0, calls: 0 };
+    one.name = store.name || one.name;
+    one.bytes += n;
+    one.calls += 1;
+    users.set(store.id, one);
+  }
   dirty = true;
 }
 
 function view() {
   const rows = [...buckets.values()].sort((a, b) => b.bytes - a.bytes || b.calls - a.calls);
-  return { since, total: rows.reduce((sum, row) => sum + row.bytes, 0), rows };
+  const total = rows.reduce((sum, row) => sum + row.bytes, 0);
+  const elapsed = Math.max(Date.now() - since, 60 * 1000);
+  const days = elapsed / DAY;
+  const perDay = total / days;
+  const site = rows.filter((row) => kindOf(row.name) === "site").reduce((sum, row) => sum + row.bytes, 0);
+  const person = total - site;
+  const named = [...users.values()].sort((a, b) => b.bytes - a.bytes || b.calls - a.calls);
+  const tracked = named.reduce((sum, row) => sum + row.bytes, 0);
+  const samplePeople = Math.max(named.length, person > 0 ? 1 : 0);
+  const sampleBytes = Math.max(tracked, person);
+  const eachMonth = samplePeople ? (sampleBytes / samplePeople) / days * 30 : 0;
+  const siteMonth = site / days * 30;
+  const fits = eachMonth > 0 && siteMonth < CAP ? Math.floor((CAP - siteMonth) / eachMonth) : 0;
+  return {
+    since,
+    total,
+    rows,
+    cap: CAP,
+    elapsed,
+    perDay,
+    month: perDay * 30,
+    daysToCap: perDay > 0 ? CAP / perDay : null,
+    site,
+    siteMonth,
+    person,
+    named,
+    eachMonth,
+    fits,
+  };
 }
 
 function load() {
@@ -85,6 +144,10 @@ function load() {
       if (!row || !row.name) return;
       buckets.set(row.name, { name: row.name, bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0, last: Number(row.last) || 0 });
     });
+    (saved && saved.users || []).forEach((row) => {
+      if (!row || !row.id) return;
+      users.set(String(row.id), { id: String(row.id), name: String(row.name || "Member"), bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0 });
+    });
   } catch { /* first run */ }
 }
 
@@ -93,7 +156,7 @@ function flush() {
   dirty = false;
   try {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify({ since, rows: [...buckets.values()] }));
+    fs.writeFileSync(FILE, JSON.stringify({ since, rows: [...buckets.values()], users: [...users.values()] }));
   } catch (error) {
     dirty = true;
     console.error("egress save failed:", error.message || error);
@@ -104,4 +167,4 @@ load();
 setInterval(flush, 20000).unref();
 process.on("beforeExit", flush);
 
-module.exports = { add, view, flush };
+module.exports = { add, view, flush, scope, noteUser };

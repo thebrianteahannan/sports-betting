@@ -319,13 +319,56 @@ function egressSize(n) {
   return `${bytes} B`;
 }
 
+function egressSpan(ms) {
+  const minutes = Math.max(1, Math.round((Number(ms) || 0) / 60000));
+  if (minutes < 90) return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 36) return hours === 1 ? "1 hour" : `${hours} hours`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+function egressPace(data) {
+  const lines = [];
+  if (!data || !data.total) {
+    lines.push("Nothing has been pulled yet. Use the site and this list fills in.");
+    return lines;
+  }
+  const span = egressSpan(data.elapsed);
+  const capDays = data.daysToCap == null ? "" : egressSpan(data.daysToCap * 24 * 60 * 60 * 1000);
+  lines.push(`This server has pulled ${egressSize(data.total)} in ${span}. Kept up, that is ${egressSize(data.month)} in 30 days.`);
+  if (data.month > data.cap) lines.push(`The free plan is ${egressSize(data.cap)} a month. This pace spends it in ${capDays}. The live site adds its own downloads on top.`);
+  else lines.push(`The free plan is ${egressSize(data.cap)} a month. This pace uses ${egressSize(data.month)} of that. The live site adds its own downloads on top.`);
+  lines.push(`The site running on its own is ${egressSize(data.site)} of this window, about ${egressSize(data.siteMonth)} in 30 days. Signed-in downloads are ${egressSize(data.person)}.`);
+  if (data.named && data.named.length) {
+    const people = data.named.length === 1 ? "1 person" : `${data.named.length} people`;
+    lines.push(`${people} tagged so far. A person at this pace adds about ${egressSize(data.eachMonth)} in 30 days.`);
+  } else if (data.person > 0) {
+    lines.push(`Count the signed-in downloads as one person until the names fill in. That pace adds about ${egressSize(data.eachMonth)} in 30 days.`);
+  }
+  if (data.siteMonth >= data.cap) lines.push("The site overhead spends the free plan by itself. Room for more people shows up when the big folder downloads shrink.");
+  else if (data.eachMonth > 0) lines.push(`After the site overhead, this pace fits about ${data.fits} ${data.fits === 1 ? "person" : "people"} on this server. A second server pays the overhead again.`);
+  return lines;
+}
+
 function paintEgress(data) {
-  const total = document.getElementById("egress-total");
+  const read = document.getElementById("egress-read");
   const list = document.getElementById("egress-list");
   if (!list) return;
   const rows = (data && data.rows) || [];
-  const stamp = data && data.since ? new Date(data.since).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-  if (total) total.textContent = rows.length ? `This server has pulled ${egressSize(data.total)} since ${stamp} ET. The live site keeps its own count.` : "Nothing has been pulled yet. Use the site and this list fills in.";
+  if (read) {
+    read.replaceChildren(...egressPace(data).map((text) => {
+      const line = document.createElement("p");
+      line.className = "quiet";
+      line.textContent = text;
+      return line;
+    }), ...(data && data.named || []).map((row) => {
+      const line = document.createElement("p");
+      const pulls = row.calls === 1 ? "1 download" : `${row.calls} downloads`;
+      line.textContent = `${row.name}. ${egressSize(row.bytes)}. ${pulls}.`;
+      return line;
+    }));
+  }
   list.replaceChildren(...rows.map((row) => {
     const line = document.createElement("p");
     const pulls = row.calls === 1 ? "1 download" : `${row.calls} downloads`;

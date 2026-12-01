@@ -447,6 +447,7 @@ async function memberFrom(req) {
     user.lastLogin = new Date().toISOString();
     await writeKey("bets/members.json", data);
   }
+  try { require("./egress").noteUser(user); } catch { /* the count must not break a request */ }
   return user || null;
 }
 
@@ -527,7 +528,9 @@ function serveStatic(res, name, cache) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => require("./egress").scope(() => onRequest(req, res)));
+
+async function onRequest(req, res) {
   const url = new URL(req.url || "/", "http://localhost");
   try {
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/fantasy" || url.pathname === "/build" || url.pathname === "/recommended" || url.pathname === "/history" || url.pathname === "/movement" || url.pathname === "/bets" || url.pathname === "/strategies")) {
@@ -1037,7 +1040,7 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     sendJson(res, { error: err.message || "The site could not answer." }, 400);
   }
-});
+}
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log("Parlay of the Day site on port " + PORT);
