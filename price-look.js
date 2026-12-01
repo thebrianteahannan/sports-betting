@@ -132,9 +132,7 @@ async function booksLine(label, match, market, sport) {
 }
 
 async function gameOf(match) {
-  const logs = require("./price-log");
-  if (!logs.logged().length) await logs.prime();
-  return logs.logged().find((game) => game && game.match === match) || null;
+  return require("./price-log").game(match);
 }
 
 function movedRows(game, fromAt) {

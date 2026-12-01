@@ -1310,6 +1310,7 @@ function startRecRecord() {
 }
 
 function startPaint(again) {
+  const wasOpen = !!document.querySelector(".find-start.find-start-open");
   const inlineTd = document.querySelector("#desk-glass-in .find-start .find-list.find-td-board");
   if (startTdOpen() && !inlineTd) return;
   if (startTab !== "td") {
@@ -1336,9 +1337,11 @@ function startPaint(again) {
     const shotHead = quick && quick.querySelector(".quick-add-head");
     if (shotHead && shotLive) shotHead.after(shotLive);
     box.hidden = Boolean(input && input.value.trim());
-    if (window.quickAddFlash && quick) {
+    if (wasOpen || (window.quickAddFlash && quick)) {
       box.hidden = false;
       box.classList.add("find-start-open");
+    }
+    if (window.quickAddFlash && quick) {
       quick.classList.remove("find-flash");
       void quick.offsetWidth;
       quick.classList.add("find-flash");

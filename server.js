@@ -89,7 +89,9 @@ const kvCache = new Map();
 const KV_TTL_MS = 60 * 1000;
 
 function kvTtl(key) {
-  return key === "bets/archive.json" ? 60 * 60 * 1000 : KV_TTL_MS;
+  if (key === "bets/archive.json") return 60 * 60 * 1000;
+  if (key === "bets/members.json" || key === "bets/activity.json") return 5 * 60 * 1000;
+  return KV_TTL_MS;
 }
 
 async function readKey(key) {
@@ -114,15 +116,44 @@ function archiveTagOf(rows) {
   return crypto.createHash("sha1").update(JSON.stringify(rows || [])).digest("hex").slice(0, 12);
 }
 
+function shortTicket(row) {
+  if (!row || !row.result || row.result === "open") return row;
+  const next = {};
+  Object.keys(row).forEach((key) => {
+    if (key === "legs" || key === "copy" || key === "why" || key === "groups" || key === "story" || key === "note" || key === "notes") return;
+    const value = row[key];
+    if (key === "how" && String(value || "").length > 40) return;
+    if (typeof value === "string" && value.length > 180 && key !== "title") return;
+    next[key] = value;
+  });
+  next.legs = (Array.isArray(row.legs) ? row.legs : []).map((leg) => {
+    if (!leg || typeof leg !== "object") return { label: String(leg || "") };
+    const lean = {};
+    Object.keys(leg).forEach((key) => {
+      if (key === "copy" || key === "why" || key === "note" || key === "notes" || key === "story") return;
+      const value = leg[key];
+      if (typeof value === "string" && value.length > 180 && key !== "label") return;
+      lean[key] = value;
+    });
+    return lean;
+  });
+  return next;
+}
+
 async function readArchiveDoc() {
   const data = (await readKey("bets/archive.json")) || {};
   const tickets = Array.isArray(data.tickets) ? data.tickets : [];
+  const short = tickets.map(shortTicket);
+  if (JSON.stringify(short).length < JSON.stringify(tickets).length) {
+    const tag = await writeArchive(short);
+    return { tickets: short, tag };
+  }
   const tag = typeof data.tag === "string" && data.tag ? data.tag : archiveTagOf(tickets);
   return { tickets, tag };
 }
 
 async function writeArchive(tickets) {
-  const rows = Array.isArray(tickets) ? tickets : [];
+  const rows = (Array.isArray(tickets) ? tickets : []).map(shortTicket);
   const tag = archiveTagOf(rows);
   await writeKey("bets/archive.json", { tickets: rows, tag });
   return tag;
@@ -410,17 +441,47 @@ function publicMember(user) {
   };
 }
 
+function memberRecord(data) {
+  return {
+    users: Array.isArray(data && data.users) ? data.users : [],
+    sessions: data && data.sessions && typeof data.sessions === "object" ? data.sessions : {},
+  };
+}
+
+async function saveMembers(data) {
+  await writeKey("bets/members.json", memberRecord(data));
+}
+
+async function loadActivity() {
+  const parked = await readKey("bets/activity.json");
+  if (parked && Array.isArray(parked.activity)) return parked.activity;
+  const data = (await readKey("bets/members.json")) || {};
+  const rows = Array.isArray(data.activity) ? data.activity.slice(0, 400) : [];
+  if (rows.length) {
+    await writeKey("bets/activity.json", { activity: rows });
+    await saveMembers(data);
+  }
+  return rows;
+}
+
+async function saveActivity(rows) {
+  await writeKey("bets/activity.json", { activity: (Array.isArray(rows) ? rows : []).slice(0, 400) });
+}
+
 async function loadMembers() {
   const data = (await readKey("bets/members.json")) || {};
   const users = Array.isArray(data.users) ? data.users : [];
   let dirty = false;
   users.forEach((user) => { if (ensureTrial(user)) dirty = true; });
-  const next = {
-    users,
-    sessions: data.sessions && typeof data.sessions === "object" ? data.sessions : {},
-    activity: Array.isArray(data.activity) ? data.activity : [],
-  };
-  if (dirty) await writeKey("bets/members.json", next);
+  const next = memberRecord({ users, sessions: data.sessions });
+  if (Array.isArray(data.activity) && data.activity.length) {
+    const parked = await readKey("bets/activity.json");
+    if (!parked || !Array.isArray(parked.activity) || !parked.activity.length) {
+      await writeKey("bets/activity.json", { activity: data.activity.slice(0, 400) });
+    }
+    dirty = true;
+  }
+  if (dirty) await saveMembers(next);
   return next;
 }
 
@@ -445,21 +506,21 @@ async function memberFrom(req) {
   const then = user ? Date.parse(user.lastLogin || "") : NaN;
   if (user && (!Number.isFinite(then) || Date.now() - then >= 600000)) {
     user.lastLogin = new Date().toISOString();
-    await writeKey("bets/members.json", data);
+    await saveMembers(data);
   }
   try { require("./egress").noteUser(user); } catch { /* the count must not break a request */ }
   return user || null;
 }
 
-function memberProfile(data, user) {
-  const activity = data.activity.filter((row) => row.userId === user.id).slice(0, 30);
+async function memberProfile(user) {
+  const activity = (await loadActivity()).filter((row) => row.userId === user.id).slice(0, 30);
   return { member: publicMember(user), activity };
 }
 
 async function openSession(data, user) {
   const token = crypto.randomBytes(24).toString("hex");
   data.sessions[token] = { userId: user.id, expires: Date.now() / 1000 + 60 * 60 * 24 * 30 };
-  await writeKey("bets/members.json", data);
+  await saveMembers(data);
   return token;
 }
 
@@ -473,10 +534,9 @@ function reportView(row, mine) {
 }
 
 async function noteMember(user, kind, detail) {
-  const data = await loadMembers();
-  data.activity.unshift({ id: crypto.randomBytes(6).toString("hex"), userId: user.id, kind, at: new Date().toISOString(), detail });
-  data.activity = data.activity.slice(0, 400);
-  await writeKey("bets/members.json", data);
+  const rows = await loadActivity();
+  rows.unshift({ id: crypto.randomBytes(6).toString("hex"), userId: user.id, kind, at: new Date().toISOString(), detail });
+  await saveActivity(rows);
 }
 
 function readRaw(req) {
@@ -611,7 +671,7 @@ async function onRequest(req, res) {
     if (req.method === "GET" && url.pathname === "/api/me") {
       const user = await memberFrom(req);
       if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }
-      sendJson(res, memberProfile(await loadMembers(), user));
+      sendJson(res, await memberProfile(user));
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/record") {
@@ -808,7 +868,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.listed = body.listed !== false;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -821,7 +881,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.name = name;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -833,7 +893,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.state = state;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -845,7 +905,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.born = born;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -857,7 +917,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         if (body.league) row.league = { pick: /^[A-Z]{2,5}$/.test(String(body.league.pick || "")) ? String(body.league.pick) : "", open: !!body.league.open }; else if (body.teams) row.teams = [...new Set((Array.isArray(body.teams) ? body.teams : []).map((team) => String(team || "").trim()).filter((team) => /^[A-Z]{2,4}\|[A-Za-z0-9 .'&-]{2,30}$/.test(team)))].slice(0, 40); else if (body.hide) row.hide = { defense: !!body.hide.defense, bench: !!body.hide.bench, empty: !!body.hide.empty, out: !!body.hide.out, stars: !!body.hide.stars, teams: Object.fromEntries(Object.entries(body.hide.teams && typeof body.hide.teams === "object" ? body.hide.teams : {}).filter(([name, one]) => /^[A-Za-z0-9 .'&-]{2,40}$/.test(name) && one && typeof one === "object").slice(0, 300).map(([name, one]) => [name, { defense: !!one.defense, bench: !!one.bench, empty: !!one.empty, out: !!one.out, stars: !!one.stars }])) }; else row.book = book;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -870,7 +930,7 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.sleeper = sleeper;
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;
       }
@@ -908,7 +968,7 @@ async function onRequest(req, res) {
           user.lastLogin = new Date().toISOString();
         }
         const token = await openSession(data, user);
-        sendJson(res, memberProfile(data, user), 200, cookie(token));
+        sendJson(res, await memberProfile(user), 200, cookie(token));
         return;
       }
       if (url.pathname === "/api/admin/ignore") {
@@ -958,8 +1018,8 @@ async function onRequest(req, res) {
         row.mustChangePass = false;
         delete row.resetHash;
         delete row.resetAt;
-        await writeKey("bets/members.json", data);
-        sendJson(res, memberProfile(data, row));
+        await saveMembers(data);
+        sendJson(res, await memberProfile(row));
         return;
       }
       if (url.pathname === "/api/reports") {
@@ -1001,7 +1061,7 @@ async function onRequest(req, res) {
         const gone = session && data.users.find((row) => row.id === session.userId);
         if (gone) delete gone.seenAt;
         delete data.sessions[token];
-        await writeKey("bets/members.json", data);
+        await saveMembers(data);
         sendJson(res, { ok: true }, 200, { "Set-Cookie": "pod=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax" });
         return;
       }

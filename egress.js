@@ -9,8 +9,12 @@ const CAP = 5 * 1e9;
 const DAY = 24 * 60 * 60 * 1000;
 const buckets = new Map();
 const users = new Map();
+const freshBuckets = new Map();
+const freshUsers = new Map();
 const who = new AsyncLocalStorage();
 let since = Date.now();
+let mark = 0;
+let before = 0;
 let dirty = false;
 
 const NAMES = [
@@ -31,6 +35,7 @@ const NAMES = [
   [/^bets\/board\.json$/, "Board"],
   [/^bets\/picks\.json$/, "Picks"],
   [/^bets\/members\.json$/, "Members"],
+  [/^bets\/activity\.json$/, "Activity"],
   [/^bets\/ignored\.json$/, "Ignored"],
   [/^bets\/reports\.json$/, "Reports"],
   [/^bets\/friends\.json$/, "Friends"],
@@ -92,6 +97,11 @@ function add(pathname, method, bytes) {
   row.calls += 1;
   row.last = Date.now();
   buckets.set(name, row);
+  const fresh = freshBuckets.get(name) || { name, bytes: 0, calls: 0, last: 0 };
+  fresh.bytes += n;
+  fresh.calls += 1;
+  fresh.last = row.last;
+  freshBuckets.set(name, fresh);
   const store = who.getStore();
   if (store && store.id) {
     const one = users.get(store.id) || { id: store.id, name: store.name, bytes: 0, calls: 0 };
@@ -99,29 +109,34 @@ function add(pathname, method, bytes) {
     one.bytes += n;
     one.calls += 1;
     users.set(store.id, one);
+    const next = freshUsers.get(store.id) || { id: store.id, name: one.name, bytes: 0, calls: 0 };
+    next.name = one.name;
+    next.bytes += n;
+    next.calls += 1;
+    freshUsers.set(store.id, next);
   }
   dirty = true;
 }
 
-function view() {
-  const rows = [...buckets.values()].sort((a, b) => b.bytes - a.bytes || b.calls - a.calls);
-  const total = rows.reduce((sum, row) => sum + row.bytes, 0);
-  const elapsed = Math.max(Date.now() - since, 60 * 1000);
+function paceOf(rows, named, from) {
+  const list = rows || [];
+  const total = list.reduce((sum, row) => sum + row.bytes, 0);
+  const elapsed = Math.max(Date.now() - from, 60 * 1000);
   const days = elapsed / DAY;
   const perDay = total / days;
-  const site = rows.filter((row) => kindOf(row.name) === "site").reduce((sum, row) => sum + row.bytes, 0);
+  const site = list.filter((row) => kindOf(row.name) === "site").reduce((sum, row) => sum + row.bytes, 0);
   const person = total - site;
-  const named = [...users.values()].sort((a, b) => b.bytes - a.bytes || b.calls - a.calls);
-  const tracked = named.reduce((sum, row) => sum + row.bytes, 0);
-  const samplePeople = Math.max(named.length, person > 0 ? 1 : 0);
+  const people = named || [];
+  const tracked = people.reduce((sum, row) => sum + row.bytes, 0);
+  const samplePeople = Math.max(people.length, person > 0 ? 1 : 0);
   const sampleBytes = Math.max(tracked, person);
   const eachMonth = samplePeople ? (sampleBytes / samplePeople) / days * 30 : 0;
   const siteMonth = site / days * 30;
   const fits = eachMonth > 0 && siteMonth < CAP ? Math.floor((CAP - siteMonth) / eachMonth) : 0;
   return {
-    since,
+    since: from,
     total,
-    rows,
+    rows: list,
     cap: CAP,
     elapsed,
     perDay,
@@ -130,25 +145,49 @@ function view() {
     site,
     siteMonth,
     person,
-    named,
+    named: people,
     eachMonth,
     fits,
   };
+}
+
+function view() {
+  const bySize = (a, b) => b.bytes - a.bytes || b.calls - a.calls;
+  const life = paceOf([...buckets.values()].sort(bySize), [...users.values()].sort(bySize), since);
+  const fresh = paceOf([...freshBuckets.values()].sort(bySize), [...freshUsers.values()].sort(bySize), mark || Date.now());
+  fresh.before = before;
+  return { ...life, fresh };
+}
+
+function takeRow(row) {
+  if (!row || !row.name) return null;
+  return { name: row.name, bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0, last: Number(row.last) || 0 };
+}
+
+function takeUser(row) {
+  if (!row || !row.id) return null;
+  return { id: String(row.id), name: String(row.name || "Member"), bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0 };
 }
 
 function load() {
   try {
     const saved = JSON.parse(fs.readFileSync(FILE, "utf8"));
     if (saved && saved.since) since = saved.since;
-    (saved && saved.rows || []).forEach((row) => {
-      if (!row || !row.name) return;
-      buckets.set(row.name, { name: row.name, bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0, last: Number(row.last) || 0 });
-    });
-    (saved && saved.users || []).forEach((row) => {
-      if (!row || !row.id) return;
-      users.set(String(row.id), { id: String(row.id), name: String(row.name || "Member"), bytes: Number(row.bytes) || 0, calls: Number(row.calls) || 0 });
-    });
-  } catch { /* first run */ }
+    (saved && saved.rows || []).forEach((row) => { const next = takeRow(row); if (next) buckets.set(next.name, next); });
+    (saved && saved.users || []).forEach((row) => { const next = takeUser(row); if (next) users.set(next.id, next); });
+    if (saved && saved.mark) {
+      mark = saved.mark;
+      before = Number(saved.before) || 0;
+      (saved.fresh || []).forEach((row) => { const next = takeRow(row); if (next) freshBuckets.set(next.name, next); });
+      (saved.freshUsers || []).forEach((row) => { const next = takeUser(row); if (next) freshUsers.set(next.id, next); });
+    } else {
+      mark = Date.now();
+      before = [...buckets.values()].reduce((sum, row) => sum + row.bytes, 0);
+      dirty = true;
+    }
+  } catch {
+    mark = Date.now();
+  }
 }
 
 function flush() {
@@ -156,7 +195,7 @@ function flush() {
   dirty = false;
   try {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify({ since, rows: [...buckets.values()], users: [...users.values()] }));
+    fs.writeFileSync(FILE, JSON.stringify({ since, mark, before, rows: [...buckets.values()], users: [...users.values()], fresh: [...freshBuckets.values()], freshUsers: [...freshUsers.values()] }));
   } catch (error) {
     dirty = true;
     console.error("egress save failed:", error.message || error);

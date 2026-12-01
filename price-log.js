@@ -1,6 +1,9 @@
 /** FanDuel prices from each pull, kept until a week after kickoff. A new price is written when the number changes. */
 
+const fs = require("fs");
+const path = require("path");
 const KEY = "bets/price-log/";
+const LOCAL = path.join(__dirname, "output", "price-log.json");
 const WEEK = 7 * 86400000;
 const POINTS = 16;
 const PROPS = 4000;
@@ -203,6 +206,7 @@ async function write(game, rows, at) {
   if (Number.isFinite(kick) && now - kick > WEEK) {
     await kv(`?k=eq.${encodeURIComponent(KEY + id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
     books = books.filter((item) => String(item.id || "") !== id);
+    touchLocal();
     return;
   }
   let saved = books.find((item) => String(item.id || "") === id) || null;
@@ -214,6 +218,7 @@ async function write(game, rows, at) {
   holdOne(made.book);
   if (!made.dirty) return;
   await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: KEY + id, v: made.book } });
+  touchLocal();
 }
 
 function note(game, rows, at) {
@@ -249,14 +254,17 @@ async function prune() {
   const { kv } = require("./live-recs");
   const now = Date.now();
   const keep = [];
+  let dropped = false;
   for (const game of books) {
     const kick = Date.parse(game && game.kickoff || "");
     const at = Number(game && game.at);
     const old = (Number.isFinite(kick) && now - kick > WEEK) || (!Number.isFinite(kick) && Number.isFinite(at) && now - at > WEEK);
     if (!old || !game.id) { keep.push(game); continue; }
     await kv(`?k=eq.${encodeURIComponent(KEY + game.id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
+    dropped = true;
   }
   books = keep;
+  if (dropped) touchLocal();
 }
 
 async function movers() {
@@ -335,7 +343,65 @@ function historyNear(kind, market) {
   return true;
 }
 
+let indexRows = null;
+let localTimer = null;
+
+function readLocal() {
+  try {
+    const rows = JSON.parse(fs.readFileSync(LOCAL, "utf8"));
+    if (!Array.isArray(rows) || !rows.length) return false;
+    hold(rows.map((game) => ({ v: game })));
+    return books.length > 0;
+  } catch (error) {
+    return false;
+  }
+}
+
+function saveLocal() {
+  try {
+    fs.mkdirSync(path.dirname(LOCAL), { recursive: true });
+    fs.writeFileSync(LOCAL, JSON.stringify(books));
+  } catch (error) {
+    console.error("price log local save failed:", error.message);
+  }
+  const rows = books.filter((game) => game && game.id && game.props).map((game) => ({ id: String(game.id), match: game.match || "", kickoff: game.kickoff || "" }));
+  indexRows = rows;
+  const { kv } = require("./live-recs");
+  kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: KEY + "index", v: { rows, at: Date.now() } } }).catch((error) => console.error("price log index failed:", error.message));
+}
+
+function touchLocal() {
+  clearTimeout(localTimer);
+  localTimer = setTimeout(saveLocal, 2000);
+}
+
+async function game(match) {
+  const want = historyFold(match);
+  const hit = books.find((item) => {
+    const name = historyFold(item && item.match);
+    return want && name && (name === want || name.includes(want) || want.includes(name));
+  });
+  if (hit) return hit;
+  if (!want) return null;
+  const { kv } = require("./live-recs");
+  if (indexRows == null) {
+    const found = await kv(`?k=eq.${encodeURIComponent(KEY + "index")}&select=v`);
+    indexRows = (found && found[0] && found[0].v && found[0].v.rows) || [];
+  }
+  const row = indexRows.find((item) => {
+    const name = historyFold(item && item.match);
+    return name && (name === want || name.includes(want) || want.includes(name));
+  });
+  if (!row || !row.id) return null;
+  const found = await kv(`?k=eq.${encodeURIComponent(KEY + row.id)}&select=v`);
+  const one = found && found[0] && found[0].v;
+  if (!one || !one.props) return null;
+  holdOne(one);
+  return one;
+}
+
 async function history(want) {
+  if (want && want.match) await game(want.match);
   const who = historyWho(want && want.label);
   const market = historyFold(want && want.market);
   const match = historyFold(want && want.match);
@@ -378,12 +444,14 @@ async function history(want) {
 }
 
 function prime() {
+  if (books.length) return Promise.resolve();
+  if (readLocal()) return Promise.resolve();
   const { kv } = require("./live-recs");
-  return kv(`?k=like.${encodeURIComponent(KEY)}*&select=v`).then((rows) => { hold(rows); }).catch(() => {});
+  return kv(`?k=like.${encodeURIComponent(KEY)}*&select=v`).then((rows) => { hold(rows); if (books.length) saveLocal(); }).catch(() => {});
 }
 
 function logged() {
   return books;
 }
 
-module.exports = { note, movers, tick, apply, moveOf, stepSay, stepsOf, history, prime, logged };
+module.exports = { note, movers, tick, apply, moveOf, stepSay, stepsOf, history, prime, logged, game };

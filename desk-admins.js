@@ -52,11 +52,20 @@ function createAdmins(readKey, writeKey) {
 
   async function load() {
     const data = (await readKey("bets/members.json")) || {};
+    const parked = (await readKey("bets/activity.json")) || {};
+    const activity = Array.isArray(parked.activity) && parked.activity.length
+      ? parked.activity
+      : (Array.isArray(data.activity) ? data.activity : []);
     return {
       users: Array.isArray(data.users) ? data.users : [],
       sessions: data.sessions && typeof data.sessions === "object" ? data.sessions : {},
-      activity: Array.isArray(data.activity) ? data.activity : [],
+      activity,
     };
+  }
+
+  async function save(data) {
+    await writeKey("bets/members.json", { users: data.users, sessions: data.sessions });
+    if (Array.isArray(data.activity)) await writeKey("bets/activity.json", { activity: data.activity.slice(0, 400) });
   }
 
   const CARD_SAY = {
@@ -275,7 +284,7 @@ function createAdmins(readKey, writeKey) {
         const then = Date.parse(row.fullAt || "");
         if (Number.isFinite(then) && Date.now() - then < 600000) return { ok: true, already: true };
         row.fullAt = new Date().toISOString();
-        await writeKey("bets/members.json", data);
+        await save(data);
         return { ok: true };
       }
       if (kind === "strategy") {
@@ -288,7 +297,7 @@ function createAdmins(readKey, writeKey) {
         if (data.activity.some((row) => row.kind === "strategy" && row.detail && row.detail.key === saved.key)) return { ok: true, already: true };
         data.activity.unshift({ id: Math.random().toString(16).slice(2, 14), userId: user.id, kind: "strategy", at: new Date().toISOString(), detail: saved });
         data.activity = data.activity.slice(0, 400);
-        await writeKey("bets/members.json", data);
+        await save(data);
         return { ok: true };
       }
       if (kind === "trail") {
@@ -312,7 +321,7 @@ function createAdmins(readKey, writeKey) {
         if (seen) row.seenAt = new Date().toISOString();
         taste.trail = taste.trail.slice(0, 160);
         row.taste = taste;
-        await writeKey("bets/members.json", data);
+        await save(data);
         return { ok: true };
       }
       const slot = ["quiz", "open", "found", "search"].includes(kind) ? kind : "";
@@ -333,13 +342,13 @@ function createAdmins(readKey, writeKey) {
       if (busy) row.seenAt = new Date().toISOString();
       const prior = taste[slot][0];
       if (prior && Date.now() - Date.parse(prior.at || "") < 120000 && JSON.stringify({ ...prior, at: "" }) === JSON.stringify({ ...item, at: "" })) {
-        if (busy) await writeKey("bets/members.json", data);
+        if (busy) await save(data);
         return { ok: true, already: true };
       }
       taste[slot].unshift(item);
       taste[slot] = taste[slot].slice(0, 24);
       row.taste = taste;
-      await writeKey("bets/members.json", data);
+      await save(data);
       return { ok: true };
     }
 
@@ -381,11 +390,11 @@ function createAdmins(readKey, writeKey) {
         const gone = row.id;
         data.activity = data.activity.filter((item) => item !== row);
         data.activity = data.activity.slice(0, 400);
-        await writeKey("bets/members.json", data);
+        await save(data);
         return { stars: 0, id: gone };
       } else return { stars: 0 };
       data.activity = data.activity.slice(0, 400);
-      await writeKey("bets/members.json", data);
+      await save(data);
       return { stars: next, id: row.id };
     },
     async saveAsk(user, said, missing) {
@@ -403,7 +412,7 @@ function createAdmins(readKey, writeKey) {
         detail: { said: text, missing: gap },
       });
       data.activity = data.activity.slice(0, 400);
-      await writeKey("bets/members.json", data);
+      await save(data);
       return { ok: true, already: false };
     },
     async setMemberAdmin(email, admin) {
@@ -413,7 +422,7 @@ function createAdmins(readKey, writeKey) {
       const row = data.users.find((item) => item.email === clean);
       if (!row) throw new Error("That member is not here.");
       row.admin = Boolean(admin);
-      await writeKey("bets/members.json", data);
+      await save(data);
       return { users: rows(data.users), online: onlineOf(data) };
     },
     async dropMember(email) {
@@ -426,7 +435,7 @@ function createAdmins(readKey, writeKey) {
       data.users = data.users.filter((item) => item.id !== id);
       Object.keys(data.sessions).forEach((token) => { if (data.sessions[token] && data.sessions[token].userId === id) delete data.sessions[token]; });
       data.activity = data.activity.filter((item) => item.userId !== id);
-      await writeKey("bets/members.json", data);
+      await save(data);
       const friends = (await readKey("bets/friends.json")) || {};
       const links = Array.isArray(friends.links) ? friends.links : [];
       const left = links.filter((one) => one.a !== id && one.b !== id);
@@ -453,7 +462,7 @@ function createAdmins(readKey, writeKey) {
       Object.keys(data.sessions).forEach((token) => {
         if (data.sessions[token] && data.sessions[token].userId === row.id) delete data.sessions[token];
       });
-      await writeKey("bets/members.json", data);
+      await save(data);
       return { users: rows(data.users), online: onlineOf(data), email: row.email, mustChangePass: true };
     },
   };

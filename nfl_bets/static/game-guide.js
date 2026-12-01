@@ -221,7 +221,7 @@ function gameBarTools(match, shut) {
   if (shut) match.classList.add("find-game-shut");
   const tools = document.createElement("span"); tools.className = "find-game-tools";
   const fold = document.createElement("button"); fold.type = "button"; fold.className = "find-game-fold";
-  const say = () => { fold.textContent = match.classList.contains("find-game-shut") ? "Show ▾" : "Hide ▴"; };
+  const say = () => { fold.textContent = match.classList.contains("find-game-shut") ? "Show ▸" : "Hide ▾"; };
   say();
   fold.addEventListener("click", () => { match.classList.toggle("find-game-shut"); say(); });
   const close = document.createElement("button"); close.type = "button"; close.className = "find-game-x"; close.textContent = "×";

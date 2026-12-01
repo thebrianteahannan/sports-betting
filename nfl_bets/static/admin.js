@@ -330,39 +330,47 @@ function egressSpan(ms) {
 
 function egressPace(data) {
   const lines = [];
+  const beforeLine = () => {
+    if (data && data.before) lines.push(`Before the trim this server had already pulled ${egressSize(data.before)}. That old window is not in this pace.`);
+  };
   if (!data || !data.total) {
-    lines.push("Nothing has been pulled yet. Use the site and this list fills in.");
+    lines.push("Since the trim, nothing new has been pulled. Use the site and this list shows whether the big files come down again.");
+    beforeLine();
     return lines;
   }
   const span = egressSpan(data.elapsed);
   const capDays = data.daysToCap == null ? "" : egressSpan(data.daysToCap * 24 * 60 * 60 * 1000);
-  lines.push(`This server has pulled ${egressSize(data.total)} in ${span}. Kept up, that is ${egressSize(data.month)} in 30 days.`);
-  if (data.month > data.cap) lines.push(`The free plan is ${egressSize(data.cap)} a month. This pace spends it in ${capDays}. The live site adds its own downloads on top.`);
-  else lines.push(`The free plan is ${egressSize(data.cap)} a month. This pace uses ${egressSize(data.month)} of that. The live site adds its own downloads on top.`);
+  lines.push(`Since the trim, this server has pulled ${egressSize(data.total)} in ${span}. Kept up, that is ${egressSize(data.month)} in 30 days.`);
+  if (data.month > data.cap) lines.push(`The free plan is ${egressSize(data.cap)} a month. This new pace spends it in ${capDays}. The live site adds its own downloads on top.`);
+  else lines.push(`The free plan is ${egressSize(data.cap)} a month. This new pace uses ${egressSize(data.month)} of that. The live site adds its own downloads on top.`);
   lines.push(`The site running on its own is ${egressSize(data.site)} of this window, about ${egressSize(data.siteMonth)} in 30 days. Signed-in downloads are ${egressSize(data.person)}.`);
   if (data.named && data.named.length) {
     const people = data.named.length === 1 ? "1 person" : `${data.named.length} people`;
-    lines.push(`${people} tagged so far. A person at this pace adds about ${egressSize(data.eachMonth)} in 30 days.`);
+    lines.push(`${people} tagged since the trim. A person at this pace adds about ${egressSize(data.eachMonth)} in 30 days.`);
   } else if (data.person > 0) {
     lines.push(`Count the signed-in downloads as one person until the names fill in. That pace adds about ${egressSize(data.eachMonth)} in 30 days.`);
   }
   if (data.siteMonth >= data.cap) lines.push("The site overhead spends the free plan by itself. Room for more people shows up when the big folder downloads shrink.");
   else if (data.eachMonth > 0) lines.push(`After the site overhead, this pace fits about ${data.fits} ${data.fits === 1 ? "person" : "people"} on this server. A second server pays the overhead again.`);
+  beforeLine();
   return lines;
 }
 
 function paintEgress(data) {
   const read = document.getElementById("egress-read");
   const list = document.getElementById("egress-list");
+  const head = document.getElementById("egress-files");
   if (!list) return;
-  const rows = (data && data.rows) || [];
+  const fresh = (data && data.fresh) || data;
+  if (head) head.textContent = "Biggest downloads since the trim";
+  const rows = (fresh && fresh.rows) || [];
   if (read) {
-    read.replaceChildren(...egressPace(data).map((text) => {
+    read.replaceChildren(...egressPace(fresh).map((text) => {
       const line = document.createElement("p");
       line.className = "quiet";
       line.textContent = text;
       return line;
-    }), ...(data && data.named || []).map((row) => {
+    }), ...(fresh && fresh.named || []).map((row) => {
       const line = document.createElement("p");
       const pulls = row.calls === 1 ? "1 download" : `${row.calls} downloads`;
       line.textContent = `${row.name}. ${egressSize(row.bytes)}. ${pulls}.`;

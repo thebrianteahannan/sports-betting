@@ -23,23 +23,63 @@ function slim(row) {
   return rest;
 }
 
+function recId(k) {
+  const text = String(k || "");
+  return text.startsWith(KEY) ? text.slice(KEY.length) : "";
+}
+
+function keepRec(got, k) {
+  if (!got || !got.match) return;
+  const key = `${got.match}|${got.kickoff}`;
+  if (got.story && k) kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k, v: slim(got) } }).catch((error) => console.error("live recs slim failed:", error));
+  const local = recs[key];
+  if (local && local.story && !got.story) got.story = local.story;
+  recs[key] = local && local.at > got.at ? local : got;
+}
+
+async function pullAll() {
+  const rows = await kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,v`);
+  const fresh = {};
+  (rows || []).forEach((row) => {
+    if (!row || !row.v) return;
+    keepRec(row.v, row.k);
+    if (row.v.match) fresh[`${row.v.match}|${row.v.kickoff}`] = recs[`${row.v.match}|${row.v.kickoff}`];
+  });
+  Object.keys(recs).forEach((key) => { if (!fresh[key] || recs[key].at > fresh[key].at) fresh[key] = recs[key]; });
+  recs = fresh;
+}
+
+async function pullChanged() {
+  let rows;
+  try {
+    rows = await kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,at:v->>at`);
+  } catch (error) {
+    return pullAll();
+  }
+  if (rows && rows[0] && rows[0].v && rows[0].at == null) return pullAll();
+  const live = new Set();
+  const wanted = [];
+  (rows || []).forEach((row) => {
+    const id = recId(row && row.k);
+    if (!id) return;
+    live.add(id);
+    const at = Number(row.at);
+    const local = recs[id];
+    if (!local || !Number.isFinite(at) || at > Number(local.at || 0)) wanted.push(row.k);
+  });
+  for (const k of wanted) {
+    const found = await kv(`?k=eq.${encodeURIComponent(k)}&select=v`);
+    const got = found && found[0] && found[0].v;
+    keepRec(got, k);
+  }
+  if (live.size) Object.keys(recs).forEach((key) => { if (!live.has(key)) delete recs[key]; });
+}
+
 function pull() {
   if (Date.now() - pullAt < PULL_MS) return pulling || Promise.resolve();
   pullAt = Date.now();
-  pulling = kv(`?k=like.${encodeURIComponent(KEY)}*&select=k,v`).then((rows) => {
-    const fresh = {};
-    (rows || []).forEach((row) => {
-      if (!row || !row.v || !row.v.match) return;
-      const key = `${row.v.match}|${row.v.kickoff}`;
-      const got = row.v;
-      if (got.story && row.k) kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: row.k, v: slim(got) } }).catch((error) => console.error("live recs slim failed:", error));
-      const local = recs[key];
-      if (local && local.story && !got.story) got.story = local.story;
-      fresh[key] = local && local.at > got.at ? local : got;
-    });
-    Object.keys(recs).forEach((key) => { if (!fresh[key] || recs[key].at > fresh[key].at) fresh[key] = recs[key]; });
-    recs = fresh;
-  }).catch((error) => { pullAt = Date.now() - PULL_MS + 5 * 60 * 1000; console.error("live recs load failed:", error); });
+  const job = Object.keys(recs).length ? pullChanged() : pullAll();
+  pulling = job.catch((error) => { pullAt = Date.now() - PULL_MS + 5 * 60 * 1000; console.error("live recs load failed:", error); });
   return pulling;
 }
 

@@ -52,13 +52,13 @@ function parlayGameOpenHtml(bet) {
 function parlayGameFoldSay(match) {
   if (!match) return;
   const shut = match.classList.contains("find-game-shut");
-  const say = shut ? "Show ▾" : "Hide ▴";
+  const say = shut ? "Show ▸" : "Hide ▾";
   match.querySelectorAll(":scope > .find-when .find-game-fold, :scope > .find-when .find-game-open").forEach((node) => {
     if (node.classList.contains("find-game-open")) {
       const tip = node.querySelector(".find-game-fold-say");
       if (tip) tip.textContent = say;
       else {
-        const base = node.dataset.base || node.textContent.replace(/\s·\s(?:Show ▾|Hide ▴)\s*$/, "").trim();
+        const base = node.dataset.base || node.textContent.replace(/\s·\s(?:Show ▸|Show ▾|Hide ▾|Hide ▴)\s*$/, "").trim();
         node.dataset.base = base;
         node.textContent = [base, say].filter(Boolean).join(" · ");
       }

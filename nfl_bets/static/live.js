@@ -675,8 +675,21 @@ async function liveLoad() {
   return liveLoading;
 }
 
+let liveParlayAt = 0;
+let liveParlayBusy = false;
+
+function liveParlayJob() {
+  if (liveParlayBusy) return null;
+  if (liveBookReady && Date.now() - liveParlayAt < 3 * 60 * 1000) return null;
+  liveParlayBusy = true;
+  const job = fetch("/api/parlays", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+  job.then((mine) => { if (mine) liveParlayAt = Date.now(); }).finally(() => { liveParlayBusy = false; });
+  return job;
+}
+
 async function liveFetch(again) {
-  const legsJob = fetch("/api/parlays", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
+  const legsJob = liveParlayJob();
+  if (legsJob) legsJob.then((mine) => { if (mine) { liveLegsFrom(mine); if (liveLast) livePaint(liveLast, true); } });
   const topJob = fetch("/api/top-picks", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
   try {
     const res = await fetch("/api/live?all=1", { credentials: "same-origin", signal: AbortSignal.timeout(8000) });
