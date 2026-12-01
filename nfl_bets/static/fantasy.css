@@ -1177,6 +1177,26 @@
     width: 100%;
   }
 
+  .fantasy-board .fantasy-leagues .fantasy-team {
+    max-width: none;
+    width: 100%;
+  }
+
+  .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team {
+    grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-path {
+    border-top: none;
+    border-left: 1px solid rgba(231, 193, 90, 0.35);
+    padding: 0.55rem 0.9rem 0.7rem;
+  }
+
+  .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-path-title {
+    margin-top: 0;
+  }
+
   .fantasy-board .fantasy-root {
     align-items: start;
   }
