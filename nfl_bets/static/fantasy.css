@@ -294,7 +294,8 @@
 .fantasy-board .league-pts { color: #3dff6e; font-style: normal; }
 .fantasy-board .league-proj { color: #e7c15a; font-style: normal; }
 .fantasy-board .league-win,
-.fantasy-board .league-record { color: #f4f7fb; font-style: normal; }
+.fantasy-board .league-record,
+.fantasy-board .league-place { color: #f4f7fb; font-style: normal; }
 .fantasy-board .league-playoff { color: #e7c15a; font-style: normal; }
 .fantasy-board .league-brief { display: none; }
 .fantasy-board[data-match-zoom="3"] .league-brief:not(:empty) {
@@ -1233,6 +1234,41 @@
     flex: 1 1 auto;
     max-width: none;
     justify-content: flex-end;
+  }
+
+  #desk.tv-full #desk-glass .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league,
+  .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+  }
+
+  #desk.tv-full #desk-glass .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league > b,
+  .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league > b {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fantasy-board:not([data-match-zoom="4"]) .league-match {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .fantasy-board:not([data-match-zoom="4"]) .league-match > em,
+  .fantasy-board:not([data-match-zoom="4"]) .league-season {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  #desk.tv-full #desk-glass .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league > span.league-tags,
+  .fantasy-board:not([data-match-zoom="4"]) button.fantasy-league > span.league-tags {
+    flex: 0 0 auto;
+    margin-left: auto;
+    flex-wrap: nowrap;
   }
 }
 

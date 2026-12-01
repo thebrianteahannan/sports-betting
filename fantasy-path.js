@@ -292,7 +292,7 @@ async function oneLeague(user, leagueId, week) {
     const call = made == null ? "The playoffs are on." : made ? "You made the playoffs." : "You missed the playoffs.";
     const verdict = made == null ? ` The playoffs started in week ${start}.` : made ? " You are in." : " You are out.";
     const brief = made == null ? "" : made ? "In." : "Out.";
-    return { summary: `${recordOf(me)}. ${call}`, brief, lines: [`${finish}${cut}${verdict}`] };
+    return { summary: `${recordOf(me)}. ${call}`, brief, place, teams: teams.length, lines: [`${finish}${cut}${verdict}`] };
   }
   const weeks = [];
   for (let at = week || start; at < start; at += 1) weeks.push(at);
@@ -301,8 +301,11 @@ async function oneLeague(user, leagueId, week) {
   const median = Number(settings.league_average_match) === 1;
   if (!games.length) {
     const me = teams.find((team) => team.id === mine.roster_id);
+    const place = rankTeams(teams).findIndex((team) => team.id === me.id) + 1;
     return {
       summary: `${recordOf(me)}. Schedule is still posting.`,
+      place,
+      teams: teams.length,
       lines: [`You are ${recordOf(me)}. Sleeper has not posted the rest of the schedule, so the clinch number is not in yet.`],
     };
   }

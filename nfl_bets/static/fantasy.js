@@ -248,11 +248,35 @@ function fantasyPathApply(box, path) {
   });
 }
 
+function fantasyPlace(n) {
+  const v = Number(n) || 0;
+  const tail = v % 100;
+  const suf = tail >= 11 && tail <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[v % 10] || "th");
+  return `${v}${suf}`;
+}
+
 function fantasyPathFill(leagueId) {
   const path = fantasyPaths[leagueId];
   if (!path) return;
   document.querySelectorAll(`.fantasy-path[data-league="${leagueId}"]`).forEach((box) => fantasyPathApply(box, path));
-  document.querySelectorAll(`button.fantasy-league[data-league="${leagueId}"] .league-brief`).forEach((node) => { node.textContent = path.brief || ""; });
+  document.querySelectorAll(`button.fantasy-league[data-league="${leagueId}"]`).forEach((card) => {
+    const brief = card.querySelector(".league-brief");
+    if (brief) brief.textContent = path.brief || "";
+    const playoff = card.querySelector(".league-playoff");
+    if (playoff && path.brief === "In.") playoff.textContent = "100% playoffs";
+    else if (playoff && path.brief === "Out.") playoff.textContent = "0% playoffs";
+    if (!(path.place && path.teams)) return;
+    let spot = card.querySelector(".league-place");
+    if (!spot) {
+      spot = document.createElement("em");
+      spot.className = "league-place";
+      const record = card.querySelector(".league-record");
+      const season = card.querySelector(".league-season");
+      if (record) record.after(spot);
+      else if (season) season.prepend(spot);
+    }
+    if (spot) spot.textContent = `${fantasyPlace(path.place)} of ${path.teams}`;
+  });
 }
 
 function fantasyPathLoad(leagueId) {
