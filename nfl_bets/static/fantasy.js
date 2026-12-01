@@ -211,15 +211,17 @@ function fantasyMatchLine(id) {
   if (!row) return "";
   if (row.bye) return `<i class="league-match">No matchup this week.</i>`;
   if (row.error) return `<i class="league-match">Score did not load.</i>`;
-  const pts = Number.isFinite(row.pts) ? row.pts.toFixed(1) : "—";
-  const opp = Number.isFinite(row.oppPts) ? row.oppPts.toFixed(1) : "—";
+  const live = (Number(row.pts) > 0 || Number(row.oppPts) > 0);
+  const pts = live && Number.isFinite(row.pts) ? row.pts.toFixed(1) : "";
+  const opp = live && Number.isFinite(row.oppPts) ? row.oppPts.toFixed(1) : "";
   const proj = Number.isFinite(row.proj) ? row.proj.toFixed(1) : "—";
   const win = Number.isFinite(row.win) ? `${row.win}% to win` : "";
   const record = row.record ? `<em class="league-record">${fantasyEsc(row.record)}</em>` : "";
   const playoff = Number.isFinite(row.playoff) ? `<em class="league-playoff">${row.playoff}% playoffs</em>` : "";
   const season = record || playoff ? `<span class="league-season">${record}${playoff}</span>` : "";
   const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
-  const score = row.bye ? "" : `<em class="league-pts">${pts}–${opp}</em><em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
+  const scorePts = pts && opp ? `<em class="league-pts">${pts}–${opp}</em>` : "";
+  const score = row.bye ? "" : `${scorePts}<em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
   return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}<em class="league-brief"></em></i>`;
 }
 
@@ -312,7 +314,14 @@ function fantasyPathBox(leagueId, hold) {
     const head = document.createElement("p");
     head.className = "fantasy-path-title";
     head.textContent = "Path to the playoffs";
-    box.append(head, body);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "fantasy-open";
+    open.textContent = "Open";
+    const row = document.createElement("div");
+    row.className = "fantasy-path-head";
+    row.append(head, open);
+    box.append(row, body);
   } else {
     const summary = document.createElement("summary");
     summary.textContent = "Path to the playoffs";
@@ -651,7 +660,9 @@ function fantasyLeaguePicker(board) {
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";
-    card.append(btn, fantasyPathBox(league.league_id, true));
+    const path = fantasyPathBox(league.league_id, true);
+    path.addEventListener("click", () => fantasyRun(board, league.league_id));
+    card.append(btn, path);
     box.append(card);
   });
   fantasyPathWarm();
