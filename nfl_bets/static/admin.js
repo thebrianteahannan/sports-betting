@@ -30,7 +30,7 @@ function loginWhen(stamp) {
 }
 
 function showAdminTab(name) {
-  ["members", "notes", "laws", "errors", "egress", "fantasy", "sliders", "strategies", "sell"].forEach((id) => {
+  ["members", "notes", "laws", "errors", "egress", "fantasy", "strategies", "sell"].forEach((id) => {
     const pane = document.getElementById(`admin-${id}`);
     if (pane) pane.hidden = id !== name;
     const button = document.querySelector(`[data-admin-tab="${id}"]`);
@@ -365,12 +365,10 @@ function bindAdmin() {
   tabs.addEventListener("click", (event) => {
     const button = event.target.closest("[data-admin-tab]");
     if (button) {
-      if (button.dataset.adminTab === "experimental") { if (window.birdMenu) birdMenu("bets"); return; }
       showAdminTab(button.dataset.adminTab);
       if (button.dataset.adminTab === "notes") loadNotes().catch((error) => { const msg = document.getElementById("note-msg"); if (msg) msg.textContent = String(error.message || error); });
       if (button.dataset.adminTab === "laws" && window.paintLaws) window.paintLaws();
       if (button.dataset.adminTab === "fantasy" && window.paintFantasyUse) paintFantasyUse();
-      if (button.dataset.adminTab === "sliders" && window.sliderTry) window.sliderTry();
       if (button.dataset.adminTab === "strategies") paintAdminStrategies();
       if (button.dataset.adminTab === "egress") loadEgress();
     }

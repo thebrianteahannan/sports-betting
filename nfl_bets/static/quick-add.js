@@ -908,27 +908,30 @@ function quickAddBox(board) {
 
   const paint = (focusSearch) => {
     const keep = focusSearch && typeof focusSearch === "number" ? focusSearch : null;
-    const next = quickAddBox(board);
-    // Roster callbacks outlive this box — always swap the live Quick Add node.
-    const live = box.isConnected ? box : null;
-    if (!live || !live.parentNode) return;
-    const shot = live.querySelector(":scope > .find-shot-row");
-    const shotLive = live.querySelector(":scope > .find-shot-live");
-    const leg = live.classList.contains("quick-add-leg");
-    live.replaceWith(next);
-    if (leg) next.classList.add("quick-add-leg");
-    const shotHead = next.querySelector(".quick-add-head");
-    if (shotHead && shotLive) shotHead.after(shotLive);
-    if (shotHead && shot) (shotLive && shotLive.isConnected ? shotLive : shotHead).after(shot);
-    if (typeof betShotMount === "function") betShotMount();
-    if (keep != null) {
-      const field = next.querySelector(".quick-add-search");
-      if (!field) return;
-      field.focus();
-      try { field.setSelectionRange(keep, keep); } catch (error) {}
-      return;
-    }
-    quickAddReveal(next);
+    // The second roster arrives after the first one already replaced this box.
+    const targets = box.isConnected ? [box] : [...document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add")];
+    targets.forEach((live) => {
+      if (!live.parentNode) return;
+      const host = live.closest(".find-board") || board;
+      const next = quickAddBox(host);
+      const shot = live.querySelector(":scope > .find-shot-row");
+      const shotLive = live.querySelector(":scope > .find-shot-live");
+      const leg = live.classList.contains("quick-add-leg");
+      live.replaceWith(next);
+      if (leg) next.classList.add("quick-add-leg");
+      const shotHead = next.querySelector(".quick-add-head");
+      if (shotHead && shotLive) shotHead.after(shotLive);
+      if (shotHead && shot) (shotLive && shotLive.isConnected ? shotLive : shotHead).after(shot);
+      if (typeof betShotMount === "function") betShotMount();
+      if (keep != null) {
+        const field = next.querySelector(".quick-add-search");
+        if (!field) return;
+        field.focus();
+        try { field.setSelectionRange(keep, keep); } catch (error) {}
+        return;
+      }
+      quickAddReveal(next);
+    });
   };
 
   if (!QUICK_WHEN.some(([id]) => id === quickAdd.when)) quickAdd.when = "next";
