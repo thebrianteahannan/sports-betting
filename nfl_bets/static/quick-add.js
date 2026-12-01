@@ -789,6 +789,7 @@ function quickAddLock(person, game, said, odds, fresh) {
   if (typeof trayLockHold === "function") trayLockHold(id);
   parlayLeg.set(id, bet);
   if (typeof paintParlay === "function") paintParlay();
+  quickAddStay();
   quickAddShowAdded(bet);
   return true;
 }
@@ -884,10 +885,18 @@ function quickAddPut(board, fresh) {
   return bet;
 }
 
+function quickAddStay() {
+  document.querySelectorAll("#desk-glass-in .find-start").forEach((node) => {
+    node.hidden = false;
+    node.classList.add("find-start-open");
+  });
+}
+
 function quickAddFoldValue(bet) {
   quickAdd.prop = "";
   quickAdd.value = "";
   quickAdd.added = (bet && bet.label) || "";
+  quickAddStay();
   document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add").forEach((node) => {
     const board = node.closest(".find-board") || document.querySelector("#desk-glass-in .find-board");
     if (!board || !node.parentNode) return;
