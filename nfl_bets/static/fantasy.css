@@ -396,7 +396,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
-  width: min(100%, 28rem);
+  width: 100%;
 }
 
 .fantasy-board .fantasy-seek {

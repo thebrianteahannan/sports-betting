@@ -658,12 +658,12 @@ function fantasyLeaguePicker(board) {
     fantasyPathClear();
     paintFantasy(board);
   });
+  actions.append(again);
   // Keep a change control on the league picker too.
   const change = document.createElement("p");
   change.className = "fantasy-lead";
   change.textContent = `Sleeper: ${fantasyState.user}`;
   box.prepend(change);
-  box.append(again);
   board.append(box);
 }
 

@@ -270,10 +270,18 @@ async function oneLeague(user, leagueId, week) {
   if (week && week >= start) {
     const me = teams.find((team) => team.id === mine.roster_id);
     const place = rankTeams(teams).findIndex((team) => team.id === mine.roster_id) + 1;
-    return {
-      summary: `${recordOf(me)}. The playoffs are on.`,
-      lines: [`You finished ${recordOf(me)}, ${placeWord(place)} of ${teams.length}. The playoffs started in week ${start}.`],
-    };
+    const bracket = await sleeperGet(`/league/${encodeURIComponent(leagueId)}/winners_bracket`).catch(() => []);
+    const field = new Set();
+    (Array.isArray(bracket) ? bracket : []).forEach((row) => {
+      if (row && row.t1 != null) field.add(Number(row.t1));
+      if (row && row.t2 != null) field.add(Number(row.t2));
+    });
+    const made = field.size ? field.has(Number(mine.roster_id)) : (spots > 0 ? place <= spots : null);
+    const finish = `You finished ${recordOf(me)}, ${placeWord(place)} of ${teams.length}.`;
+    const cut = spots > 0 ? (spots === 1 ? " 1 team gets in." : ` ${spots} teams get in.`) : "";
+    const call = made == null ? "The playoffs are on." : made ? "You made the playoffs." : "You missed the playoffs.";
+    const verdict = made == null ? ` The playoffs started in week ${start}.` : made ? " You are in." : " You are out.";
+    return { summary: `${recordOf(me)}. ${call}`, lines: [`${finish}${cut}${verdict}`] };
   }
   const weeks = [];
   for (let at = week || start; at < start; at += 1) weeks.push(at);
