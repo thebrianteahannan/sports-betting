@@ -261,15 +261,15 @@
   align-items: center;
 }
 
-#desk.tv-full #desk-glass .fantasy-board .fantasy-leagues .fantasy-team > button.fantasy-open,
-.fantasy-board .fantasy-leagues .fantasy-team > button.fantasy-open {
-  margin: 0 0.15rem 0 0.45rem !important;
-  align-self: center;
+.fantasy-board .fantasy-leagues .fantasy-row-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.15rem 0 0.45rem;
 }
 
-#desk.tv-full #desk-glass .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team > button.fantasy-open,
-.fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team > button.fantasy-open {
-  display: none !important;
+.fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-row-acts {
+  display: none;
 }
 
 .fantasy-board .fantasy-path-body p {
@@ -349,13 +349,53 @@
 .fantasy-board .league-place { color: #f4f7fb; font-style: normal; }
 .fantasy-board .league-playoff { color: #e7c15a; font-style: normal; }
 .fantasy-board .league-brief { display: none; }
-.fantasy-board[data-match-zoom="3"] .league-brief:not(:empty) {
-  display: block;
+.fantasy-board[data-match-zoom="3"] .league-brief:not(:empty),
+.fantasy-board[data-match-zoom="4"] .league-brief:not(:empty) {
+  display: inline;
   color: #e7c15a;
   font-style: normal;
   font-weight: 750;
   font-size: 13px;
   white-space: nowrap;
+}
+
+.fantasy-board .fantasy-leagues .league-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  margin: 0.2rem 0 0.05rem;
+  justify-self: stretch;
+  color: #e7c15a;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fantasy-board .fantasy-leagues .league-group::after {
+  content: "";
+  height: 1px;
+  flex: 1 1 auto;
+  background: rgba(231, 193, 90, 0.7);
+}
+
+.fantasy-board .league-tag.in {
+  border-color: #3dff6e;
+  background: #3dff6e;
+  color: #04140c;
+}
+
+.fantasy-board .league-tag.fight {
+  border-color: #e7c15a;
+  background: #e7c15a;
+  color: #1a1400;
+}
+
+.fantasy-board .league-tag.out {
+  border-color: #ff6b6b;
+  background: #ff6b6b;
+  color: #1a0808;
 }
 .fantasy-board .league-who { color: #d5deea; font-style: normal; }
 
@@ -1308,9 +1348,9 @@
   }
 
   .fantasy-board:not([data-match-zoom="4"]) .league-match {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     flex-wrap: nowrap;
-    min-width: 0;
+    min-width: min-content;
   }
 
   .fantasy-board:not([data-match-zoom="4"]) .league-match > em,

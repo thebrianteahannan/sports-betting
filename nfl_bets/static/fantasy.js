@@ -218,11 +218,11 @@ function fantasyMatchLine(id) {
   const win = Number.isFinite(row.win) ? `${row.win}% to win` : "";
   const record = row.record ? `<em class="league-record">${fantasyEsc(row.record)}</em>` : "";
   const playoff = Number.isFinite(row.playoff) ? `<em class="league-playoff">${row.playoff}% playoffs</em>` : "";
-  const season = record || playoff ? `<span class="league-season">${record}${playoff}</span>` : "";
+  const season = `<span class="league-season">${record}${playoff}<em class="league-brief"></em></span>`;
   const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
   const scorePts = pts && opp ? `<em class="league-pts">${pts}–${opp}</em>` : "";
   const score = row.bye ? "" : `${scorePts}<em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
-  return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}<em class="league-brief"></em></i>`;
+  return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}</i>`;
 }
 
 const fantasyPaths = {};
@@ -257,6 +257,71 @@ function fantasyPlace(n) {
   return `${v}${suf}`;
 }
 
+function fantasyStand(brief) {
+  if (brief === "In.") return { id: "in", label: "In" };
+  if (brief === "Out.") return { id: "out", label: "Out" };
+  if (brief) return { id: "fight", label: "Fighting" };
+  return null;
+}
+
+function fantasyBucket(league) {
+  const stand = fantasyStand((fantasyPaths[league.league_id] || {}).brief || "");
+  if (!stand) return 1;
+  if (stand.id === "in") return 0;
+  if (stand.id === "out") return 2;
+  return 1;
+}
+
+function fantasySortLeagues(leagues) {
+  const playoff = (league) => {
+    const row = fantasyState.matchups && fantasyState.matchups[league.league_id];
+    return Number.isFinite(row && row.playoff) ? row.playoff : -1;
+  };
+  const place = (league) => {
+    const path = fantasyPaths[league.league_id];
+    return path && path.place ? path.place : 99;
+  };
+  return leagues.slice().sort((a, b) => {
+    const bucket = fantasyBucket(a) - fantasyBucket(b);
+    if (bucket) return bucket;
+    if (fantasyBucket(a) === 1) {
+      const pct = playoff(b) - playoff(a);
+      if (pct) return pct;
+    } else {
+      const spot = place(a) - place(b);
+      if (spot) return spot;
+    }
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+}
+
+function fantasyOrderLeagues(box) {
+  const list = box && box.classList && box.classList.contains("fantasy-leagues") ? box : document.querySelector(".fantasy-board .fantasy-leagues");
+  if (!list || !fantasyState.leagues.length) return;
+  const cards = new Map();
+  list.querySelectorAll(":scope > .fantasy-team").forEach((card) => {
+    const id = (card.querySelector("[data-league]") || {}).dataset;
+    if (id && id.league) cards.set(id.league, card);
+  });
+  list.querySelectorAll(":scope > .league-group").forEach((node) => node.remove());
+  let last = -1;
+  fantasySortLeagues(fantasyState.leagues).forEach((league) => {
+    const card = cards.get(String(league.league_id));
+    if (!card) return;
+    const bucket = fantasyBucket(league);
+    if (bucket !== last) {
+      const rule = document.createElement("div");
+      rule.className = "league-group";
+      const label = document.createElement("span");
+      label.textContent = ["In", "Fighting", "Out"][bucket];
+      rule.append(label);
+      list.append(rule);
+    }
+    last = bucket;
+    list.append(card);
+  });
+}
+
 function fantasyPathFill(leagueId) {
   const path = fantasyPaths[leagueId];
   if (!path) return;
@@ -264,6 +329,22 @@ function fantasyPathFill(leagueId) {
   document.querySelectorAll(`button.fantasy-league[data-league="${leagueId}"]`).forEach((card) => {
     const brief = card.querySelector(".league-brief");
     if (brief) brief.textContent = path.brief || "";
+    const stand = fantasyStand(path.brief || "");
+    let tags = card.querySelector(".league-tags");
+    if (stand && !tags) {
+      tags = document.createElement("span");
+      tags.className = "league-tags";
+      card.append(tags);
+    }
+    let mark = tags && tags.querySelector(".league-stand");
+    if (stand && tags && !mark) {
+      mark = document.createElement("i");
+      tags.append(mark);
+    }
+    if (mark && stand) {
+      mark.className = `league-tag league-stand ${stand.id}`;
+      mark.textContent = stand.label;
+    } else if (mark) mark.remove();
     const playoff = card.querySelector(".league-playoff");
     if (playoff && path.brief === "In.") playoff.textContent = "100% playoffs";
     else if (playoff && path.brief === "Out.") playoff.textContent = "0% playoffs";
@@ -279,6 +360,7 @@ function fantasyPathFill(leagueId) {
     }
     if (spot) spot.textContent = `${fantasyPlace(path.place)} of ${path.teams}`;
   });
+  fantasyOrderLeagues();
 }
 
 function fantasyPathLoad(leagueId) {
@@ -301,6 +383,22 @@ function fantasyPathWarm() {
   document.querySelectorAll(".fantasy-leagues .fantasy-path[data-league]").forEach((box) => fantasyPathLoad(box.dataset.league));
 }
 
+function fantasySleeperOpen(leagueId) {
+  window.open(`https://sleeper.com/leagues/${encodeURIComponent(leagueId)}/team`, "_blank", "noopener,noreferrer");
+}
+
+function fantasySleeperButton(leagueId) {
+  const sleeper = document.createElement("button");
+  sleeper.type = "button";
+  sleeper.className = "fantasy-open";
+  sleeper.textContent = "Sleeper";
+  sleeper.addEventListener("click", (event) => {
+    event.stopPropagation();
+    fantasySleeperOpen(leagueId);
+  });
+  return sleeper;
+}
+
 function fantasyPathBox(leagueId, hold) {
   const box = document.createElement(hold ? "div" : "details");
   box.className = hold ? "fantasy-path fantasy-path-open" : "fantasy-path";
@@ -320,7 +418,7 @@ function fantasyPathBox(leagueId, hold) {
     open.textContent = "Open";
     const row = document.createElement("div");
     row.className = "fantasy-path-head";
-    row.append(head, open);
+    row.append(head, fantasySleeperButton(leagueId), open);
     box.append(row, body);
   } else {
     const summary = document.createElement("summary");
@@ -644,7 +742,7 @@ function fantasyLeaguePicker(board) {
   if (rooting) box.append(rooting);
   box.append(fantasyMatchBar());
   fantasyAskMatchups();
-  fantasyState.leagues.forEach((league) => {
+  fantasySortLeagues(fantasyState.leagues).forEach((league) => {
     const btn = document.createElement("button");
     btn.type = "button";
     const hit = fantasyState.checks && fantasyState.checks[league.league_id];
@@ -665,11 +763,15 @@ function fantasyLeaguePicker(board) {
     open.className = "fantasy-open";
     open.textContent = "Open";
     open.addEventListener("click", () => fantasyRun(board, league.league_id));
+    const acts = document.createElement("div");
+    acts.className = "fantasy-row-acts";
+    acts.append(open, fantasySleeperButton(league.league_id));
     const path = fantasyPathBox(league.league_id, true);
     path.addEventListener("click", () => fantasyRun(board, league.league_id));
-    card.append(btn, open, path);
+    card.append(btn, acts, path);
     box.append(card);
   });
+  fantasyOrderLeagues(box);
   fantasyPathWarm();
   fantasyState.leagues.forEach((league) => fantasyPathFill(league.league_id));
   const again = document.createElement("button");
@@ -1018,7 +1120,7 @@ function fantasyLineup(board, result) {
     sleeper.className = "fantasy-back";
     sleeper.textContent = "Open in Sleeper";
     sleeper.addEventListener("click", () => {
-      window.open(`https://sleeper.com/leagues/${encodeURIComponent(leagueId)}/team`, "_blank", "noopener,noreferrer");
+      fantasySleeperOpen(leagueId);
     });
     acts.append(sleeper);
   }

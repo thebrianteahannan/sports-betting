@@ -869,7 +869,7 @@ async function leagueCheck(body, board) {
       return { league_id: league.league_id, name: league.name, ok: true, skip: true, tags: [], status: league.status };
     }
     try {
-      const pack = await packRoster(league.league_id, user.user_id);
+      const pack = await packRoster(league.league_id, user.user_id, { fresh: true });
       const tags = actionTags(buildLineup(pack, ctx));
       return { league_id: league.league_id, name: league.name, ok: tags.length === 0, tags, status: league.status };
     } catch (error) {
