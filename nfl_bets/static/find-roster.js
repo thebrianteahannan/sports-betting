@@ -167,7 +167,9 @@ function rosterPlus(button, person) {
 
 function rosterFlags(roster) {
   const hide = window.memberHide || {}, name = roster && roster.dataset.team;
-  return (name && hide.teams && hide.teams[name]) || hide;
+  const own = (name && hide.teams && hide.teams[name]) || {};
+  const pick = (key, on) => Object.prototype.hasOwnProperty.call(own, key) ? !!own[key] : on;
+  return { defense: pick("defense", true), bench: pick("bench", false), empty: pick("empty", false), out: pick("out", false), stars: pick("stars", true) };
 }
 
 function rosterHide() {

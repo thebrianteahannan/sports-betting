@@ -118,6 +118,24 @@ function manageShown(row) {
   return manageWhenOk(row);
 }
 
+let manageRevealSig = "";
+
+function manageReveal(row) {
+  if (!row || !Array.isArray(row.legs) || !row.legs.length) return;
+  const sig = row.legs.map((leg) => `${leg.label}|${leg.market || ""}|${leg.match || ""}|${leg.kickoff || ""}`).join("~");
+  if (!sig || sig === manageRevealSig) return;
+  manageRevealSig = sig;
+  const ticket = { legs: row.legs, locked: !!row.locked, slate: !!row.slate };
+  if (typeof manageShown === "function" && manageShown(ticket)) return;
+  if (typeof manageFilter !== "undefined" && manageFilter === "locked" && !ticket.locked) manageFilter = "all";
+  if (typeof manageFilter !== "undefined" && manageFilter === "open" && ticket.locked) manageFilter = "all";
+  if (manageWhenOk(ticket)) return;
+  for (const span of ["today", "week", "all"]) {
+    manageWhen = span;
+    if (manageWhenOk(ticket)) break;
+  }
+}
+
 function manageFilters(box) {
   const chip = (parent, label, on, pick) => {
     const button = document.createElement("button");

@@ -622,7 +622,7 @@ const server = http.createServer(async (req, res) => {
           ownerId: url.searchParams.get("ownerId") || "",
           season: url.searchParams.get("season") || "",
         });
-        if (data && data.user && data.user.username) await require("./fantasy-use").note(readKey, writeKey, data.user.username);
+        if (data && data.user && data.user.username) require("./fantasy-use").note(readKey, writeKey, data.user.username);
         sendJson(res, data);
       } catch (error) {
         sendJson(res, { error: String((error && error.message) || error) }, 400);
@@ -738,7 +738,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === "/api/fantasy/start-sit") {
         try {
           const data = await require("./fantasy-api").startSit(body || {}, await board().catch(() => ({})));
-          if (!(body && body.watch) && body && body.user) await require("./fantasy-use").note(readKey, writeKey, body.user);
+          if (!(body && body.watch) && body && body.user) require("./fantasy-use").note(readKey, writeKey, body.user);
           sendJson(res, data);
         } catch (error) {
           sendJson(res, { error: String((error && error.message) || error) }, 400);
@@ -772,7 +772,7 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === "/api/fantasy/league-check") {
         try {
           const data = await require("./fantasy-api").leagueCheck(body || {}, await board().catch(() => ({})));
-          if (body && body.user) await require("./fantasy-use").note(readKey, writeKey, body.user);
+          if (body && body.user) require("./fantasy-use").note(readKey, writeKey, body.user);
           sendJson(res, data);
         } catch (error) {
           sendJson(res, { error: String((error && error.message) || error) }, 400);

@@ -643,7 +643,7 @@ if (typeof paintParlay === "function") {
       saveStore(saveList().filter((row) => row.id !== window.parlayOpenId));
       window.parlayOpenId = "";
       saveHeld = "";
-    } else if (parlayLeg.size && sig !== saveHeld && (!open || saveSig(open.legs) !== sig)) { saveHeld = ""; saveNow(); }
+    } else if (parlayLeg.size && sig !== saveHeld && (!open || saveSig(open.legs) !== sig)) { saveHeld = ""; const saved = saveNow(); if (saved && typeof manageReveal === "function") manageReveal(saved); }
     savePaint();
   };
 }

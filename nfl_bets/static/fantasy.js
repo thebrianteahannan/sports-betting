@@ -21,6 +21,7 @@ function fantasyMatchApply(next) {
   document.querySelectorAll(".fantasy-board").forEach((board) => { board.dataset.matchZoom = String(fantasyMatchZoom); });
   try { localStorage.setItem("fantasyMatchZoom", String(fantasyMatchZoom)); } catch (error) {}
   if (fantasyMatchZoom > 0) fantasyAskMatchups();
+  if (fantasyMatchZoom >= FANTASY_MATCH_MAX) fantasyPathWarm();
 }
 
 const FANTASY_ZOOM_MAX = 2;
@@ -232,10 +233,13 @@ function fantasyPathClear() {
 
 function fantasyPathApply(box, path) {
   if (!box || !path) return;
+  const title = path.summary ? `Path to the playoffs · ${path.summary}` : "Path to the playoffs";
   const summary = box.querySelector("summary");
+  const head = box.querySelector(".fantasy-path-title");
   const body = box.querySelector(".fantasy-path-body");
-  if (!summary || !body) return;
-  summary.textContent = path.summary ? `Path to the playoffs · ${path.summary}` : "Path to the playoffs";
+  if (!body) return;
+  if (summary) summary.textContent = title;
+  if (head) head.textContent = title;
   body.replaceChildren();
   (path.lines || [path.error || "The playoff path did not load."]).forEach((line) => {
     const p = document.createElement("p");
@@ -265,22 +269,34 @@ function fantasyPathLoad(leagueId) {
   }).finally(() => fantasyPathBusy.delete(leagueId));
 }
 
-function fantasyPathBox(leagueId) {
-  const box = document.createElement("details");
-  box.className = "fantasy-path";
+function fantasyPathWarm() {
+  if (fantasyMatchZoom < FANTASY_MATCH_MAX) return;
+  document.querySelectorAll(".fantasy-leagues .fantasy-path[data-league]").forEach((box) => fantasyPathLoad(box.dataset.league));
+}
+
+function fantasyPathBox(leagueId, hold) {
+  const box = document.createElement(hold ? "div" : "details");
+  box.className = hold ? "fantasy-path fantasy-path-open" : "fantasy-path";
   box.dataset.league = String(leagueId || "");
-  const summary = document.createElement("summary");
-  summary.textContent = "Path to the playoffs";
   const body = document.createElement("div");
   body.className = "fantasy-path-body";
   const wait = document.createElement("p");
   wait.textContent = "Checking the standings and the rest of the schedule.";
   body.append(wait);
-  box.append(summary, body);
-  if (leagueId) {
+  if (hold) {
+    const head = document.createElement("p");
+    head.className = "fantasy-path-title";
+    head.textContent = "Path to the playoffs";
+    box.append(head, body);
+  } else {
+    const summary = document.createElement("summary");
+    summary.textContent = "Path to the playoffs";
+    box.append(summary, body);
+  }
+  if (leagueId && !hold) {
     fantasyPathApply(box, fantasyPaths[leagueId]);
     fantasyPathLoad(leagueId);
-  }
+  } else if (leagueId) fantasyPathApply(box, fantasyPaths[leagueId]);
   return box;
 }
 
@@ -610,9 +626,10 @@ function fantasyLeaguePicker(board) {
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
     const card = document.createElement("div");
     card.className = "fantasy-team";
-    card.append(fantasyPathBox(league.league_id), btn);
+    card.append(btn, fantasyPathBox(league.league_id, true));
     box.append(card);
   });
+  fantasyPathWarm();
   const again = document.createElement("button");
   again.type = "button";
   again.className = "fantasy-back";

@@ -180,9 +180,25 @@
 
 .fantasy-board .fantasy-team {
   display: grid;
-  gap: 0.35rem;
   width: 100%;
   max-width: 28rem;
+}
+
+.fantasy-board .fantasy-leagues .fantasy-path { display: none; }
+
+.fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-team {
+  border: 1px solid rgba(61, 255, 110, 0.55);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #07140f;
+}
+
+.fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-path {
+  display: block;
+  border: none;
+  border-top: 1px solid rgba(231, 193, 90, 0.35);
+  border-radius: 0;
+  background: transparent;
 }
 
 .fantasy-board .fantasy-path {
@@ -194,18 +210,30 @@
 
 .fantasy-board .fantasy-lineup .fantasy-path { max-width: none; }
 
-.fantasy-board .fantasy-path summary {
-  cursor: pointer;
+.fantasy-board .fantasy-path summary,
+.fantasy-board .fantasy-path-title {
   color: #e7c15a;
   font-weight: 750;
   font-size: 14px;
 }
+
+.fantasy-board .fantasy-path summary { cursor: pointer; }
+
+.fantasy-board .fantasy-path-title { margin: 0.45rem 0 0; }
 
 .fantasy-board .fantasy-path-body p {
   margin: 0.4rem 0 0;
   color: #d5deea;
   font-size: 14px;
   line-height: 1.4;
+}
+
+#desk.tv-full #desk-glass .fantasy-board[data-match-zoom="4"] .fantasy-leagues button.fantasy-league,
+.fantasy-board[data-match-zoom="4"] .fantasy-leagues button.fantasy-league {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 #desk.tv-full #desk-glass .fantasy-board button.fantasy-league,
