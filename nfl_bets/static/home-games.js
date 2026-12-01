@@ -478,52 +478,6 @@ function homeLeagueOn(games) {
   return homeLeagueList(games).includes(homeLeague) ? homeLeague : "";
 }
 
-function homeTdChip(games) {
-  if (homeGamesTab !== "rec") return null;
-  const league = homeLeagueOn(games);
-  if (league && league !== "NFL") return null;
-  const hasNfl = games.some((game) => String(game.sport || "") === "NFL")
-    || ((homeRecs && homeRecs.picks) || []).some((pick) => homePickSport(pick) === "NFL");
-  if (!hasNfl) return null;
-  const go = document.createElement("button");
-  go.type = "button";
-  go.className = "desk-games-td";
-  go.textContent = "Anytime TDs ›";
-  go.title = "See who is most likely to score a touchdown";
-  go.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const ready = () => {
-      const board = document.querySelector("#desk-glass-in .find-board");
-      if (!board || typeof startTdGo !== "function") return null;
-      if (!(board.people || []).some((person) => person.kind === "player" && (person.bets || []).length)) return null;
-      return board;
-    };
-    const open = () => {
-      const board = ready();
-      if (!board) return false;
-      startTdGo(board);
-      return true;
-    };
-    if (typeof goFull === "function") goFull();
-    if (open()) return;
-    let tries = 0, asked = false;
-    const wait = setInterval(() => {
-      if (open() || ++tries > 100) { clearInterval(wait); return; }
-      const desk = document.getElementById("desk");
-      if (!desk || !desk.classList.contains("tv-full")) {
-        if (typeof goFull === "function") goFull();
-        return;
-      }
-      if (!asked && !document.querySelector("#desk-glass-in .find-board") && typeof birdMenu === "function") {
-        asked = true;
-        birdMenu("find");
-      }
-    }, 100);
-  });
-  return go;
-}
-
 function homeLeagueCounts(games) {
   const by = { "": 0 };
   homeLeagueList(games).forEach((league) => { by[league] = 0; });
@@ -727,11 +681,6 @@ function startStrip(box) {
       if (random) head.append(random);
     }
   }
-  if (tab === "rec") {
-    const live = document.querySelector("#desk-glass-in .find-board");
-    const td = (live && (live.people || []).length && typeof startTdButton === "function" && startTdButton(live)) || homeTdChip(leftGames());
-    if (td) head.append(td);
-  }
   const dial = tab === "rec" && typeof recDialBar === "function" ? recDialBar(typeof startDialCommit === "function" ? startDialCommit : null) : null;
   const body = tab === "games" ? gameNodes : [...(dial ? [dial] : []), ...recs];
   box.replaceChildren(head, ...body);
@@ -802,14 +751,6 @@ function homeGamesPaint() {
   said.className = "desk-games-said";
   said.textContent = `${names.length === 1 ? names[0] : "Your friends"} sent you ${fresh.length === 1 ? "a bet" : `${fresh.length} bets`}`;
   const leagues = fresh.length ? [] : homeLeagues(box, games);
-  const td = !fresh.length && homeTdChip(games);
-  if (td && leagues[0]) leagues[0].append(td);
-  else if (td) {
-    const row = document.createElement("span");
-    row.className = "desk-games-leagues";
-    row.append(td);
-    leagues.push(row);
-  }
   head.append(fresh.length ? said : homeGamesTabs(box, games));
   const me = homeGamesMe();
   if (me) head.append(me);
