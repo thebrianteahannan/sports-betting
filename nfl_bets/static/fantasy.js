@@ -138,6 +138,7 @@ async function fantasyPullLeagues(board, user) {
     const data = await fantasyGet(`/api/fantasy/sleeper?user=${encodeURIComponent(name)}`);
     fantasyState.user = (data.user && data.user.username) || name;
     fantasyState.leagues = data.leagues || [];
+    fantasyPathClear();
     fantasyState.leagueId = "";
     fantasyState.result = null;
     fantasyState.checks = null;
@@ -219,6 +220,68 @@ function fantasyMatchLine(id) {
   const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
   const score = row.bye ? "" : `<em class="league-pts">${pts}–${opp}</em><em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
   return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}</i>`;
+}
+
+const fantasyPaths = {};
+const fantasyPathBusy = new Set();
+
+function fantasyPathClear() {
+  Object.keys(fantasyPaths).forEach((key) => delete fantasyPaths[key]);
+  fantasyPathBusy.clear();
+}
+
+function fantasyPathApply(box, path) {
+  if (!box || !path) return;
+  const summary = box.querySelector("summary");
+  const body = box.querySelector(".fantasy-path-body");
+  if (!summary || !body) return;
+  summary.textContent = path.summary ? `Path to the playoffs · ${path.summary}` : "Path to the playoffs";
+  body.replaceChildren();
+  (path.lines || [path.error || "The playoff path did not load."]).forEach((line) => {
+    const p = document.createElement("p");
+    p.textContent = line;
+    body.append(p);
+  });
+}
+
+function fantasyPathFill(leagueId) {
+  const path = fantasyPaths[leagueId];
+  if (!path) return;
+  document.querySelectorAll(`.fantasy-path[data-league="${leagueId}"]`).forEach((box) => fantasyPathApply(box, path));
+}
+
+function fantasyPathLoad(leagueId) {
+  if (!leagueId || fantasyPaths[leagueId] || fantasyPathBusy.has(leagueId) || !fantasyState.user) return;
+  fantasyPathBusy.add(leagueId);
+  const user = fantasyState.user;
+  fantasyPost("/api/fantasy/playoff", { user, leagueId }).then((data) => {
+    if (fantasyState.user !== user) return;
+    fantasyPaths[leagueId] = (data && data.path) || { error: "The playoff path did not load." };
+    fantasyPathFill(leagueId);
+  }).catch(() => {
+    if (fantasyState.user !== user) return;
+    fantasyPaths[leagueId] = { error: "The playoff path did not load." };
+    fantasyPathFill(leagueId);
+  }).finally(() => fantasyPathBusy.delete(leagueId));
+}
+
+function fantasyPathBox(leagueId) {
+  const box = document.createElement("details");
+  box.className = "fantasy-path";
+  box.dataset.league = String(leagueId || "");
+  const summary = document.createElement("summary");
+  summary.textContent = "Path to the playoffs";
+  const body = document.createElement("div");
+  body.className = "fantasy-path-body";
+  const wait = document.createElement("p");
+  wait.textContent = "Checking the standings and the rest of the schedule.";
+  body.append(wait);
+  box.append(summary, body);
+  if (leagueId) {
+    fantasyPathApply(box, fantasyPaths[leagueId]);
+    fantasyPathLoad(leagueId);
+  }
+  return box;
 }
 
 async function fantasyAskMatchups() {
@@ -545,7 +608,10 @@ function fantasyLeaguePicker(board) {
       : "";
     btn.innerHTML = `<b>${fantasyEsc(league.name)}</b>${fantasyMatchLine(league.league_id)}${tagHtml}`;
     btn.addEventListener("click", () => fantasyRun(board, league.league_id));
-    box.append(btn);
+    const card = document.createElement("div");
+    card.className = "fantasy-team";
+    card.append(fantasyPathBox(league.league_id), btn);
+    box.append(card);
   });
   const again = document.createElement("button");
   again.type = "button";
@@ -572,6 +638,7 @@ function fantasyLeaguePicker(board) {
       matchError: "",
     };
     fantasyRootWhen = "";
+    fantasyPathClear();
     paintFantasy(board);
   });
   // Keep a change control on the league picker too.
@@ -884,6 +951,7 @@ function fantasyLineup(board, result) {
       fantasyRun(board, fantasyState.leagueId, { refresh: true });
     });
   }
+  if (result.league && result.league.league_id) wrap.append(fantasyPathBox(result.league.league_id));
   wrap.append(meta);
 
   if ((result.swaps || []).length) {

@@ -745,6 +745,14 @@ const server = http.createServer(async (req, res) => {
         }
         return;
       }
+      if (url.pathname === "/api/fantasy/playoff") {
+        try {
+          sendJson(res, await require("./fantasy-path").playoffPath(body || {}));
+        } catch (error) {
+          sendJson(res, { error: String((error && error.message) || error) }, 400);
+        }
+        return;
+      }
       if (url.pathname === "/api/fantasy/matchups") {
         try {
           sendJson(res, await require("./fantasy-api").matchups(body || {}, await board().catch(() => ({}))));
