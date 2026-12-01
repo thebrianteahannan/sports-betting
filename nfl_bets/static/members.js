@@ -115,7 +115,7 @@ function showMember(payload) {
   window.memberName = member.name || "";
   window.memberBorn = member.born || "";
   window.memberState = member.state || "";
-  window.memberBook = member.book || ""; window.memberSleeper = member.sleeper || ""; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; paintListed();
+  window.memberBook = member.book || ""; window.memberSleeper = member.sleeper || ""; window.memberEspn = Array.isArray(member.espn) ? member.espn : []; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; paintListed();
   if (typeof rosterHide === "function") rosterHide();
   window.fullAt = member.fullAt || "";
   if (window.applyMember) applyMember(window.memberState);

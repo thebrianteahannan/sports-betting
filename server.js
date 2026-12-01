@@ -344,6 +344,25 @@ function ensureTrial(user) {
   return true;
 }
 
+function cleanEspn(rows) {
+  const out = [];
+  const seen = new Set();
+  (Array.isArray(rows) ? rows : []).forEach((row) => {
+    const id = String((row && (row.id || row.leagueId || row.league_id)) || "");
+    if (!/^\d{1,12}$/.test(id) || seen.has(id)) return;
+    seen.add(id);
+    const season = String((row && row.season) || "");
+    const teamId = String((row && (row.teamId || row.team_id)) || "");
+    out.push({
+      id,
+      season: /^\d{4}$/.test(season) ? season : "",
+      teamId: /^\d{1,8}$/.test(teamId) ? teamId : "",
+      name: String((row && row.name) || "").replace(/\s+/g, " ").trim().slice(0, 80),
+    });
+  });
+  return out.slice(0, 20);
+}
+
 function cleanState(value) {
   const state = String(value || "").trim().toUpperCase();
   if (!"AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ").includes(state)) throw new Error("Choose your state.");
@@ -400,6 +419,7 @@ function publicMember(user) {
     state: user.state || "",
     book: user.book || "",
     sleeper: user.sleeper || "",
+    espn: cleanEspn(user.espn),
     hide: user.hide || {},
     teams: Array.isArray(user.teams) ? user.teams : null,
     league: user.league || null,
@@ -870,6 +890,18 @@ async function onRequest(req, res) {
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
         row.sleeper = sleeper;
+        await writeKey("bets/members.json", data);
+        sendJson(res, { member: publicMember(row) });
+        return;
+      }
+      if (url.pathname === "/api/espn") {
+        const user = await memberFrom(req);
+        if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }
+        const espn = cleanEspn(body.espn);
+        const data = await loadMembers();
+        const row = data.users.find((item) => item.id === user.id);
+        if (!row) throw new Error("That membership is not here.");
+        row.espn = espn;
         await writeKey("bets/members.json", data);
         sendJson(res, { member: publicMember(row) });
         return;

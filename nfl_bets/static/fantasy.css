@@ -438,6 +438,16 @@
   font-weight: 800;
 }
 
+.fantasy-board .league-src {
+  margin-left: 0.35rem;
+  color: #e7c15a;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .fantasy-board .league-tag {
   display: inline-flex;
   align-items: center;
