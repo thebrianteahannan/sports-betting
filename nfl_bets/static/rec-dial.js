@@ -1,4 +1,4 @@
-/** Recommended dial: tickets on the left, then more bets as the record's edge gets smaller.
+/** Recommended dial: candidates on the left, recommended bets on the right.
  * Same drag pattern as Live Less↔More: step any, pointer capture, no rebuild while the thumb moves. */
 
 const REC_DIAL_MAX = 5;
@@ -104,8 +104,8 @@ function recDialTone(level) {
 function recDialSay(level, showing) {
   const n = Number(showing);
   const count = Number.isFinite(n) ? ` · ${Math.max(0, Math.round(n))}` : "";
-  if (level <= 0) return `Tickets${count}`;
-  return `Show more${count}`;
+  if (level <= 0) return `Recommended${count}`;
+  return `Candidates${count}`;
 }
 
 function recDialShowingOf(level, ranks) {
@@ -385,8 +385,8 @@ function recDialCountPaint(counts) {
   document.querySelectorAll(".rec-dial").forEach((bar) => {
     const less = bar.querySelector(".rec-dial-less .rec-dial-n");
     const more = bar.querySelector(".rec-dial-more .rec-dial-n");
-    if (less) less.textContent = String(tickets);
-    if (more) more.textContent = String(rest);
+    if (less) less.textContent = String(rest);
+    if (more) more.textContent = String(tickets);
     bar.dataset.ranks = ranks.join(",");
     bar.dataset.all = String(tickets + rest);
   });
@@ -402,10 +402,10 @@ function recDialBar(onCommit) {
   bar.className = "rec-dial";
   const less = document.createElement("span");
   less.className = "rec-dial-less";
-  less.innerHTML = `Tickets <i class="rec-dial-n">0</i>`;
+  less.innerHTML = `Candidates <i class="rec-dial-n">0</i>`;
   const more = document.createElement("span");
   more.className = "rec-dial-more";
-  more.innerHTML = `Show more <i class="rec-dial-n">0</i>`;
+  more.innerHTML = `Recommended <i class="rec-dial-n">0</i>`;
   const slide = document.createElement("span");
   slide.className = "rec-dial-slide";
   const input = document.createElement("input");
@@ -419,7 +419,7 @@ function recDialBar(onCommit) {
   input.setAttribute("aria-valuemax", String(REC_DIAL_MAX));
   input.setAttribute("aria-valuenow", String(recDial));
   input.setAttribute("aria-valuetext", recDialSay(recDial));
-  input.setAttribute("aria-label", "Show more or fewer recommended picks");
+  input.setAttribute("aria-label", "Candidates on the left, recommended bets on the right");
   input.title = recDialSay(recDial);
   const now = document.createElement("i");
   now.className = "rec-dial-now";

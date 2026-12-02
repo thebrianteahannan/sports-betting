@@ -867,10 +867,7 @@ function startFilterPack(box, leagues, gameBar, board, picks, tabNow) {
   fold.append(summary, startSpanBar());
   if (leagues && leagues[0]) fold.append(leagues[0]);
   if (gameBar) fold.append(gameBar);
-  if (tabNow === "rec") {
-    fold.append(startRandomBar(board, picks));
-    if (picks && picks.length) fold.append(startKindBar(picks));
-  }
+  if (tabNow === "rec" && picks && picks.length) fold.append(startKindBar(picks));
   fold.addEventListener("toggle", () => {
     startFoldOpen.filters = fold.open;
     if (startFiltersMute) { startFiltersMute -= 1; return; }
@@ -1255,20 +1252,20 @@ function startRecRecord() {
     const enoughN = typeof tagStackEnough === "number" ? tagStackEnough : 8;
     const stacks = typeof tagStackHtml === "function" ? tagStackHtml(tagged, startTagEnough ? enoughN : 0) : "";
     const leagueChips = tagLeagues.length > 1 ? ["", ...tagLeagues].map((name) => `<button type="button" class="desk-games-league${name === startTagLeague ? " on" : ""}" data-tag-league="${escHtml(name)}" aria-pressed="${name === startTagLeague}">${escHtml(name || "All")}</button>`).join("") : "";
-    const enoughChip = `<button type="button" class="desk-games-league${startTagEnough ? " on" : ""}" data-tag-enough aria-pressed="${startTagEnough}">${enoughN} bets or more</button>`;
+    const enoughChip = `<label class="rec-record-enough"><input type="checkbox" data-tag-enough${startTagEnough ? " checked" : ""}>${enoughN} bets or more</label>`;
     const leagueBar = `<span class="desk-games-leagues">${leagueChips}${enoughChip}</span>`;
     const singles = `<div class="rec-record-group">${metal("Golden Ticket", tally.golden, "golden")}${metal("Silver Ticket", tally.silver, "silver")}${metal("Bronze Ticket", tally.bronze, "bronze")}${metal("Anytime TD", tally.tdSingles, "golden", "td-single")}</div>`;
     const parlays = `<div class="rec-record-group">${metal("Golden parlay", tally.parlayGolden, "golden", "parlay-golden")}${metal("Silver parlay", tally.parlaySilver, "silver", "parlay-silver")}${metal("Bronze parlay", tally.parlayBronze, "bronze", "parlay-bronze")}${metal("TD parlay", tally.tdParlays, "golden", "td-parlay")}</div>`;
     const tagEmpty = startTagEnough ? `No tag has ${enoughN} bets yet.` : (startTagLeague ? `No ${escHtml(startTagLeague)} tags have settled yet.` : "No tags have settled yet.");
     const styles = typeof edgeStyleHtml === "function" ? edgeStyleHtml(history) : "";
     const strategies = typeof strategyRecordHtml === "function" ? strategyRecordHtml() : "";
-    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${tagEmpty}</p>`}` : startRecordPart === "styles" ? (styles || `<p class="quiet">No style is up on 8 bets yet.</p>`) : startRecordPart === "strategies" ? (strategies || `<p class="quiet">No strategy has 8 settled bets yet.</p>`) : singles;
+    const body = startRecordPart === "parlays" ? parlays : startRecordPart === "tags" ? `${leagueBar}${stacks || `<p class="quiet">${tagEmpty}</p>`}` : startRecordPart === "styles" ? (styles || `<p class="quiet">No style has 8 settled bets yet.</p>`) : startRecordPart === "strategies" ? (strategies || `<p class="quiet">No strategy has 8 settled bets yet.</p>`) : singles;
     const tabs = [["singles", "Single Bets"], ["parlays", "Parlays"], ["tags", "Tags"], ["styles", "Styles"], ["strategies", "Strategies"]].map(([id, label]) => `<button type="button" class="rec-record-tab${startRecordPart === id ? " on" : ""}" data-part="${id}">${label}</button>`).join("");
     box.querySelectorAll(".rec-record-more").forEach((input) => { kept[input.dataset.metal] = input.value; });
     box.innerHTML = `<div class="rec-record-tabs">${tabs}</div>${body}`;
     box.querySelectorAll(".rec-record-tab").forEach((button) => button.addEventListener("click", () => { if (startRecordPart === button.dataset.part) return; startRecordPart = button.dataset.part; paint(data); }));
     box.querySelectorAll("[data-tag-league]").forEach((button) => button.addEventListener("click", () => { const next = button.dataset.tagLeague || ""; if (startTagLeague === next) return; startTagLeague = next; paint(data); }));
-    box.querySelectorAll("[data-tag-enough]").forEach((button) => button.addEventListener("click", () => { startTagEnough = !startTagEnough; paint(data); }));
+    box.querySelectorAll("[data-tag-enough]").forEach((input) => input.addEventListener("change", () => { startTagEnough = input.checked; paint(data); }));
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (kept[input.dataset.metal] != null) input.value = kept[input.dataset.metal]; });
     startRecRecordFit();
     box.querySelectorAll(".rec-record-more").forEach((input) => { if (typeof rowSlide === "function") rowSlide(input); });

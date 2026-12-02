@@ -19,13 +19,20 @@ function tagStackCash(odds, result) {
 }
 
 function tagStackBag() {
-  return { n: 0, won: 0, cash: 0 };
+  return { n: 0, won: 0, cash: 0, need: 0 };
 }
 
-function tagStackAdd(bag, cash, won) {
+function tagStackAdd(bag, cash, won, need) {
   bag.n += 1;
   if (won) bag.won += 1;
   bag.cash = Math.round((bag.cash + cash) * 100) / 100;
+  if (need) bag.need = Math.round(((bag.need || 0) + need) * 1000) / 1000;
+}
+
+function tagStackNeed(odds) {
+  const price = Number(odds);
+  if (!Number.isFinite(price) || !price) return 0;
+  return price < 0 ? Math.abs(price) / (Math.abs(price) + 100) : 100 / (price + 100);
 }
 
 const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"];
@@ -101,7 +108,7 @@ function tagStackWalk(history, onPick) {
     const day = tagStackDay(row && row.kickoff);
     (row && row.picks || []).forEach((pick) => {
       if (!pick || (pick.result !== "won" && pick.result !== "lost")) return;
-      onPick({ ...pick, sport: pick.sport || row.sport || "" }, day >= cut, tagStackCash(pick.odds, pick.result), pick.result === "won");
+      onPick({ ...pick, sport: pick.sport || row.sport || "" }, day >= cut, tagStackCash(pick.odds, pick.result), pick.result === "won", tagStackNeed(pick.odds));
     });
   });
   return cut;
@@ -127,23 +134,22 @@ function tagStackRecent(history) {
 
 function tagStackRows(history) {
   const bags = new Map();
-  tagStackWalk(history, (pick, recent, cash, won) => {
+    tagStackWalk(history, (pick, recent, cash, won, need) => {
     const tags = tagStackTags(pick);
     if (!tags.length) return;
     for (let mask = 1; mask < (1 << tags.length); mask += 1) {
       const stack = tags.filter((_, i) => mask & (1 << i));
       const key = stack.join(" · ");
       const bag = bags.get(key) || { name: key, tags: stack, all: tagStackBag(), recent: tagStackBag() };
-      tagStackAdd(bag.all, cash, won);
-      if (recent) tagStackAdd(bag.recent, cash, won);
+      tagStackAdd(bag.all, cash, won, need);
+      if (recent) tagStackAdd(bag.recent, cash, won, need);
       bags.set(key, bag);
     }
   });
   const rows = [...bags.values()].filter((row) => row.all.n > 0);
-  const orderOf = (name) => { const at = TAG_ORDER.indexOf(String(name).replace(/ - (NBA|NFL|NHL)$/, "")); return at < 0 ? 99 : at; };
-  const singles = rows.filter((row) => row.tags.length === 1).sort((a, b) => orderOf(a.name) - orderOf(b.name) || a.name.localeCompare(b.name));
-  const rest = rows.filter((row) => row.tags.length > 1).sort((a, b) => b.recent.cash - a.recent.cash || b.all.cash - a.all.cash || a.name.localeCompare(b.name));
-  return singles.concat(rest);
+  const up = (row) => row.all.n && row.all.cash > 0.004 && row.all.won / row.all.n > (row.all.need || 0) / row.all.n;
+  rows.sort((a, b) => (up(b) - up(a)) || (b.all.cash - a.all.cash) || (b.all.n - a.all.n));
+  return rows;
 }
 
 let tagStackPay = null;
@@ -234,26 +240,31 @@ function tagStackSay(pick) {
   return { name: row.name, cash, tone, text: `${row.name}${where} is ${money} all time on ${bets}, $5 on each` };
 }
 
+function recordListHtml(title, rows) {
+  if (!rows || !rows.length) return "";
+  const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
+  const items = rows.map((row) => {
+    const tone = row.tone === "down" || row.tone === "flat" ? row.tone : "up";
+    const rowHtml = `<b>${escHtml(row.name)}</b><span class="${tone}"><b>${escHtml(row.money)}</b> <i>${escHtml(row.line)}</i></span>`;
+    return `<li class="${tone}"><details><summary>${rowHtml}</summary>${row.note ? `<p class="tag-stack-say">${row.note}</p>` : ""}</details></li>`;
+  }).join("");
+  return `<section class="tag-stacks edge-styles"><h3>${escHtml(title)}</h3><ul>${items}</ul></section>`;
+}
+
 function tagStackHtml(history, min) {
   const need = Number(min) || 0;
   const rows = tagStackRows(history).filter((row) => !need || row.all.n >= need);
-  if (!rows.length) return "";
+  if (!rows.length || typeof recordListHtml !== "function") return "";
   const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
   const money = (n) => (typeof startMoney === "function" ? startMoney(n) : (n < 0 ? "-" : "+") + "$" + Math.abs(n).toFixed(2));
-  const tone = (cash) => (cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat");
-  const hit = (bag) => (bag.n ? `${Math.round((100 * bag.won) / bag.n)}% · ` : "");
-  const side = (bag, say) => `<span class="${tone(bag.cash)}"><b>${escHtml(money(bag.cash))}</b> <i>${escHtml(say)} · ${hit(bag)}${bag.n} bets</i></span>`;
-  let mixed = false;
-  const items = rows.map((row) => {
-    const lead = row.recent.n ? row.recent.cash : row.all.cash;
-    const mix = row.tags.length > 1;
-    const start = mix && !mixed;
-    mixed = mixed || mix;
-    const note = tagStackNote(row.name, escHtml);
-    const rowHtml = `<b>${escHtml(row.name)}</b>${side(row.recent, "last 3 days")}${side(row.all, "all time")}`;
-    return `<li class="${tone(lead)}${start ? " mix" : ""}"><details><summary>${rowHtml}</summary>${note ? `<p class="tag-stack-say">${note}</p>` : ""}</details></li>`;
-  }).join("");
-  return `<section class="tag-stacks"><h3>Which tags are paying</h3><ul>${items}</ul></section>`;
+  return recordListHtml("Tags", rows.map((row) => {
+    const hit = row.all.n ? Math.round((100 * row.all.won) / row.all.n) : 0;
+    const price = row.all.n && row.all.need ? Math.round((100 * row.all.need) / row.all.n) : null;
+    const bets = `${row.all.n} bet${row.all.n === 1 ? "" : "s"}`;
+    const ahead = row.all.n && row.all.cash > 0.004 && row.all.won / row.all.n > (row.all.need || 0) / row.all.n;
+    const tone = ahead ? "up" : row.all.cash < -0.004 ? "down" : "flat";
+    return { name: row.name, money: money(row.all.cash), line: `${bets}, $5 on each · hit ${hit}%${price == null ? "" : ` · the price needs ${price}%`}`, tone, note: tagStackNote(row.name, escHtml) };
+  }));
 }
 
 if (typeof document !== "undefined") document.addEventListener("toggle", (event) => {
@@ -267,6 +278,7 @@ if (typeof document !== "undefined") document.addEventListener("toggle", (event)
 const tagStackRoot = typeof window === "undefined" ? globalThis : window;
 tagStackRoot.tagStackRecent = tagStackRecent;
 tagStackRoot.tagStackHtml = tagStackHtml;
+tagStackRoot.recordListHtml = recordListHtml;
 tagStackRoot.tagStackEnough = TAG_ENOUGH;
 tagStackRoot.tagStackPays = tagStackPays;
 tagStackRoot.tagStackSay = tagStackSay;

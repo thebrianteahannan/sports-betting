@@ -549,7 +549,8 @@ function nbaScript(holder, game, people) {
   const ask = (list) => { const id = `${list}|${key}|${list === "story" ? props.length : ""}`; let job = nbaScriptJobs.get(id); if (!job) { job = fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list, match: full.match, kickoff: full.kickoff, props, ...(list === "story" && typeof teamRecLines === "function" ? { lines: teamRecLines(people, full.match) } : {}) }) }).then((res) => res.json()).catch(() => ({})); nbaScriptJobs.set(id, job); job.then((data) => { if (!data || !(data.summary || (data.sections || []).length || (data.outs && (data.outs.lines || []).length) || (data.plays || []).length)) nbaScriptJobs.delete(id); }); } return job; };
   const got = { nba: null, story: null, nbaDone: false, storyDone: false };
   const brief = () => holder.querySelector(".find-brief:not(.find-script .find-brief)");
-  const adopt = () => { const node = brief(); if (node && box.isConnected) { node.open = false; node.style.gridColumn = "1 / -1"; box.after(node); } };
+  const placeOuts = (outs) => { const details = match.querySelector(":scope > .find-brief"); const bets = match.querySelector(":scope > .find-bets"); if (details) details.after(outs); else if (bets) bets.before(outs); else box.after(outs); };
+  const adopt = () => { const node = brief(); if (node && box.isConnected) { node.open = false; node.style.gridColumn = "1 / -1"; box.after(node); } const outs = match.querySelector(":scope > .find-outs"); if (outs) placeOuts(outs); };
   setTimeout(adopt, 0);
   const jumpOuts = (target) => { if (!target) return; target.open = true; const glass = document.getElementById("desk-glass-in"); if (glass && glass.contains(target)) { const tray = document.querySelector(".find-tray:not([hidden])"), stuck = tray && !tray.classList.contains("find-shut") && tray.getClientRects().length ? tray.offsetHeight : 0; glass.scrollTo({ top: glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - stuck - 8, behavior: "smooth" }); } else target.scrollIntoView({ block: "start", behavior: "smooth" }); };
   const paintOuts = (story) => {
@@ -558,7 +559,8 @@ function nbaScript(holder, game, people) {
     const acts = match.querySelector(".find-pick .find-pick-acts");
     let go = acts && acts.querySelector('[data-jump="outs"]');
     if (!part) { if (outs) outs.remove(); if (go) go.remove(); return; }
-    if (!outs) { outs = document.createElement("details"); outs.className = "find-score find-script find-outs"; outs.style.gridColumn = "1 / -1"; outs.open = true; box.before(outs); }
+    if (!outs) { outs = document.createElement("details"); outs.className = "find-score find-script find-outs"; outs.style.gridColumn = "1 / -1"; outs.open = true; }
+    placeOuts(outs);
     outs.innerHTML = `<summary><b class="find-script-head">${esc(part.title || "Who's out")}</b></summary>${(part.lines || []).map((line) => `<p>${esc(line)}</p>`).join("")}`;
     if (acts && !go) { go = document.createElement("button"); go.type = "button"; go.className = "find-pick-go"; go.dataset.jump = "outs"; go.textContent = "Who's out"; go.addEventListener("click", () => jumpOuts(match.querySelector(":scope > .find-outs"))); acts.append(go); }
   };
@@ -576,7 +578,7 @@ function nbaScript(holder, game, people) {
       scriptRecMark(match, recBets);
       fresh.open = !!(oldBets && oldBets.open);
       if (oldBets) oldBets.replaceWith(fresh);
-      else { const next = box.nextElementSibling; (next && next.classList.contains("find-brief") ? next : box).after(fresh); }
+      else { const outs = match.querySelector(":scope > .find-outs"); const next = box.nextElementSibling; (outs || (next && next.classList.contains("find-brief") ? next : box)).after(fresh); }
       if (keptFour && typeof gameFourPlace === "function") gameFourPlace(fresh, keptFour);
       else if (typeof gameFourAdopt === "function") gameFourAdopt(match, fresh);
       scriptBetsSide(match, fresh);

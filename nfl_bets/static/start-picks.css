@@ -194,6 +194,8 @@
 .find-board .rec-record { display: grid; gap: 0.85rem; margin: 0.45rem 0 1rem; max-width: 46rem; }
 .find-board .rec-record-tabs { display: flex; gap: 3px; width: fit-content; max-width: 100%; margin: 0; padding: 3px; border: 1px solid #2a3a48; border-radius: 10px; }
 .rec-record .desk-games-leagues { margin: 0.65rem 0 0.15rem; }
+.rec-record-enough { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.35rem; color: #f4f7fb; font-size: 14px; font-weight: 800; cursor: pointer; user-select: none; }
+#desk-glass .rec-record-enough input, .rec-record-enough input { width: 1rem !important; height: 1rem !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: #3dff6e; cursor: pointer; }
 #desk.tv-full #desk-glass .rec-record-tabs button.rec-record-tab,
 .find-board .rec-record-tabs button.rec-record-tab { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.28rem 0.7rem !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important; color: #9fb3c8 !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: normal !important; line-height: 1.2 !important; text-transform: none !important; cursor: pointer; }
 #desk.tv-full #desk-glass .rec-record-tabs button.rec-record-tab.on,
@@ -401,6 +403,7 @@ button.rec-dial-next[hidden] { display: none !important; }
 .price-move-card h3 { margin: 0 0 0.3rem; color: #ffc56b; font: 800 18px Outfit, system-ui, sans-serif; }
 .price-move-where, .price-move-why, .price-move-steps p { margin: 0 0 0.45rem; color: #f4f7fb; font-size: 14px; font-weight: 700; line-height: 1.4; }
 .price-move-steps p { margin: 0 0 0.2rem; }
+.price-beat, .find-beat { display: block; margin: 0.35rem 0 0.55rem; color: #f4f7fb; font-size: 15px; line-height: 1.35; }
 .price-move-why, .price-move-note { color: #d5deea; }
 .price-move-note { display: block; margin: 0 0 0.45rem; }
 .price-move-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0 0 0.55rem; }

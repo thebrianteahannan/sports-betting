@@ -139,16 +139,17 @@ function edgeStyleSearch(rows) {
       });
     });
   });
-  const kept = [...books.values()].filter((book) => {
-    if (book.all.n < EDGE_MIN_N || book.all.cash <= 0.004) return false;
+  const listed = [...books.values()].filter((book) => book.all.n >= EDGE_MIN_N);
+  listed.forEach((book) => {
     const hit = book.all.won / book.all.n;
     const price = book.all.need / book.all.n;
-    if (!(hit > price)) return false;
-    if (book.early.n >= EDGE_MIN_HALF && book.early.cash < 0) return false;
-    if (book.late.n >= EDGE_MIN_HALF && book.late.cash < 0) return false;
-    return true;
-  }).sort((a, b) => b.all.cash - a.all.cash || b.all.n - a.all.n);
-  return { used, kept };
+    const earlyOk = !(book.early.n >= EDGE_MIN_HALF && book.early.cash < 0);
+    const lateOk = !(book.late.n >= EDGE_MIN_HALF && book.late.cash < 0);
+    book.up = book.all.cash > 0.004 && hit > price && earlyOk && lateOk;
+  });
+  const kept = listed.filter((book) => book.up).sort((a, b) => b.all.cash - a.all.cash || b.all.n - a.all.n);
+  listed.sort((a, b) => (b.up - a.up) || (b.all.cash - a.all.cash) || (b.all.n - a.all.n));
+  return { used, kept, rows: listed };
 }
 
 function edgeStyleShown(kept) {
@@ -164,10 +165,12 @@ function edgeStyleShown(kept) {
 }
 
 let edgeStyleBook = null;
+let edgeStyleRows = null;
 
 function edgeStyleFill(history) {
-  const { kept } = edgeStyleSearch(history);
-  edgeStyleBook = new Map(edgeStyleShown(kept).map((book) => [book.name, book]));
+  const found = edgeStyleSearch(history);
+  edgeStyleBook = new Map(edgeStyleShown(found.kept).map((book) => [book.name, book]));
+  edgeStyleRows = edgeStyleShown(found.rows || found.kept);
   return edgeStyleBook;
 }
 
@@ -274,18 +277,17 @@ function edgeStyleNote(name, escHtml) {
 }
 
 function edgeStyleHtml(history) {
-  const rows = [...(history && history.length ? edgeStyleFill(history) : edgeStyleBook || new Map()).values()];
-  if (!rows.length) return "";
+  if (history && history.length) edgeStyleFill(history);
+  const rows = edgeStyleRows || [...(edgeStyleBook || new Map()).values()];
+  if (!rows.length || typeof recordListHtml !== "function") return "";
   const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
-  const items = rows.map((book) => {
+  return recordListHtml("Styles", rows.map((book) => {
     const hit = Math.round((100 * book.all.won) / book.all.n);
     const price = Math.round((100 * book.all.need) / book.all.n);
     const bets = `${book.all.n} bet${book.all.n === 1 ? "" : "s"}`;
-    const note = edgeStyleNote(book.name, escHtml);
-    const rowHtml = `<b>${escHtml(book.name)}</b><span class="up"><b>${escHtml(edgeStyleMoney(book.all.cash))}</b> <i>${escHtml(`${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`)}</i></span>`;
-    return `<li class="up"><details><summary>${rowHtml}</summary>${note ? `<p class="tag-stack-say">${note}</p>` : ""}</details></li>`;
-  }).join("");
-  return `<section class="tag-stacks edge-styles"><h3>Styles that are still up</h3><ul>${items}</ul></section>`;
+    const tone = book.up ? "up" : book.all.cash < -0.004 ? "down" : "flat";
+    return { name: book.name, money: edgeStyleMoney(book.all.cash), line: `${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`, tone, note: edgeStyleNote(book.name, escHtml) };
+  }));
 }
 
 const edgeStyleRoot = typeof window === "undefined" ? globalThis : window;

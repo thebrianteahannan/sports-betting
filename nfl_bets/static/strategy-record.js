@@ -107,23 +107,20 @@ function strategyRecordHalf(bag, label) {
 
 function strategyRecordHtml() {
   const archive = window.state && state.board && state.board.archive;
-  if (!archive) return "";
+  if (!archive || typeof recordListHtml !== "function") return "";
   const rows = strategyRecordRows(archive);
   if (!rows.length) return "";
   const escHtml = (text) => (typeof esc === "function" ? esc(text) : String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
-  const items = rows.map((book) => {
+  return recordListHtml("Strategies", rows.map((book) => {
     const hit = Math.round((100 * book.all.won) / book.all.n);
     const price = Math.round((100 * book.all.need) / book.all.n);
     const bets = `${book.all.n} bet${book.all.n === 1 ? "" : "s"}`;
-    const tone = book.up ? "up" : book.all.cash < -0.004 ? "down" : "flat";
     const grade = typeof STACK_GRADE !== "undefined" && STACK_GRADE[book.name];
     const say = grade && grade[1] ? grade[1] : "";
     const halves = [strategyRecordHalf(book.early, "The first half"), strategyRecordHalf(book.late, "The second half")].filter(Boolean);
     const note = [say, ...halves].filter(Boolean).map((line) => `<span>${escHtml(line)}</span>`).join("");
-    const rowHtml = `<b>${escHtml(book.name)}</b><span class="${tone}"><b>${escHtml(strategyRecordMoney(book.all.cash))}</b> <i>${escHtml(`${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`)}</i></span>`;
-    return `<li class="${tone}"><details><summary>${rowHtml}</summary>${note ? `<p class="tag-stack-say">${note}</p>` : ""}</details></li>`;
-  }).join("");
-  return `<section class="tag-stacks edge-styles"><h3>Strategies</h3><ul>${items}</ul></section>`;
+    return { name: book.name, money: strategyRecordMoney(book.all.cash), line: `${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`, tone: book.up ? "up" : book.all.cash < -0.004 ? "down" : "flat", note };
+  }));
 }
 
 function strategyLiveImp(odds) {

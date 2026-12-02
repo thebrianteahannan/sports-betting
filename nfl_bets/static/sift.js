@@ -589,32 +589,15 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
   }
   const locks = document.createElement("div");
   locks.className = "find-td-locks";
-  const parts = document.createElement("div");
-  parts.className = "find-hits find-td-span";
-  list.dataset.tdPart = "singles";
-  [["singles", "Single bets"], ["parlays", "Parlays"]].forEach(([id, label]) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.classList.toggle("on", id === "singles");
-    button.addEventListener("click", () => {
-      if (list.dataset.tdPart === id) return;
-      list.dataset.tdPart = id;
-      parts.querySelectorAll("button").forEach((node) => node.classList.toggle("on", node === button));
-      showPart();
-    });
-    parts.append(button);
-  });
+  locks.hidden = true;
   showPart = () => {
-    const parlays = list.dataset.tdPart === "parlays";
-    locks.hidden = !parlays;
-    few.hidden = parlays;
-    allBox.hidden = parlays;
-    tools.hidden = parlays;
-    picks.hidden = parlays;
-    head.hidden = parlays;
-    when.hidden = parlays;
-    if (parlays) teamsBar.hidden = true;
+    locks.hidden = true;
+    few.hidden = false;
+    allBox.hidden = false;
+    tools.hidden = false;
+    picks.hidden = false;
+    head.hidden = false;
+    when.hidden = false;
   };
   few = document.createElement("div");
   few.className = "find-td-all find-td-page find-td-few";
@@ -671,7 +654,7 @@ function openTdPage(list, people, hits, game, team, spanWhen) {
       refreshTeams();
     });
   };
-  list.append(parts, head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, locks, few, allBox); syncPick();
+  list.append(head, ...(when.childElementCount ? [when] : []), picks, tools, teamsBar, locks, few, allBox); syncPick();
   list._tdTeamState = teamState();
   paint("Anytime TD");
   const glass = document.getElementById("desk-glass-in");

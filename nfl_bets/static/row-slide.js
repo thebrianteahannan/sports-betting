@@ -18,13 +18,16 @@ function rowSlide(input) {
   const max = () => Number(input.max);
   let edgePx = (thumb.offsetWidth || 32) / 2;
   const half = () => edgePx;
+  const flip = () => row.classList.contains("rec-dial");
   const paint = (n) => {
     const lo = min(), hi = Number.isFinite(max()) ? max() : lo;
     const span = hi - lo || 1;
     const at = (Math.min(hi, Math.max(lo, n)) - lo) / span;
     const edge = half();
+    const pos = flip() ? 1 - at : at;
+    if (flip()) { fill.style.left = "auto"; fill.style.right = "0"; }
     fill.style.width = `calc(${edge}px + (100% - ${edge * 2}px) * ${at})`;
-    thumb.style.left = `calc(${edge}px + (100% - ${edge * 2}px) * ${at})`;
+    thumb.style.left = `calc(${edge}px + (100% - ${edge * 2}px) * ${pos})`;
   };
   const fromX = (x) => {
     const lo = min(), hi = Number.isFinite(max()) ? max() : lo;
@@ -32,7 +35,9 @@ function rowSlide(input) {
     const edge = half();
     const inner = Math.max(1, rect.width - edge * 2);
     const clamped = Math.min(rect.right - edge, Math.max(rect.left + edge, x));
-    return lo + ((clamped - rect.left - edge) / inner) * (hi - lo);
+    let along = (clamped - rect.left - edge) / inner;
+    if (flip()) along = 1 - along;
+    return lo + along * (hi - lo);
   };
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
   let held = false;

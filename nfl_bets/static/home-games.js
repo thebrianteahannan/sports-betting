@@ -370,7 +370,7 @@ function homeRecRow(pick, index, opts) {
   const stackHtml = stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "";
   const style = typeof edgeStyleSay === "function" ? edgeStyleSay(pick) : null;
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(`${pick.match}. Hit in ${pick.hits} of his last ${pick.n}.`)}</span>`;
+  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, pick.read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const moving = event.target.closest(".k-move");
@@ -676,10 +676,6 @@ function startStrip(box) {
     head.append(startSpanBar());
     const leagues = homeLeagues(box, gamesNow);
     if (leagues.length) head.append(...leagues);
-    if (tab === "rec" && typeof startRandomBar === "function") {
-      const random = startRandomBar(board, picks);
-      if (random) head.append(random);
-    }
   }
   const dial = tab === "rec" && typeof recDialBar === "function" ? recDialBar(typeof startDialCommit === "function" ? startDialCommit : null) : null;
   const body = tab === "games" ? gameNodes : [...(dial ? [dial] : []), ...recs];

@@ -145,9 +145,13 @@ async function choose(ranked) {
   const taken = new Set();
   const pickFor = (spot) => {
     const row = saved[spot];
-    if (row && (row.result || ticketOk(row, spot))) {
-      const live = list.find((pick) => idOf(pick) === row.id) || row;
-      taken.add(row.id || idOf(live));
+    const live = row && list.find((pick) => idOf(pick) === row.id);
+    if (row && row.result && row.result !== "open") {
+      taken.add(row.id || idOf(live || row));
+      return live || row;
+    }
+    if (live && ticketOk(live, spot)) {
+      taken.add(idOf(live));
       return live;
     }
     const next = slatePicks.find((pick) => !taken.has(idOf(pick)) && ticketOk(pick, spot));

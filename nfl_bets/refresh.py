@@ -168,6 +168,13 @@ def _run() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         errors.append(f"Supabase: {exc}")
         payload["errors"] = errors
+    try:
+        from nfl_bets.beats import refresh as beat_refresh
+
+        beat_refresh(games)
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"Beats: {exc}")
+        payload["errors"] = errors
     return payload
 
 

@@ -495,6 +495,7 @@ function priceMoveDraw(box, rows) {
   stage.append(menu, card);
   const trend = box.querySelector(":scope > .price-trend");
   box.replaceChildren(...(trend ? [trend] : []), lead, switcher, ...(leagueBar.childElementCount ? [leagueBar] : []), stage);
+  priceBeatHold(box);
   box.classList.toggle("list-shut", priceMoveListShut);
   box.classList.toggle("list-settled", priceMoveListShut);
   if (!trend && typeof priceTrendPaint === "function") priceTrendPaint(box);
@@ -554,6 +555,44 @@ function priceMoveShut(event) {
   });
 }
 
+function priceBeatHold(box) {
+  box.querySelectorAll(":scope > .price-beat").forEach((node) => node.remove());
+  const lines = (box.priceBeats || []).filter((row) => row && row.line).slice(0, 8);
+  const first = box.firstChild;
+  lines.forEach((row) => {
+    const p = document.createElement("p");
+    p.className = "price-beat";
+    p.textContent = row.line;
+    if (first) box.insertBefore(p, first);
+    else box.append(p);
+  });
+}
+
+function beatLine(match, game) {
+  const paint = (rows) => {
+    if (!match.isConnected) return;
+    const want = String((game && game.match) || "");
+    match.querySelectorAll(":scope > .find-beat").forEach((node) => node.remove());
+    const hits = (rows || []).filter((row) => row && row.line && row.match === want).slice(0, 3);
+    const stamp = match.querySelector(":scope > .find-when");
+    hits.forEach((row) => {
+      const p = document.createElement("p");
+      p.className = "find-beat";
+      p.textContent = row.line;
+      if (stamp) stamp.after(p);
+      else match.prepend(p);
+    });
+  };
+  if (window.beatRows) { paint(window.beatRows); return; }
+  if (!window.beatWait) {
+    window.beatWait = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).then((data) => {
+      window.beatRows = (data && data.rows) || [];
+      return window.beatRows;
+    }).catch(() => []);
+  }
+  window.beatWait.then(paint);
+}
+
 function priceMovePage() {
   const box = document.createElement("section");
   box.className = "price-moves";
@@ -566,12 +605,16 @@ function priceMovePage() {
     const saved = sessionStorage.getItem("price-move") || "";
     if (!priceMoveFocus && saved) { priceMoveFocus = saved; priceMovePinned = true; }
   } catch (error) {}
-  priceMoveLoad().then((data) => {
+  const beats = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).catch(() => ({ rows: [] }));
+  Promise.all([priceMoveLoad(), beats]).then(([data, beat]) => {
     if (!box.isConnected) return;
     const rows = (data && data.rows) || [];
     box.priceRows = rows;
+    box.priceBeats = (beat && beat.rows) || [];
+    window.beatRows = box.priceBeats;
     if (!rows.length && !(box.priceClocks && box.priceClocks.length)) {
       note.textContent = data && data.tracked ? "The first prices are in. The next pull shows which ones moved." : "The first FanDuel prices are being written down. The next pull shows which ones moved.";
+      priceBeatHold(box);
       return;
     }
     priceMoveDraw(box, rows);

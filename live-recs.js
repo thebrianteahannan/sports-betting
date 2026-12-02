@@ -392,8 +392,10 @@ async function withSport(picks) {
 async function recTop(count, when) {
   const picked = await recRankedList(when);
   const dayRanked = picked.span === "today" ? (await recRanked(null, true)).ranked : [];
-  const marked = await markGolden(dedupePicks(dayRanked.concat(picked.ranked)));
-  const picks = await withSport(flagMetals(picked.ranked, marked).slice(0, count));
+  const pool = dedupePicks(dayRanked.concat(picked.ranked));
+  const kept = await require("./rec-dive").keepBest(pool);
+  const marked = await markGolden(kept);
+  const picks = await withSport(flagMetals(kept, marked).slice(0, count));
   const tickets = await stampMetals(marked);
   return { span: picked.span, picks: frontTickets(picks, tickets), ...tickets };
 }
