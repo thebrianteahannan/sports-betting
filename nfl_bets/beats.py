@@ -30,7 +30,7 @@ _STATUS = (
     (re.compile(r"\b(parting ways|waived|on waivers|waivers|released|fresh start|was cut)\b", re.I), "waived"),
     (re.compile(r"\b(on IR|injured reserve|placed on IR)\b", re.I), "out"),
     (re.compile(r"\b(ruled out|will not play|won't play|will not suit|not expected to play|scratched|out tonight|out for the|is out|listed out|remains out|inactive)\b", re.I), "out"),
-    (re.compile(r"\bout\b(?!\s+of\b)", re.I), "out"),
+    (re.compile(r"(?<!maps )(?<!map )\bout\b(?!\s+of\b)", re.I), "out"),
     (re.compile(r"\bdoubtful\b", re.I), "doubtful"),
     (re.compile(r"\bquestionable\b", re.I), "questionable"),
     (re.compile(r"\b(snap count|pitch count|workload|playing time|minutes restriction|minutes limit)\b", re.I), "snaps"),
@@ -61,6 +61,7 @@ _NOT_PLAYER = {
     "Google News", "The Athletic", "New York", "Los Angeles", "San Francisco", "Golden State",
     "Oklahoma City", "New Orleans", "Tampa Bay", "Kansas City", "Las Vegas", "Green Bay",
     "New England", "San Antonio", "New Jersey", "St Louis", "St. Louis",
+    "NFC East", "NFC West", "NFC North", "NFC South", "AFC East", "AFC West", "AFC North", "AFC South",
     *(name for names in NATIONAL.values() for name in names),
     *(name for sport in BEATS.values() for names in sport.values() for name in names),
 }
@@ -323,6 +324,9 @@ def _player_near(text: str, start: int, end: int, nick: str, floor: int) -> str:
     if not player:
         after = _names(text[end:end + 48], nick)
         player = after[0] if after else ""
+    if not player:
+        earlier = _names(text[floor:start], nick)
+        player = earlier[-1] if earlier else ""
     if player and " " not in player:
         longer = next((name for name in _names(text, nick) if name.casefold().endswith(" " + player.casefold())), "")
         if longer:
@@ -344,6 +348,7 @@ def _names(text: str, nick: str) -> list[str]:
     clean = text or ""
     for word in _STOP | _VOICE_LAST:
         clean = re.sub(rf"\b{re.escape(word)}\b", " ", clean)
+    clean = re.sub(r"\b(?:NFC|AFC)\s+(?:East|West|North|South)\b", " ", clean)
     for pat in (_INITIAL, _SHORT, _NAME):
         for hit in pat.findall(clean):
             parts = [part for part in hit.split() if part not in _TEAM_WORDS and part not in _STOP and part not in _VOICE_LAST and part not in {"The", "A", "An"}]
