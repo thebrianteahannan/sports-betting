@@ -338,6 +338,12 @@ function story(row, book, people, also) {
   const mlLook = hit ? looked(hit.ml, at) : { kind: "none" };
   const spreadLook = hit ? looked(hit.spread, at) : { kind: "none" };
   const totalLook = hit ? looked(hit.total, at) : { kind: "none" };
+  let moved = 0;
+  const watch = (look) => { if (look && look.kind === "moved") moved += 1; };
+  watch(ownLook);
+  watch(mlLook);
+  watch(spreadLook);
+  watch(totalLook);
   const read = [];
   if (job) read.push(`${row.player} is a ${club} ${job}.`);
   const writers = watched(row.sport, row.team, club);
@@ -359,6 +365,7 @@ function story(row, book, people, also) {
     (people || []).filter((person) => person && fold(person.name) !== fold(row.player)).forEach((person) => {
       const mateHit = family(book.props, (label, market) => samePlayer(label, person.name) && USAGE.test(`${label} ${market}`) && !SKIP.test(`${label} ${market}`), at);
       const look = looked(mateHit, at);
+      watch(look);
       const pure = mateHit && (mateHit.rows || []).filter((line) => pureWord(line)).sort((a, b) => dist(a) - dist(b))[0];
       if (pure) matePicks.push({ pick: pure, player: person.name });
       if (look.kind === "same") sitting.push(person.name);
@@ -416,6 +423,7 @@ function story(row, book, people, also) {
     line: (hit && hit.line) || "",
     bets: (hit && hit.bets) || [],
     props,
+    old: moved > 0,
   };
 }
 
@@ -460,9 +468,9 @@ async function build(stored) {
     try {
       return story(row, book, people, also);
     } catch (error) {
-      return { player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status, published: row.published, source: row.source || "", title: row.title || "", read: [], props: [], line: "", bets: [] };
+      return { player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status, published: row.published, source: row.source || "", title: row.title || "", read: [], props: [], line: "", bets: [], old: false };
     }
-  }).sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0)).slice(0, 40);
+  }).sort((a, b) => (a.old === b.old ? 0 : a.old ? 1 : -1) || Date.parse(b.published || 0) - Date.parse(a.published || 0)).slice(0, 40);
   const lines = [];
   const seen = new Set();
   news.forEach((item) => {

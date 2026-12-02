@@ -429,7 +429,13 @@ button.rec-dial-next[hidden] { display: none !important; }
 #desk.tv-full #desk-glass .news-tab .news-tags .k-news { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.15rem 0.5rem !important; font-size: 12px !important; line-height: 1.4 !important; }
 .news-row, #desk.tv-full #desk-glass .news-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; height: auto !important; min-height: 0 !important; margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #f4f7fb; font-family: Outfit, system-ui, sans-serif !important; font-size: 14px !important; font-weight: 700 !important; letter-spacing: 0 !important; line-height: 1.35 !important; text-align: left; text-transform: none !important; white-space: normal; cursor: pointer; }
 .news-row b, .news-row span, .news-row i, .news-row .news-read { display: block; font-style: normal; letter-spacing: 0; text-transform: none; }
-.news-row:not(.open) :is(span, i, .news-read) { display: none; }
+.news-row:not(.open) > :is(span, i):not(.news-head), .news-row:not(.open) .news-read { display: none; }
+.news-row .news-head { display: flex; align-items: center; gap: 0.65rem; width: 100%; }
+.news-head b { flex: 1; min-width: 0; }
+.news-fold, #desk.tv-full #desk-glass .news-fold { display: inline-flex !important; flex: none; align-items: center; width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.12rem 0.5rem !important; border: 1px solid #ffc56b !important; border-radius: 999px !important; background: transparent !important; color: #ffc56b !important; font-size: 12px !important; font-weight: 800 !important; line-height: 1.3 !important; letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap; }
+.news-row .news-old-mark { display: inline-flex; flex: none; align-items: center; padding: 0.1rem 0.45rem; border: 1px solid rgba(159, 179, 200, 0.55); border-radius: 999px; color: #9fb3c8; font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.news-item.news-old { opacity: 0.45; }
+.news-ticker-item.news-old { opacity: 0.4; }
 .news-row span, .news-row i, .news-row .news-read { color: #d5deea; font-size: 13px; font-weight: 700; }
 .news-row .news-read { margin: 0.28rem 0 0; color: #f4f7fb; font-size: 14px; line-height: 1.35; }
 .news-row.on { border-color: #ffc56b; background: rgba(255, 197, 107, 0.12); }

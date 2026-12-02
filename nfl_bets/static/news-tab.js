@@ -25,16 +25,19 @@ function newsSay(item) {
   return `${when ? `${when} · ` : ""}${item.player}${job} ${verb}`;
 }
 
-function newsLoad() {
-  if (Array.isArray(window.beatNews) && Array.isArray(window.beatRows)) return Promise.resolve({ news: window.beatNews, rows: window.beatRows });
-  if (!window.beatNewsWait) {
-    window.beatNewsWait = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
-      window.beatRows = (data && data.rows) || [];
-      window.beatNews = (data && data.news) || [];
-      return { news: window.beatNews, rows: window.beatRows };
-    }).catch(() => ({ news: [], rows: [] })).finally(() => { window.beatNewsWait = null; });
-  }
-  return window.beatNewsWait;
+let newsAt = 0;
+
+function newsLoad(fresh) {
+  if (!fresh && Array.isArray(window.beatNews) && Date.now() - newsAt < 60000) return Promise.resolve({ news: window.beatNews, rows: window.beatRows });
+  if (!fresh && window.beatNewsWait) return window.beatNewsWait;
+  const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
+    window.beatRows = (data && data.rows) || [];
+    window.beatNews = (data && data.news) || [];
+    newsAt = Date.now();
+    return { news: window.beatNews, rows: window.beatRows };
+  }).catch(() => ({ news: window.beatNews || [], rows: window.beatRows || [] }));
+  if (!fresh) window.beatNewsWait = run.finally(() => { window.beatNewsWait = null; });
+  return fresh ? run : window.beatNewsWait;
 }
 
 function newsSports(items) {
@@ -42,32 +45,48 @@ function newsSports(items) {
   return [...new Set((items || []).map((item) => item && item.sport).filter(Boolean))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
 }
 
+function newsOpen(row, open) {
+  row.classList.toggle("open", open);
+  row.setAttribute("aria-expanded", String(open));
+  const fold = row.querySelector(".news-fold");
+  if (fold) fold.textContent = open ? "Hide ▾" : "Show ▸";
+}
+
 function newsCard(item) {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "news-row";
   row.setAttribute("aria-expanded", "false");
+  const head = document.createElement("span");
+  head.className = "news-head";
   const name = document.createElement("b");
   name.textContent = newsSay(item);
+  const fold = document.createElement("span");
+  fold.className = "news-fold";
+  fold.textContent = "Show ▸";
+  head.append(name, fold);
+  if (item.old) {
+    const mark = document.createElement("span");
+    mark.className = "news-old-mark";
+    mark.textContent = "Old news";
+    head.insertBefore(mark, fold);
+  }
   const when = document.createElement("span");
   when.textContent = [item.source, item.match].filter(Boolean).join(" · ");
   const title = document.createElement("i");
   title.textContent = item.title || "";
-  row.append(name, when, title);
+  row.append(head, when, title);
   (item.read || []).forEach((text) => {
     const line = document.createElement("p");
     line.className = "news-read";
     line.textContent = text;
     row.append(line);
   });
-  row.addEventListener("click", () => {
-    const open = !row.classList.contains("open");
-    row.classList.toggle("open", open);
-    row.setAttribute("aria-expanded", String(open));
-  });
+  row.addEventListener("click", () => newsOpen(row, !row.classList.contains("open")));
   const block = document.createElement("div");
-  block.className = "news-item";
+  block.className = item.old ? "news-item news-old" : "news-item";
   block.dataset.sport = item.sport || "";
+  block.dataset.key = `${item.player || ""}|${item.match || ""}|${item.published || ""}`;
   block.append(row);
   const props = item.props || [];
   if (props.length) {
@@ -143,7 +162,7 @@ function newsPage() {
   const list = document.createElement("div");
   list.className = "news-list";
   box.append(leagues, ticker, note, list);
-  newsLoad().then((data) => {
+  const paint = (data) => {
     if (!box.isConnected) return;
     const items = (data && data.news) || [];
     if (!items.length) {
@@ -156,22 +175,27 @@ function newsPage() {
       button.type = "button";
       button.className = "news-ticker-item";
       button.dataset.sport = item.sport || "";
+      if (item.old) button.classList.add("news-old");
       button.textContent = newsSay(item);
       return button;
     };
+    const open = new Set([...list.querySelectorAll(".news-item")].filter((node) => node.querySelector(".news-row.open")).map((node) => node.dataset.key));
+    list.replaceChildren();
+    track.replaceChildren();
     const rowsByItem = [];
     items.forEach((item, index) => {
       const block = newsCard(item);
       list.append(block);
-      rowsByItem[index] = block.querySelector(".news-row");
+      const line = block.querySelector(".news-row");
+      rowsByItem[index] = line;
+      if (open.has(block.dataset.key)) newsOpen(line, true);
     });
     const jump = (item, index) => {
       const button = chip(item);
       button.addEventListener("click", () => {
         const row = rowsByItem[index];
         if (!row) return;
-        row.classList.add("open");
-        row.setAttribute("aria-expanded", "true");
+        newsOpen(row, true);
         row.style.scrollMarginTop = "5.5rem";
         row.scrollIntoView({ block: "center" });
       });
@@ -199,7 +223,7 @@ function newsPage() {
       } else note.hidden = true;
       track.style.animationDuration = `${Math.max(28, shown * 7)}s`;
     };
-    if (sports.length > 1) {
+    if (sports.length > 1 && !leagues.childElementCount) {
       ["", ...sports].forEach((sport) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -210,10 +234,15 @@ function newsPage() {
         leagues.append(button);
       });
     }
-    apply(pick);
+    apply(sports.includes(newsLeague) ? newsLeague : pick);
     const row = box.closest(".find-start") && box.closest(".find-start").querySelector(".find-start-row");
-    if (row && leagues.childElementCount) row.append(leagues);
-    else leagues.remove();
-  });
+    if (row && leagues.childElementCount && leagues.parentElement !== row) row.append(leagues);
+    else if (!leagues.childElementCount) leagues.remove();
+  };
+  newsLoad().then(paint);
+  const timer = setInterval(() => {
+    if (!box.isConnected) { clearInterval(timer); return; }
+    newsLoad(true).then(paint);
+  }, 60000);
   return box;
 }
