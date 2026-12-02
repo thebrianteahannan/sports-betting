@@ -720,13 +720,17 @@ async function onRequest(req, res) {
       try { stored = await readKey("bets/beats.json"); }
       catch (error) { fault = String((error && error.message) || error).slice(0, 80); }
       if (typeof stored === "string") { try { stored = JSON.parse(stored); } catch (error) { fault = fault || "string"; } }
-      const boardAt = await board().then((data) => (data && data.updatedAt) || "").catch((error) => String((error && error.message) || error).slice(0, 40));
+      const boardDoc = await board().catch((error) => { fault = fault || String((error && error.message) || error).slice(0, 80); return null; });
+      if (!(stored && Array.isArray(stored.breaks) && stored.breaks.length) && boardDoc && Array.isArray(boardDoc.breaks) && boardDoc.breaks.length) stored = { at: boardDoc.updatedAt || "", breaks: boardDoc.breaks };
+      const boardAt = (boardDoc && boardDoc.updatedAt) || "";
       let built = { rows: [], news: [] };
       try { built = await require("./beat-alert").rows(stored); }
       catch (error) { fault = fault || String((error && error.message) || error).slice(0, 80); }
       if (built && built.error) fault = fault || built.error;
       const news = (built.news || []).length ? built.news : plainBeats(stored);
-      sendJson(res, { rows: (built && built.rows) || [], news }, 200, {
+      const body = { rows: (built && built.rows) || [], news };
+      if (!news.length) { body.fault = fault || "missing"; body.boardAt = String(boardAt || ""); }
+      sendJson(res, body, 200, {
         "X-Beats-Stored": String(stored && stored.breaks && stored.breaks.length || 0),
         "X-Beats-Fault": fault || "ok",
         "X-Board-At": String(boardAt || "").slice(0, 40),

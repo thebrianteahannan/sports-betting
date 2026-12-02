@@ -285,6 +285,9 @@ def _slim(board: dict[str, Any]) -> dict[str, Any]:
             card = {field: value for field, value in card.items() if field != "offers"}
         data[key] = card
     data["games"] = _games(board)
+    beats = read_json(out_dir() / "beats.json", {})
+    if isinstance(beats, dict) and isinstance(beats.get("breaks"), list) and beats["breaks"]:
+        data["breaks"] = beats["breaks"]
     return data
 
 
