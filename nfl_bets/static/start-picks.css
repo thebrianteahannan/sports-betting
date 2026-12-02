@@ -411,8 +411,9 @@ button.rec-dial-next[hidden] { display: none !important; }
 .price-beat-list[open] summary::before { border-left: 5px solid transparent; border-top: 6px solid #ffc56b; transform: translateY(2px); }
 .price-beat, .find-beat { display: block; margin: 0; color: #f4f7fb; font-size: 15px; line-height: 1.35; }
 .price-beat p, .find-beat p { margin: 0; }
-.price-beat-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.35rem 0 0; }
-.price-beat-tags .k-news, .find-beat .k-news, i.bet-kind.k-news { color: #04140c; background: #ffc56b; border-color: #ffc56b; cursor: pointer; }
+.price-beat-tags { display: flex; flex-wrap: wrap; gap: 0.28rem; margin: 0.35rem 0 0; }
+.price-beat-tags .k-news, .find-beat .k-news, #desk.tv-full #desk-glass .price-beat-tags .k-news, #desk.tv-full #desk-glass .find-beat .k-news { width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 0.45rem !important; border: 1px solid #e7c15a !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #e7c15a !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 0.66rem !important; font-weight: 800 !important; letter-spacing: 0.03em !important; line-height: 1.5 !important; text-transform: uppercase !important; white-space: nowrap; cursor: pointer; }
+i.bet-kind.k-news { color: #e7c15a; background: transparent; border-color: #e7c15a; cursor: pointer; }
 .news-tab { display: flex; flex-direction: column; gap: 0.7rem; margin: 0.2rem 0 1rem; }
 .find-start-row > .desk-games-leagues { flex: 1 0 100%; margin: 0.45rem 0 0.15rem; }
 #desk.tv-full #desk-glass .find-start-row > .desk-games-leagues .desk-games-league { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.3rem 0.6rem !important; font-size: 13px !important; }
