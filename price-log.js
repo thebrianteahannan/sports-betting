@@ -8,6 +8,7 @@ const WEEK = 7 * 86400000;
 const POINTS = 16;
 const PROPS = 4000;
 
+const archive = require("./price-archive");
 const chains = new Map();
 const seeded = new Set();
 let books = [];
@@ -65,6 +66,7 @@ function apply(book, game, rows, now) {
     const last = series[series.length - 1];
     if (last && last[0] === odds) return;
     series.push([odds, now]);
+    try { archive.point(next, key, odds, now); } catch (error) { console.error("price archive failed:", error.message); }
     if (series.length > POINTS) next.props[key] = [series[0], ...series.slice(-(POINTS - 1))];
     dirty = true;
   });
@@ -204,6 +206,8 @@ async function write(game, rows, at) {
   const kick = Date.parse(game && game.kickoff || "");
   const { kv } = require("./live-recs");
   if (Number.isFinite(kick) && now - kick > WEEK) {
+    const held = books.find((item) => String(item.id || "") === id) || game;
+    try { archive.seal(held); } catch (error) { console.error("price archive seal failed:", error.message); return; }
     await kv(`?k=eq.${encodeURIComponent(KEY + id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
     books = books.filter((item) => String(item.id || "") !== id);
     touchLocal();
@@ -260,6 +264,7 @@ async function prune() {
     const at = Number(game && game.at);
     const old = (Number.isFinite(kick) && now - kick > WEEK) || (!Number.isFinite(kick) && Number.isFinite(at) && now - at > WEEK);
     if (!old || !game.id) { keep.push(game); continue; }
+    try { archive.seal(game); } catch (error) { console.error("price archive seal failed:", error.message); keep.push(game); continue; }
     await kv(`?k=eq.${encodeURIComponent(KEY + game.id)}`, { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
     dropped = true;
   }
@@ -445,9 +450,9 @@ async function history(want) {
 
 function prime() {
   if (books.length) return Promise.resolve();
-  if (readLocal()) return Promise.resolve();
+  if (readLocal()) { archive.backfill(books); return Promise.resolve(); }
   const { kv } = require("./live-recs");
-  return kv(`?k=like.${encodeURIComponent(KEY)}*&select=v`).then((rows) => { hold(rows); if (books.length) saveLocal(); }).catch(() => {});
+  return kv(`?k=like.${encodeURIComponent(KEY)}*&select=v`).then((rows) => { hold(rows); if (books.length) { saveLocal(); archive.backfill(books); } }).catch(() => {});
 }
 
 function logged() {

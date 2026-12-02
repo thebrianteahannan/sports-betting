@@ -2,7 +2,7 @@
 
 const SERIES = {
   "Pts/Game": ["points"], "Assists/Game": ["assists"], "Rebounds/Game": ["reb"], "3pters/Game": ["threes"], "Minutes/Game": ["minutes"],
-  "Steals/Game": ["steals"], "Blocks/Game": ["blocks"], "PRA/Game": ["points", "reb", "assists"],
+  "Steals/Game": ["steals"], "Blocks/Game": ["blocks"], "PA/Game": ["points", "assists"], "RA/Game": ["reb", "assists"], "PRA/Game": ["points", "reb", "assists"],
   "Pass Yds/Game": ["passingYards"], "Pass TD/Game": ["passingTouchdowns"], "Rush Yds/Game": ["rushingYards"], "Carries/Game": ["rushingAttempts"],
   "Rush TD/Game": ["rushingTouchdowns"],
   "Rec Yds/Game": ["receivingYards"], "Receptions/Game": ["receptions"], "Targets/Game": ["receivingTargets"], "TD/Game": ["rushingTouchdowns", "receivingTouchdowns"],

@@ -430,6 +430,7 @@ async function fairTick() {
     if (ledger.used >= fair.DAY_CAP) break;
     let events = [];
     try { events = await fair.fetchLeague(sport); } catch (error) { console.error("fair price failed:", sport, error); continue; }
+    try { require("./price-archive").board(events, sport, now); } catch (error) { console.error("price archive books failed:", error.message); }
     ledger.used += events.length;
     for (const item of rows.filter((row) => row.sport === sport)) {
       const event = events.find((row) => fair.sameGame(item.row.match, row));

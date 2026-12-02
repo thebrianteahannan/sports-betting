@@ -123,6 +123,8 @@ function hoop(rows, names, before) {
   const stats = [cell(rows, names, "points", "Pts/Game"), cell(rows, names, "assists", "Assists/Game"), cell(rows, names, "reb", "Rebounds/Game"), cell(rows, names, "threes", "3pters/Game"), cell(rows, names, "minutes", "Minutes/Game")].filter(Boolean);
   if (stl >= 0.8) stats.push({ label: "Steals/Game", value: shown(stl) });
   if (blk >= 0.8) stats.push({ label: "Blocks/Game", value: shown(blk) });
+  if (pts != null && ast != null) stats.push({ label: "PA/Game", value: shown(pts + ast) });
+  if (reb != null && ast != null) stats.push({ label: "RA/Game", value: shown(reb + ast) });
   if (pts != null && reb != null && ast != null) stats.push({ label: "PRA/Game", value: shown(pts + reb + ast) });
   return { line: line.filter(Boolean).join(" "), stats };
 }
