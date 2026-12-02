@@ -22,6 +22,7 @@ function fantasyMatchApply(next) {
   try { localStorage.setItem("fantasyMatchZoom", String(fantasyMatchZoom)); } catch (error) {}
   if (fantasyMatchZoom > 0) fantasyAskMatchups();
   if (fantasyMatchZoom >= FANTASY_MATCH_MAX - 1) fantasyPathWarm();
+  fantasyOrderLeagues();
 }
 
 const FANTASY_ZOOM_MAX = 2;
@@ -217,7 +218,8 @@ function fantasyMatchLine(id) {
   const proj = Number.isFinite(row.proj) ? row.proj.toFixed(1) : "—";
   const win = Number.isFinite(row.win) ? `${row.win}% to win` : "";
   const record = row.record ? `<em class="league-record">${fantasyEsc(row.record)}</em>` : "";
-  const playoff = Number.isFinite(row.playoff) ? `<em class="league-playoff">${row.playoff}% playoffs</em>` : "";
+  const playoffSay = fantasyPlayoffText(id, row.playoff);
+  const playoff = playoffSay ? `<em class="league-playoff">${playoffSay}</em>` : "";
   const season = `<span class="league-season">${record}${playoff}<em class="league-brief"></em></span>`;
   const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
   const scorePts = pts && opp ? `<em class="league-pts">${pts}–${opp}</em>` : "";
@@ -264,12 +266,20 @@ function fantasyStand(brief) {
   return null;
 }
 
+function fantasyPlayoffText(id, pct) {
+  const stand = fantasyStand(((fantasyPaths[id] || {}).brief) || "");
+  if (stand && stand.id === "in") return "100% playoffs";
+  if (stand && stand.id === "out") return "0% playoffs";
+  return Number.isFinite(pct) ? `${pct}% playoffs` : "";
+}
+
 function fantasyBucket(league) {
-  const stand = fantasyStand((fantasyPaths[league.league_id] || {}).brief || "");
-  if (!stand) return 1;
-  if (stand.id === "in") return 0;
-  if (stand.id === "out") return 2;
-  return 1;
+  const path = fantasyPaths[league.league_id];
+  const stand = fantasyStand((path && path.brief) || "");
+  if (stand) return stand.id === "in" ? 0 : stand.id === "out" ? 2 : 1;
+  if (path && path.error) return 4;
+  if (fantasyMatchZoom >= FANTASY_MATCH_MAX - 1) return 3;
+  return -1;
 }
 
 function fantasySortLeagues(leagues) {
@@ -310,12 +320,15 @@ function fantasyOrderLeagues(box) {
     if (!card) return;
     const bucket = fantasyBucket(league);
     if (bucket !== last) {
-      const rule = document.createElement("div");
-      rule.className = "league-group";
-      const label = document.createElement("span");
-      label.textContent = ["In", "Fighting", "Out"][bucket];
-      rule.append(label);
-      list.append(rule);
+      const text = ["In", "Fighting", "Out", "Still checking the playoff path", "The playoff path did not load"][bucket];
+      if (text) {
+        const rule = document.createElement("div");
+        rule.className = "league-group";
+        const label = document.createElement("span");
+        label.textContent = text;
+        rule.append(label);
+        list.append(rule);
+      }
     }
     last = bucket;
     list.append(card);
@@ -346,8 +359,8 @@ function fantasyPathFill(leagueId) {
       mark.textContent = stand.label;
     } else if (mark) mark.remove();
     const playoff = card.querySelector(".league-playoff");
-    if (playoff && path.brief === "In.") playoff.textContent = "100% playoffs";
-    else if (playoff && (path.brief === "Out." || path.brief === "Win out is not enough.")) playoff.textContent = "0% playoffs";
+    const say = fantasyPlayoffText(leagueId, Number(String(playoff && playoff.textContent || "").replace(/[^\d.-]/g, "")));
+    if (playoff && say) playoff.textContent = say;
     if (!(path.place && path.teams)) return;
     let spot = card.querySelector(".league-place");
     if (!spot) {
@@ -415,7 +428,7 @@ function fantasyPathBox(leagueId, hold) {
     const open = document.createElement("button");
     open.type = "button";
     open.className = "fantasy-open";
-    open.textContent = "Open";
+    open.textContent = "Roster";
     const row = document.createElement("div");
     row.className = "fantasy-path-head";
     row.append(head, fantasySleeperButton(leagueId), open);
@@ -761,7 +774,7 @@ function fantasyLeaguePicker(board) {
     const open = document.createElement("button");
     open.type = "button";
     open.className = "fantasy-open";
-    open.textContent = "Open";
+    open.textContent = "Roster";
     open.addEventListener("click", () => fantasyRun(board, league.league_id));
     const acts = document.createElement("div");
     acts.className = "fantasy-row-acts";
