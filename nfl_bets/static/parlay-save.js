@@ -148,6 +148,41 @@ function seekPaintGame(board, want, sport, kick, espn) {
   return true;
 }
 
+function seekTeamBet(board, label) {
+  const want = String(label || "");
+  if (!want) return false;
+  const gist = [...board.querySelectorAll(".rec-gist")].find((node) => node.textContent === want);
+  if (!gist) return false;
+  const row = gist.closest(".rec-bet");
+  const side = gist.closest(".find-side");
+  const body = side && side.parentElement;
+  const sides = body ? [...body.querySelectorAll(":scope > .find-side")] : [];
+  const gos = body && body.parentElement ? [...body.parentElement.querySelectorAll(":scope > .find-side-go")] : [];
+  const go = gos[sides.indexOf(side)];
+  if (go && !go.classList.contains("on")) go.click();
+  const tab = side && [...side.querySelectorAll(".find-tab")].find((node) => /Team bets/.test(node.textContent || ""));
+  if (tab && !tab.classList.contains("on")) tab.click();
+  const shown = [...board.querySelectorAll(".rec-gist")].find((node) => node.isConnected && node.textContent === want);
+  const live = (shown && shown.closest(".rec-bet")) || row;
+  if (live && live.isConnected) {
+    if (!live.querySelector(".k-news")) {
+      const tag = document.createElement("button");
+      tag.type = "button";
+      tag.className = "bet-kind k-news";
+      tag.textContent = "News";
+      const hit = (window.beatRows || []).find((item) => (item.bets || []).some((bet) => bet.label === want));
+      tag.title = (hit && hit.line) || "";
+      live.append(tag);
+    }
+    live.classList.add("find-flash");
+    live.style.scrollMarginTop = "5.5rem";
+    if (typeof gameScrollTo === "function") gameScrollTo(live);
+    else live.scrollIntoView({ block: "center" });
+    setTimeout(() => live.classList.remove("find-flash"), 4400);
+  }
+  return true;
+}
+
 if (saveSeekGame) {
   const bet = saveSeek.get("bet") || "", leg = `${saveSeek.get("label") || ""}|${saveSeek.get("market") || ""}`;
   const seekSport = saveSeek.get("sport") || "", seekKick = saveSeek.get("kick") || "", seekEspn = saveSeek.get("espn") || "";
@@ -188,6 +223,17 @@ if (saveSeekGame) {
       return;
     }
     if (match && leg === "|") { clearInterval(seek); match.style.scrollMarginTop = "5.5rem"; if (typeof gameScrollTo === "function") gameScrollTo(match); else match.scrollIntoView({ block: "start" }); return; }
+    if (match && leg !== "|") {
+      const wantLabel = saveSeek.get("label") || "";
+      if (seekTeamBet(board, wantLabel)) { clearInterval(seek); return; }
+      const have = (board.people || []).some((person) => (person.bets || []).some((row) => row && row.label === wantLabel && (row.match === saveSeekGame || (typeof findSameGame === "function" && findSameGame(row.match, saveSeekGame)))));
+      if (!have && typeof loadFindWeek === "function") loadFindWeek(board);
+      if (have && board.dataset.seekBet !== "1") {
+        board.dataset.seekBet = "1";
+        seekPaintGame(board, saveSeekGame, seekSport, seekKick, seekEspn);
+        return;
+      }
+    }
     const box = board.querySelector(".find-match > .find-bets");
     if (!box) return;
     clearInterval(seek);

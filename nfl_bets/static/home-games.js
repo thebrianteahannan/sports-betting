@@ -339,10 +339,10 @@ function homeRecRow(pick, index, opts) {
   const silver = !!pick.silver;
   const bronze = !!pick.bronze;
   const hot = typeof recDialHot === "function" && recDialHot(pick);
-  if (!hot && golden) card.classList.add("desk-rec-golden");
-  if (!hot && silver) card.classList.add("desk-rec-silver");
-  if (!hot && bronze) card.classList.add("desk-rec-bronze");
-  const lead = hot ? "Other recommendations" : golden ? "Golden Ticket" : silver ? "Silver Ticket" : bronze ? "Bronze Ticket" : guest ? `${homePickSport(pick) || "Top"} pick` : index ? `#${index + 1}` : span === "today" ? "Today's free pick" : span === "tomorrow" ? "Tomorrow's top pick" : "Top pick";
+  if (golden) card.classList.add("desk-rec-golden");
+  else if (silver) card.classList.add("desk-rec-silver");
+  else if (bronze) card.classList.add("desk-rec-bronze");
+  const lead = golden ? "Golden Ticket" : silver ? "Silver Ticket" : bronze ? "Bronze Ticket" : hot ? "Other recommendations" : guest ? `${homePickSport(pick) || "Top"} pick` : index ? `#${index + 1}` : span === "today" ? "Today's free pick" : span === "tomorrow" ? "Tomorrow's top pick" : "Top pick";
   const when = pick.kickoff ? `${span === "week" ? `${new Date(pick.kickoff).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" })} ` : ""}${new Date(pick.kickoff).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : "";
   const side = String(pick.match || "").split(" @ ").find((name) => pick.team && (name === pick.team || name.endsWith(` ${pick.team}`))) || "", logo = (side && homeLogos && homeLogos[side]) || "", dark = logo.replace("/500/", "/500-dark/");
   const hits = Number(pick.hits), games = Number(pick.n);
@@ -358,7 +358,7 @@ function homeRecRow(pick, index, opts) {
   const goldenTip = "Golden Ticket: −120 to +120, and it has hit 60% or more.";
   const silverTip = "Silver Ticket: −150 to +150, and it has hit 55% or more.";
   const bronzeTip = "Bronze Ticket: −200 to +200, and it has hit 50% or more.";
-  const ticketTag = hot ? "" : golden
+  const ticketTag = golden
     ? `<i class="desk-rec-golden-tag" title="${esc(goldenTip)}" data-tip="${esc(goldenTip)}">Golden Ticket</i>`
     : silver
       ? `<i class="desk-rec-silver-tag" title="${esc(silverTip)}" data-tip="${esc(silverTip)}">Silver Ticket</i>`
@@ -373,6 +373,13 @@ function homeRecRow(pick, index, opts) {
   card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, pick.read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
+    const news = event.target.closest(".k-news");
+    if (news && card.contains(news)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (typeof beatGo === "function") beatGo(news.dataset.beatMatch || pick.match, { label: news.dataset.beatLabel || pick.label, market: news.dataset.beatMarket || pick.market });
+      return;
+    }
     const moving = event.target.closest(".k-move");
     if (moving && card.contains(moving)) {
       event.preventDefault();

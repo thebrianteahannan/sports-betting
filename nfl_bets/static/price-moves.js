@@ -555,16 +555,69 @@ function priceMoveShut(event) {
   });
 }
 
+function beatGo(match, bet) {
+  const query = new URLSearchParams({ game: match || "", label: (bet && bet.label) || "", market: (bet && bet.market) || "" });
+  window.location.href = `/?${query}`;
+}
+
+function beatTags(row) {
+  const tags = document.createElement("p");
+  tags.className = "price-beat-tags";
+  (row.bets || []).forEach((bet) => {
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "bet-kind k-news";
+    go.textContent = bet.name || bet.label || "Bet";
+    go.title = row.line || "";
+    go.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      beatGo(row.match, bet);
+    });
+    tags.append(go);
+  });
+  return tags;
+}
+
 function priceBeatHold(box) {
-  box.querySelectorAll(":scope > .price-beat").forEach((node) => node.remove());
+  box.querySelectorAll(":scope > .price-beat-list").forEach((node) => node.remove());
   const lines = (box.priceBeats || []).filter((row) => row && row.line).slice(0, 8);
-  const first = box.firstChild;
+  if (!lines.length) return;
+  const list = document.createElement("div");
+  list.className = "price-beat-list";
   lines.forEach((row) => {
+    const block = document.createElement("div");
+    block.className = "price-beat";
     const p = document.createElement("p");
-    p.className = "price-beat";
     p.textContent = row.line;
-    if (first) box.insertBefore(p, first);
-    else box.append(p);
+    block.append(p);
+    const tags = beatTags(row);
+    if (tags.childElementCount) block.append(tags);
+    list.append(block);
+  });
+  box.prepend(list);
+  beatMark();
+}
+
+function beatMark() {
+  const bets = (window.beatRows || []).flatMap((row) => (row.bets || []).map((bet) => ({ ...bet, match: row.match, line: row.line })));
+  if (!bets.length) return;
+  const same = (bet, label, market, match) => priceMoveSame({ label, match }, bet.label, bet.match) && (!market || !bet.market || priceMoveFold(market) === priceMoveFold(bet.market));
+  document.querySelectorAll("button.desk-rec").forEach((card) => {
+    if (card.querySelector(".k-news")) return;
+    const bet = bets.find((item) => same(item, card.dataset.moveLabel, card.dataset.moveMarket, card.dataset.moveMatch));
+    if (!bet) return;
+    const how = card.querySelector(".desk-rec-how");
+    if (!how) return;
+    const tag = document.createElement("i");
+    tag.className = "bet-kind k-news";
+    tag.textContent = "News";
+    tag.title = bet.line || "";
+    tag.dataset.tip = bet.line || "";
+    tag.dataset.beatLabel = bet.label || "";
+    tag.dataset.beatMarket = bet.market || "";
+    tag.dataset.beatMatch = bet.match || "";
+    how.append(tag);
   });
 }
 
@@ -576,11 +629,26 @@ function beatLine(match, game) {
     const hits = (rows || []).filter((row) => row && row.line && row.match === want).slice(0, 3);
     const stamp = match.querySelector(":scope > .find-when");
     hits.forEach((row) => {
+      const block = document.createElement("div");
+      block.className = "find-beat";
       const p = document.createElement("p");
-      p.className = "find-beat";
       p.textContent = row.line;
-      if (stamp) stamp.after(p);
-      else match.prepend(p);
+      block.append(p, beatTags(row));
+      if (stamp) stamp.after(block);
+      else match.prepend(block);
+    });
+    const bets = hits.flatMap((row) => (row.bets || []).map((bet) => ({ ...bet, line: row.line })));
+    match.querySelectorAll(".rec-bet").forEach((row) => {
+      const gist = row.querySelector(".rec-gist");
+      const bet = gist && bets.find((item) => item.label === gist.textContent);
+      if (!bet || row.querySelector(".k-news")) return;
+      const tag = document.createElement("button");
+      tag.type = "button";
+      tag.className = "bet-kind k-news";
+      tag.textContent = "News";
+      tag.title = bet.line || "";
+      tag.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); beatGo(want, bet); });
+      row.append(tag);
     });
   };
   if (window.beatRows) { paint(window.beatRows); return; }
@@ -643,6 +711,8 @@ function priceMoveMark() {
       how.append(tag);
     });
   });
+  if (window.beatRows) beatMark();
+  else fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).then((data) => { window.beatRows = (data && data.rows) || []; beatMark(); }).catch(() => {});
 }
 
 function priceMoveInline(card) {

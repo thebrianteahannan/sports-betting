@@ -30,6 +30,8 @@ function recStyleBand(item) {
 }
 
 function recHitSort(a, b) {
+  const metal = (typeof recTicketRank === "function" ? recTicketRank(a) : 3) - (typeof recTicketRank === "function" ? recTicketRank(b) : 3);
+  if (metal) return metal;
   const floor = recHitFloor || 0;
   const fa = recStyleBand(a) >= floor ? 1 : 0;
   const fb = recStyleBand(b) >= floor ? 1 : 0;

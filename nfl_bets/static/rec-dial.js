@@ -50,13 +50,19 @@ function recDialRank(pick) {
   return 5;
 }
 
+function recTicketRank(pick) {
+  if (pick && pick.golden) return 0;
+  if (pick && pick.silver) return 1;
+  if (pick && pick.bronze) return 2;
+  return 3;
+}
+
 function recDialSort(a, b) {
+  const metal = recTicketRank(a) - recTicketRank(b);
+  if (metal) return metal;
   const ea = recDialEdge(a);
   const eb = recDialEdge(b);
-  const gap = (eb == null ? -999 : eb) - (ea == null ? -999 : ea);
-  if (gap) return gap;
-  const metal = (pick) => (pick && pick.golden ? 0 : pick && pick.silver ? 1 : pick && pick.bronze ? 2 : 3);
-  return metal(a) - metal(b);
+  return (eb == null ? -999 : eb) - (ea == null ? -999 : ea);
 }
 
 function recDialRankList(counts) {

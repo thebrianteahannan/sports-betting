@@ -1401,6 +1401,18 @@ function startPaint(again) {
     slateTab.textContent = "Bankroll Slate";
     slateTab.addEventListener("click", () => { startTab = "slate"; startPaint(1); });
     tabs.append(slateTab);
+    const newsTab = document.createElement("button");
+    newsTab.type = "button";
+    newsTab.className = `desk-games-tab${tabNow === "news" ? " on" : ""}`;
+    newsTab.setAttribute("aria-pressed", String(tabNow === "news"));
+    const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : null;
+    if (newsN == null) newsTab.textContent = "News";
+    else {
+      newsTab.innerHTML = `News <i class="desk-tab-n">${newsN}</i>`;
+      newsTab.setAttribute("aria-label", `News ${newsN}`);
+    }
+    newsTab.addEventListener("click", () => { startTab = "news"; startPaint(1); });
+    tabs.append(newsTab);
     const moveTab = document.createElement("button");
     moveTab.type = "button";
     moveTab.className = `desk-games-tab${tabNow === "moves" ? " on" : ""}`;
@@ -1425,7 +1437,7 @@ function startPaint(again) {
   const leagues = typeof homeLeagues === "function" ? homeLeagues(box, gamesNow) : [];
   const gameBar = startGameBar(gamesNow);
   row.append(tabs);
-  if (!history && tabNow !== "td" && tabNow !== "moves" && tabNow !== "record" && tabNow !== "slate") {
+  if (!history && tabNow !== "td" && tabNow !== "moves" && tabNow !== "record" && tabNow !== "slate" && tabNow !== "news") {
     row.append(startFilterSay(gamesNow, box), startFilterPack(box, leagues, gameBar, board, picks, tabNow));
   }
   const lineNote = !history && (tabNow === "rec" || tabNow === "parlays") ? startLineNote() : null;
@@ -1442,6 +1454,8 @@ function startPaint(again) {
           ? [startTdInline(board)]
           : tabNow === "slate"
             ? [typeof slatePage === "function" ? slatePage(board) : document.createElement("p")]
+            : tabNow === "news"
+            ? [typeof newsPage === "function" ? newsPage() : document.createElement("p")]
             : tabNow === "moves"
             ? [typeof priceMovePage === "function" ? priceMovePage() : document.createElement("p")]
             : tabNow === "record"
@@ -1466,7 +1480,8 @@ function startPaint(again) {
   if (typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
   if (tabNow === "rec" && typeof priceMoveMark === "function") priceMoveMark();
   const waiting = (typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) || !homeRecs || homeRecs.loading;
-  const shown = tabNow === "moves" || tabNow === "record" || tabNow === "slate" || box.querySelector("button.desk-rec, .rec-parlay-card, .rec-strategy, .find-start-td-page");
+  const shown = tabNow === "moves" || tabNow === "record" || tabNow === "slate" || tabNow === "news" || box.querySelector("button.desk-rec, .rec-parlay-card, .rec-strategy, .find-start-td-page");
+  if (!history && !Array.isArray(window.beatNews) && typeof newsLoad === "function") newsLoad().then(() => { if (box.isConnected && startTab !== "news") startPaint((again || 0) + 1); });
   if (waiting && shown && typeof startWeekLoad === "function" && typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) startWeekLoad(() => { if (box.isConnected) startPaint((again || 0) + 1); });
   else if (waiting && !shown && (again || 0) < 20) setTimeout(() => { if (box.isConnected) startPaint((again || 0) + 1); }, 600);
 }
