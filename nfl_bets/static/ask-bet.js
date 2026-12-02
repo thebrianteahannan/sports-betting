@@ -132,7 +132,7 @@ document.getElementById("desk-full").addEventListener("click", () => {
   window.digOn = false;
   window.asking = false;
   if (window.birdGreet) birdGreet();
-  else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "Build A Bet", "find"]]);
+  else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "The Bets", "find"]]);
 });
 window.paintDig = paintDig;
 

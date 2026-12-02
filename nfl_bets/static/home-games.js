@@ -197,7 +197,7 @@ function homeLogosLoad() {
   fetch("/api/logos").then((reply) => reply.json()).then((data) => {
     homeLogos = data || {};
     homeGamesRepaint();
-    if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start .quick-add")) startPaint(1);
+    if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1);
     const td = document.querySelector("#desk-glass-in .find-list.find-td-board .find-td-all");
     if (td && typeof tdTeamRefresh === "function") tdTeamRefresh(td);
   }).catch((error) => { console.log("[home-games] could not load logos", error); homeLogos = null; });
@@ -241,7 +241,7 @@ function homeSharedRow(item) {
   return row;
 }
 
-let homeGamesTab = "rec", homeRecs = null, homePickBoard = null;
+let homeGamesTab = "rec", homeRecs = null, homePickBoard = null, homeNewsAsked = false;
 
 function homePickBoardNow() {
   const live = document.querySelector("#desk-glass-in .find-board");
@@ -320,6 +320,23 @@ function homeRecTitle(pick) {
   return label;
 }
 
+function homeRecLogo(pick) {
+  const logos = homeLogos || {};
+  const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+  const nick = String((pick && pick.team) || "").trim();
+  const sides = String((pick && pick.match) || "").split(/\s+@\s+/).map((name) => name.trim()).filter(Boolean);
+  const flat = (name) => String(name || "").replace(/^Los Angeles\b/, "LA");
+  const known = (name) => (logos[name] ? name : keys.find((key) => flat(key) === flat(name)) || "");
+  let side = sides.find((name) => nick && (name === nick || name.endsWith(` ${nick}`))) || "";
+  if (side) side = known(side) || side;
+  if ((!side || !logos[side]) && nick) {
+    const hits = keys.filter((key) => key === nick || key.endsWith(` ${nick}`));
+    if (hits.length === 1) side = hits[0];
+  }
+  const logo = (side && logos[side]) || "";
+  return { side, logo, dark: logo.replace("/500/", "/500-dark/") };
+}
+
 function homeRecRow(pick, index, opts) {
   const stay = !!(opts && opts.stay);
   const card = document.createElement("button");
@@ -344,7 +361,7 @@ function homeRecRow(pick, index, opts) {
   else if (bronze) card.classList.add("desk-rec-bronze");
   const lead = golden ? "Golden Ticket" : silver ? "Silver Ticket" : bronze ? "Bronze Ticket" : hot ? "Other recommendations" : guest ? `${homePickSport(pick) || "Top"} pick` : index ? `#${index + 1}` : span === "today" ? "Today's free pick" : span === "tomorrow" ? "Tomorrow's top pick" : "Top pick";
   const when = pick.kickoff ? `${span === "week" ? `${new Date(pick.kickoff).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" })} ` : ""}${new Date(pick.kickoff).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : "";
-  const side = String(pick.match || "").split(" @ ").find((name) => pick.team && (name === pick.team || name.endsWith(` ${pick.team}`))) || "", logo = (side && homeLogos && homeLogos[side]) || "", dark = logo.replace("/500/", "/500-dark/");
+  const { side, logo, dark } = homeRecLogo(pick);
   const hits = Number(pick.hits), games = Number(pick.n);
   const recordShown = games > 0 && Number.isFinite(hits) ? Math.round((100 * hits) / games) : null;
   const record = recordShown == null ? "" : `${recordShown}%`;
@@ -645,7 +662,7 @@ function homeGamesMe() {
 }
 
 function startStrip(box) {
-  const tab = homeGamesTab === "games" ? "games" : "rec";
+  const tab = homeGamesTab === "games" || homeGamesTab === "news" ? homeGamesTab : "rec";
   const board = homePickBoardNow();
   const built = startRecs(board, box, box);
   const gameNodes = built.games, picks = built.picks, all = built.all, recs = built.recs;
@@ -654,17 +671,23 @@ function startStrip(box) {
   const tabs = document.createElement("span");
   tabs.className = "desk-games-tabs";
   const gameN = gameNodes.filter((node) => node.classList.contains("desk-game")).length;
-  [["rec", "Recommended", picks.length], ["games", "Games", gameN]].forEach(([id, label, count]) => {
+  const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : null;
+  [["rec", "Recommended", picks.length], ["games", "Games", gameN], ["news", "News", newsN]].forEach(([id, label, count]) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `desk-games-tab${tab === id ? " on" : ""}`;
-    button.innerHTML = `${label} <i class="desk-tab-n">${count}</i>`;
+    if (count == null) {
+      button.textContent = label;
+      button.setAttribute("aria-label", label);
+    } else {
+      button.innerHTML = `${label} <i class="desk-tab-n">${count}</i>`;
+      button.setAttribute("aria-label", `${label} ${count}`);
+    }
     button.setAttribute("aria-pressed", String(tab === id));
-    button.setAttribute("aria-label", `${label} ${count}`);
     button.addEventListener("click", () => {
       if (homeGamesTab === id) return;
       homeGamesTab = id;
-      if (typeof startTab !== "undefined") startTab = id;
+      if (typeof startTab !== "undefined" && id !== "news") startTab = id;
       box.dataset.sig = "";
       box.scrollTop = 0;
       homeGamesPaint();
@@ -675,20 +698,20 @@ function startStrip(box) {
   const me = homeGamesMe();
   if (me) head.append(me);
   const gamesNow = typeof leftGames === "function" ? leftGames() : [];
-  if (typeof startFilterSay === "function" && typeof startFilterPack === "function") {
+  if (tab !== "news" && typeof startFilterSay === "function" && typeof startFilterPack === "function") {
     const leagues = typeof homeLeagues === "function" ? homeLeagues(box, gamesNow) : [];
     const gameBar = typeof startGameBar === "function" ? startGameBar(gamesNow) : null;
     head.append(startFilterSay(gamesNow, box), startFilterPack(box, leagues, gameBar, board, picks, tab === "rec" ? "rec" : "games"));
-  } else {
+  } else if (tab !== "news") {
     head.append(startSpanBar());
     const leagues = homeLeagues(box, gamesNow);
     if (leagues.length) head.append(...leagues);
   }
   const dial = tab === "rec" && typeof recDialBar === "function" ? recDialBar(typeof startDialCommit === "function" ? startDialCommit : null) : null;
-  const body = tab === "games" ? gameNodes : [...(dial ? [dial] : []), ...recs];
+  const body = tab === "games" ? gameNodes : tab === "news" ? [typeof newsPage === "function" ? newsPage() : document.createElement("p")] : [...(dial ? [dial] : []), ...recs];
   box.replaceChildren(head, ...body);
   if (tab === "rec" && typeof recDialCountPaint === "function") recDialCountPaint(typeof recDialCountOf === "function" ? recDialCountOf(all) : { golden: 0, all: all.length });
-  if (typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
+  if (tab !== "news" && typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
   if (tab === "rec" && typeof priceMoveMark === "function") priceMoveMark();
 }
 
@@ -696,7 +719,8 @@ function homeGamesTabs(box, games) {
   const tabs = document.createElement("span");
   tabs.className = "desk-games-tabs";
   const league = homeLeagueOn(games);
-  [["rec", "Recommended"], ["games", `Games ${games.filter((game) => !league || game.sport === league).length}`]].forEach(([id, label]) => {
+  const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : null;
+  [["rec", "Recommended"], ["games", `Games ${games.filter((game) => !league || game.sport === league).length}`], ["news", newsN == null ? "News" : `News ${newsN}`]].forEach(([id, label]) => {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `desk-games-tab${homeGamesTab === id ? " on" : ""}`;
@@ -743,9 +767,14 @@ function homeGamesPaint() {
   const peopleN = homePickBoard && (homePickBoard.people || []).length;
   const gamesPick = typeof startPickGames !== "undefined" ? [...startPickGames].sort().join(",") : "";
   const meN = typeof saveList === "function" ? saveList().length : 0;
-  const sig = `${window.memberName || ""}|${meN}|${homeLeagueOpen}|${homeLeague}|${homeGamesTab}|${startSpan}|${gamesPick}|${startWeekLoading ? "w" : ""}|${startWeekAt}|${favOn}|${kinds}|${peopleN}|${(window.memberTeams || []).join(",")}|${homeRecs ? `${homeRecs.at}${homeRecs.loading ? "…" : ""}:${(homeRecs.picks || []).length}` : ""}|${fresh.length ? `shared:${fresh.map((item) => item.id).join(";")}` : games.map((game) => `${game.match}|${game.kickoff}`).join(";")}${left.length ? "" : `|${homeLater.at}`}`;
+  const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : "-";
+  const sig = `${window.memberName || ""}|${meN}|${homeLeagueOpen}|${homeLeague}|${homeGamesTab}|${newsN}|${startSpan}|${gamesPick}|${startWeekLoading ? "w" : ""}|${startWeekAt}|${favOn}|${kinds}|${peopleN}|${(window.memberTeams || []).join(",")}|${homeRecs ? `${homeRecs.at}${homeRecs.loading ? "…" : ""}:${(homeRecs.picks || []).length}` : ""}|${fresh.length ? `shared:${fresh.map((item) => item.id).join(";")}` : games.map((game) => `${game.match}|${game.kickoff}`).join(";")}${left.length ? "" : `|${homeLater.at}`}`;
   if (box.dataset.sig === sig) { if (wasHidden) homeGamesWake(box); return; }
   box.dataset.sig = sig;
+  if (!homeNewsAsked && typeof newsLoad === "function" && !Array.isArray(window.beatNews)) {
+    homeNewsAsked = true;
+    newsLoad().then(() => { const live = document.getElementById("desk-games"); if (!live) return; live.dataset.sig = ""; homeGamesPaint(); });
+  }
   if (!fresh.length && typeof startRecs === "function") { startStrip(box); homeGamesWake(box); return; }
   const head = document.createElement("p");
   head.className = "desk-games-head";
@@ -758,7 +787,8 @@ function homeGamesPaint() {
   const me = homeGamesMe();
   if (me) head.append(me);
   head.append(...leagues);
-  box.replaceChildren(head, ...(fresh.length ? fresh.map(homeSharedRow) : homeGamesTab === "rec" ? homeRecRows(games, box) : homeGameRows(games, box)));
+  const newsBody = homeGamesTab === "news" ? [typeof newsPage === "function" ? newsPage() : document.createElement("p")] : null;
+  box.replaceChildren(head, ...(fresh.length ? fresh.map(homeSharedRow) : newsBody || (homeGamesTab === "rec" ? homeRecRows(games, box) : homeGameRows(games, box))));
   if (homeGamesTab === "rec" && typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
   homeGamesWake(box);
 }

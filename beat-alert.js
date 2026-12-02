@@ -145,8 +145,11 @@ function say(row, own, mates, ml, spread, total) {
   if (!bits.length) return "";
   const when = clock(row.published);
   const who = row.voice ? `${row.voice}${when ? `, ${when}` : ""}: ` : (row.source && !/google news/i.test(row.source) ? `${String(row.source).split(" - ")[0]}${when ? `, ${when}` : ""}: ` : "");
-  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : "";
-  if (!verb) return "";
+  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : row.status === "waived" ? "is being waived" : row.status === "offreport" ? "is off the injury report" : row.status === "report" ? "is on the injury report" : row.status === "snaps" ? "is on a count" : "";
+  if (!verb) {
+    if (!bits.length || !row.title) return "";
+    return `${who}${row.title} ${bits.join(" ")}`;
+  }
   return `${who}${row.player} ${verb}. ${bits.join(" ")}`;
 }
 
@@ -283,12 +286,13 @@ function one(row, book, people) {
   const at = Date.parse(row.published || "");
   if (!book || !book.props || !Number.isFinite(at)) return null;
   const player = row.player;
-  if (!known(player, names, book.props)) return null;
+  const weather = row.status === "weather";
+  if (!weather && !known(player, names, book.props)) return null;
   const nick = fold(row.nick || lastName(row.team));
   const club = row.nick || lastName(row.team);
   const own = family(book.props, (label, market) => samePlayer(label, player) && USAGE.test(`${label} ${market}`) && !SKIP.test(`${label} ${market}`), at);
   const mates = [];
-  names.filter((name) => fold(name) !== fold(player)).forEach((name) => {
+  if (!weather) names.filter((name) => fold(name) !== fold(player)).forEach((name) => {
     const hit = family(book.props, (label, market) => samePlayer(label, name) && USAGE.test(`${label} ${market}`) && !SKIP.test(`${label} ${market}`), at);
     if (hit && hit.stale) mates.push({ ...hit.pick, player: name });
   });
@@ -296,7 +300,7 @@ function one(row, book, people) {
   const ml = family(book.props, (label, market) => fold(market) === "moneyline" && nick && fold(label).includes(nick), at);
   const spread = family(book.props, (label, market) => (fold(market) === "spread" || fold(market) === "puck line") && nick && fold(label).includes(nick) && !SKIP.test(`${label} ${market}`), at);
   const offense = !!(own && OFFENSE.test(`${own.pick.label} ${own.pick.market}`));
-  const total = offense ? family(book.props, (label, market) => (fold(market) === "total points" || fold(market) === "total goals") && /over/i.test(label), at) : null;
+  const total = offense || weather ? family(book.props, (label, market) => (fold(market) === "total points" || fold(market) === "total goals") && /over/i.test(label), at) : null;
   const ownPick = own && own.stale ? own.pick : null;
   const bets = [];
   if (ownPick) pushBet(bets, ownPick, `${player} ${stat(ownPick) || "price"}`.trim());
@@ -356,7 +360,8 @@ function story(row, book, people, also) {
   if (side === "line") read.push(`No prop of his is on the board. A ${job || "lineman"} out can move the spread. It does not hand a teammate a carry or a target.`);
   else if (side === "defense") read.push(`No offensive prop of his is on the board. A ${job || "defender"} out can move the spread.`);
   else if (side === "skill" && ownLook.kind === "none") read.push("No prop of his is on the board.");
-  else if (side === "skill") read.push(row.status === "returning" ? "He is back on the field. His props are the ones this can move." : "His props and the teammates who take his minutes are the ones this can move.");
+  else if (row.status === "weather") read.push("The total and the spread are the prices this can move.");
+  else if (side === "skill") read.push(row.status === "returning" ? "He is back on the field. His props are the ones this can move." : row.status === "role" ? "The note is about his role. His props are the ones this can move." : "His props and the teammates who take his minutes are the ones this can move.");
   const matePicks = [];
   if (side === "skill" && book) {
     let movedMates = 0;

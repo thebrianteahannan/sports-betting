@@ -360,7 +360,7 @@ function bootDesk() {
   const go = document.getElementById("choice-go");
   if (go) go.addEventListener("click", tvPush);
   const home = document.getElementById("desk-home");
-  if (home) home.addEventListener("click", () => { tvStack = []; tvPaint(); tvSkip = true; birdOn = true; birdHeld = true; if (window.birdGreet) birdGreet(); else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "Build A Bet", "find"]]); tvSkip = false; birdBump(); });
+  if (home) home.addEventListener("click", () => { tvStack = []; tvPaint(); tvSkip = true; birdOn = true; birdHeld = true; if (window.birdGreet) birdGreet(); else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "The Bets", "find"]]); tvSkip = false; birdBump(); });
   const fantasy = document.getElementById("desk-fantasy");
   if (fantasy) fantasy.addEventListener("click", () => {
     if (typeof birdMenu === "function") birdMenu("fantasy");
@@ -451,7 +451,7 @@ function startGuide() {
         if (!document.querySelector('.rec-board[data-page="fantasy"]') && window.fantasyGo) fantasyGo();
         return;
       }
-      if (window.birdGreet) birdGreet(); else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "Build A Bet", "find"]]);
+      if (window.birdGreet) birdGreet(); else birdSay("Hey. How are we going to find your favorite bet for today?", [["menu", "The Bets", "find"]]);
     }, back ? 0 : 900);
     birdBump();
   };

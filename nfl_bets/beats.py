@@ -1,4 +1,4 @@
-"""Beat headlines for the clubs on today's and tomorrow's board."""
+"""Beat headlines for every club with an open game on the board."""
 
 from __future__ import annotations
 
@@ -11,31 +11,60 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
-from zoneinfo import ZoneInfo
 
 from nfl_bets.beat_names import BEATS, NATIONAL, club_nick, voice_for
 from nfl_bets.store import out_dir, read_json, write_json
-from nfl_bets.teams import from_full_name
+from nfl_bets.teams import TEAMS, from_full_name
 
-_ET = ZoneInfo("America/New_York")
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 _SPORTS = {"NFL", "NBA", "NHL"}
 _FRESH = timedelta(hours=36)
 _SKIP = timedelta(seconds=480)
+_FEEDS = {
+    "NFL": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=30",
+    "NBA": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=30",
+    "NHL": "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news?limit=30",
+}
 _STATUS = (
-    (re.compile(r"\b(ruled out|will not play|won't play|will not suit|not expected to play|scratched|out tonight|out for the|is out|listed out|remains out)\b", re.I), "out"),
+    (re.compile(r"\b(off the injury report|not on the injury report|removed from the injury report)\b", re.I), "offreport"),
+    (re.compile(r"\b(parting ways|waived|on waivers|waivers|released|fresh start|was cut)\b", re.I), "waived"),
+    (re.compile(r"\b(on IR|injured reserve|placed on IR)\b", re.I), "out"),
+    (re.compile(r"\b(ruled out|will not play|won't play|will not suit|not expected to play|scratched|out tonight|out for the|is out|listed out|remains out|inactive)\b", re.I), "out"),
+    (re.compile(r"\bout\b(?!\s+of\b)", re.I), "out"),
     (re.compile(r"\bdoubtful\b", re.I), "doubtful"),
     (re.compile(r"\bquestionable\b", re.I), "questionable"),
-    (re.compile(r"\b(limited|minutes restriction|minutes limit)\b", re.I), "limited"),
-    (re.compile(r"\b(will play|expected to play|is active|cleared to play|will return|available tonight|is available)\b", re.I), "returning"),
+    (re.compile(r"\b(snap count|pitch count|workload|playing time|minutes restriction|minutes limit)\b", re.I), "snaps"),
+    (re.compile(r"\b(limited participant|is limited|limited)\b", re.I), "limited"),
+    (re.compile(r"\b(injury report|did not practice|didn't practice)\b", re.I), "report"),
+    (re.compile(r"\b(will start|getting the start|named the starter|will be the starter|proceeding as if)\b", re.I), "role"),
+    (re.compile(r"\b(?:coach|coordinator|staff)\b.{0,50}\b(?:said|says|expects|plans)\b", re.I), "role"),
+    (re.compile(r"\bfavor(?:s|ed|ing)?\b", re.I), "role"),
+    (re.compile(r"\b(will play|expected to play|is active|cleared to play|will return|available tonight|is available|activated|activate|get back|getting back)\b", re.I), "returning"),
+    (re.compile(r"\b(wind|rain|rainy|snow|gusts?|\d+\s*mph)\b", re.I), "weather"),
+    (re.compile(r"\b(signing|signs with|elevated|promoted|practice squad)\b", re.I), "news"),
 )
-_NAME = re.compile(r"\b([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){1,2})\b")
+_NOISE = re.compile(r"\b(power rankings?|highlights|recap|what we learned|mock draft|survivor|best bets|reacts to|defeated|stumbles?|shines|wind proposal|wind farm|renewable)\b|\d+\s*-\s*\d+", re.I)
+_STOP = {"Report", "Sources", "Signing", "Sign", "Off", "Offer", "Sheet", "Made", "Collapse", "Thanksgiving", "Practice", "Squad", "Injured", "Reserve", "Case", "Remains", "Clears", "Place", "Promote", "Pushing", "Translating", "Winning"}
+_TEAM_WORDS = {phrase.title() for _, (_, phrases) in TEAMS.items() for phrase in phrases if phrase.isalpha()}
+_TEAM_WORDS.update(BEATS.get("NBA", {}))
+_TEAM_WORDS.update(BEATS.get("NHL", {}))
+_VOICE_LAST = {name.split()[-1] for names in NATIONAL.values() for name in names}
+_INITIAL = re.compile(r"\b((?:[A-Z]\.){1,3}\s*[A-Z][A-Za-z]+)\b")
+_SHORT = re.compile(r"\b([A-Z]{2,3}\s+[A-Z][a-z]+)\b")
+_WORD = r"[A-Z][a-z]*(?:[A-Z][a-z]+)*"
+_NAME = re.compile(rf"\b({_WORD}(?:\s+{_WORD}){{1,2}}(?:\s+(?:Jr|Sr|II|III|IV))?)\b")
+_ONE = re.compile(r"\b([A-Z][a-z]{2,})\b")
+_SKIP_ONE = {"The", "This", "That", "With", "From", "After", "Before", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sources", "Coach", "Staff", "Expected", "Weather", "Rain", "Wind", "Snow", "Game", "Week", "Report"}
 _OWNED = re.compile(r"\b([A-Z][A-Za-z]+)'s?\s+([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})")
+_POS = {"QB", "RB", "WR", "TE", "LB", "CB", "DB", "DL", "OL", "OG", "OT", "DE", "DT", "FS", "SS", "PK", "FB", "NT", "ILB", "OLB", "MLB", "PG", "SG", "SF", "PF", "LW", "RW", "IR", "DNP"}
 _NOT_PLAYER = {
     "Google News", "The Athletic", "New York", "Los Angeles", "San Francisco", "Golden State",
     "Oklahoma City", "New Orleans", "Tampa Bay", "Kansas City", "Las Vegas", "Green Bay",
     "New England", "San Antonio", "New Jersey", "St Louis", "St. Louis",
+    *(name for names in NATIONAL.values() for name in names),
+    *(name for sport in BEATS.values() for names in sport.values() for name in names),
 }
+_KEYS = '(waived OR waivers OR "parting ways" OR "injury report" OR questionable OR doubtful OR "ruled out" OR inactive OR "snap count" OR "pitch count" OR "will start" OR "will play" OR "expected to play")'
 
 
 def refresh(games: list[dict]) -> None:
@@ -48,12 +77,19 @@ def refresh(games: list[dict]) -> None:
         return
     found: list[dict] = []
     ok = False
+    sports = sorted({club["sport"] for club in clubs})
     jobs = []
+    for sport in sports:
+        mine = [club for club in clubs if club["sport"] == sport]
+        jobs.append(("espn", sport, mine))
+        for name in NATIONAL.get(sport, ())[:9]:
+            jobs.append(("voice", name, mine))
     for club in clubs:
         for query in _queries(club):
-            jobs.append(("rss", query, club))
-        jobs.append(("espn", club["nick"], club))
-    with ThreadPoolExecutor(max_workers=6) as pool:
+            jobs.append(("rss", query, [club]))
+    for query in _weather_queries(clubs):
+        jobs.append(("sky", query, [club for club in clubs if club["sport"] == "NFL"]))
+    with ThreadPoolExecutor(max_workers=8) as pool:
         futs = [pool.submit(_job, kind, query, club) for kind, query, club in jobs]
         for fut in as_completed(futs):
             try:
@@ -64,9 +100,9 @@ def refresh(games: list[dict]) -> None:
             found.extend(rows)
     if not ok:
         return
-    prior = read_json(path, {}).get("breaks") or []
-    kept = _dedupe([*_breaks(found), *[row for row in prior if _fresh(row)]])
-    write_json(path, {"at": datetime.now(timezone.utc).isoformat(), "breaks": kept[:80]})
+    prior = [row for row in (read_json(path, {}).get("breaks") or []) if _still(row)]
+    kept = _dedupe([*_breaks(found), *prior])
+    write_json(path, {"at": datetime.now(timezone.utc).isoformat(), "breaks": kept[:140]})
     _share(path)
 
 
@@ -81,19 +117,22 @@ def _share(path) -> None:
         return
 
 
-def _job(kind: str, query: str, club: dict) -> tuple[list[dict], bool]:
+def _job(kind: str, query: str, clubs: list[dict]) -> tuple[list[dict], bool]:
     if kind == "espn":
-        return _espn(club), True
-    return _rss(query, club)
+        return _espn_feed(query, clubs), True
+    if kind == "voice":
+        return _rss(f'"{query}" when:1d', clubs, 12)
+    if kind == "sky":
+        return _rss(query, clubs, 6)
+    return _rss(query, clubs, 8)
 
 
 def _clubs(games: list[dict]) -> list[dict]:
-    today = datetime.now(_ET).date()
-    tomorrow = today + timedelta(days=1)
     found: dict[tuple[str, str], dict] = {}
     for game in games or []:
         sport = str(game.get("sport") or "").upper()
-        if sport not in _SPORTS or _day(game.get("kickoff")) not in {today, tomorrow}:
+        kick = _parse(str(game.get("kickoff") or ""))
+        if sport not in _SPORTS or kick is None or kick < datetime.now(timezone.utc) - timedelta(hours=3):
             continue
         for side in ("awayName", "homeName"):
             team = str(game.get(side) or "").strip()
@@ -104,12 +143,18 @@ def _clubs(games: list[dict]) -> list[dict]:
                 "team": team,
                 "nick": club_nick(team),
                 "key": _beat_key(sport, team),
-                "matches": [],
+                "games": [],
             })
             match = str(game.get("match") or "").strip()
-            if match and match not in row["matches"]:
-                row["matches"].append(match)
-    return list(found.values())
+            if match and kick:
+                row["games"].append((kick, match))
+    clubs = []
+    for row in found.values():
+        games = sorted({item[1]: item for item in row.pop("games")}.values())
+        row["matches"] = [games[0][1]] if games else []
+        if row["matches"]:
+            clubs.append(row)
+    return clubs
 
 
 def _beat_key(sport: str, team: str) -> str:
@@ -120,25 +165,31 @@ def _beat_key(sport: str, team: str) -> str:
 
 
 def _queries(club: dict) -> list[str]:
-    status = '("ruled out" OR questionable OR doubtful OR scratched OR "will not play" OR limited OR "will play" OR "expected to play")'
-    names = list(NATIONAL.get(club["sport"], ())[:4])
-    names.extend(BEATS.get(club["sport"], {}).get(club["key"], ())[:3])
+    names = list(BEATS.get(club["sport"], {}).get(club["key"], ())[:2])
     nick = club["nick"]
+    if not names or not nick:
+        return []
+    who = " OR ".join(f'"{name}"' for name in names)
+    return [f"({who}) \"{nick}\" {_KEYS} when:2d"]
+
+
+def _weather_queries(clubs: list[dict]) -> list[str]:
+    nicks = []
+    for club in clubs:
+        if club["sport"] == "NFL" and club["nick"] and club["nick"] not in nicks:
+            nicks.append(club["nick"])
     out = []
-    for start in range(0, len(names), 4):
-        chunk = names[start:start + 4]
-        if not chunk or not nick:
-            continue
-        who = " OR ".join(f'"{name}"' for name in chunk)
-        out.append(f"({who}) \"{nick}\" {status} when:2d")
+    for start in range(0, len(nicks), 8):
+        chunk = nicks[start:start + 8]
+        who = " OR ".join(f'"{nick}"' for nick in chunk)
+        out.append(f"({who}) (wind OR rain OR snow OR gusts OR mph) when:2d")
     return out
 
 
-def _rss(query: str, club: dict) -> tuple[list[dict], bool]:
+def _rss(query: str, clubs: list[dict], limit: int) -> tuple[list[dict], bool]:
     url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=en-US&gl=US&ceid=US:en"
     try:
-        xml = _text(url, 12)
-        root = ET.fromstring(xml)
+        root = ET.fromstring(_text(url, 12))
     except Exception:
         return [], False
     rows = []
@@ -147,96 +198,167 @@ def _rss(query: str, club: dict) -> tuple[list[dict], bool]:
         source = (item.findtext("source") or "").strip()
         if source and title.endswith(" - " + source):
             title = title[: -(len(source) + 3)].strip()
-        rows.append({
-            "title": title[:240],
-            "source": source[:80] or "Google News",
-            "url": (item.findtext("link") or "").strip(),
-            "published": _stamp(item.findtext("pubDate") or ""),
-            "club": club,
-        })
-        if len(rows) >= 8:
+        detail = re.sub(r"<[^>]+>", " ", item.findtext("description") or "")
+        detail = re.sub(r"\s+", " ", detail).strip()[:400]
+        if detail == title:
+            detail = ""
+        for club in _clubs_in(f"{title} {detail}", clubs):
+            rows.append({
+                "title": title[:240],
+                "detail": detail,
+                "source": source[:80] or "Google News",
+                "url": (item.findtext("link") or "").strip(),
+                "published": _stamp(item.findtext("pubDate") or ""),
+                "club": club,
+            })
+        if len(rows) >= limit:
             break
     return rows, True
 
 
-def _espn(club: dict) -> list[dict]:
-    url = (
-        "https://site.web.api.espn.com/apis/common/v3/search?region=us&lang=en&query="
-        + urllib.parse.quote(f"{club['nick']} injury")
-        + "&limit=5&type=article"
-    )
+def _espn_feed(sport: str, clubs: list[dict]) -> list[dict]:
     try:
-        data = json.loads(_text(url, 12))
+        data = json.loads(_text(_FEEDS[sport], 12))
     except Exception:
         return []
     rows = []
-    stack = [data]
-    steps = 0
-    while stack and len(rows) < 5 and steps < 400:
-        steps += 1
-        cur = stack.pop()
-        if isinstance(cur, dict):
-            title = str(cur.get("displayName") or cur.get("headline") or cur.get("title") or "").strip()
-            link = ""
-            for key in ("link", "web", "href", "url"):
-                raw = cur.get(key)
-                if isinstance(raw, str) and raw.startswith("http"):
-                    link = raw
-                    break
-                if isinstance(raw, dict):
-                    href = str(raw.get("href") or "").strip()
-                    if href.startswith("http"):
-                        link = href
-                        break
-            published = ""
-            for key in ("published", "publishedAt", "lastModified", "date"):
-                raw = cur.get(key)
-                if isinstance(raw, str) and "T" in raw:
-                    published = raw
-                    break
-            if title and published:
-                rows.append({"title": title[:240], "source": "ESPN", "url": link, "published": published, "club": club})
-            stack.extend(cur.values())
-        elif isinstance(cur, list):
-            stack.extend(cur)
+    for art in (data.get("articles") or [])[:30]:
+        title = str(art.get("headline") or "").strip()
+        detail = str(art.get("description") or "").strip()
+        if detail == title:
+            detail = ""
+        published = str(art.get("published") or "")
+        link = str((((art.get("links") or {}).get("web") or {}).get("href")) or "")
+        for club in _clubs_in(f"{title} {detail}", clubs):
+            rows.append({
+                "title": title[:240],
+                "detail": detail[:400],
+                "source": "ESPN",
+                "url": link,
+                "published": published,
+                "club": club,
+            })
     return rows
+
+
+def _clubs_in(text: str, clubs: list[dict]) -> list[dict]:
+    blob = (text or "").casefold()
+    found = []
+    for club in clubs:
+        nick = str(club.get("nick") or "").casefold()
+        team = str(club.get("team") or "").casefold()
+        if nick and re.search(rf"\b{re.escape(nick)}\b", blob):
+            found.append(club)
+        elif team and team in blob:
+            found.append(club)
+    return found
 
 
 def _breaks(hits: list[dict]) -> list[dict]:
     out = []
     for hit in hits:
         title = str(hit.get("title") or "").strip()
-        status = _status(title)
-        player = _player(title, status)
+        body = f"{title} {hit.get('detail') or ''}".strip()
         published = str(hit.get("published") or "")
         club = hit.get("club") or {}
-        if not status or not player or not published or not _fresh({"published": published}):
+        if not title or not published or not _fresh({"published": published}) or _NOISE.search(body):
             continue
-        if _other_club(title, player, str(club.get("nick") or "")):
-            continue
-        voice = voice_for(f"{title} {hit.get('source') or ''}")
-        for match in club.get("matches") or []:
-            out.append({
-                "player": player,
-                "team": club.get("team") or "",
-                "nick": club.get("nick") or "",
-                "match": match,
-                "sport": club.get("sport") or "",
-                "status": status,
-                "source": hit.get("source") or "",
-                "voice": voice,
-                "title": title,
-                "url": hit.get("url") or "",
-                "published": published,
-            })
+        voice = voice_for(body) or voice_for(str(hit.get("source") or ""))
+        nick = str(club.get("nick") or "")
+        for status, player in _notes(body, nick):
+            if _other_club(body, player, nick):
+                continue
+            for match in club.get("matches") or []:
+                out.append({
+                    "player": player,
+                    "team": club.get("team") or "",
+                    "nick": nick,
+                    "match": match,
+                    "sport": club.get("sport") or "",
+                    "status": status,
+                    "source": hit.get("source") or "",
+                    "voice": voice,
+                    "title": title,
+                    "url": hit.get("url") or "",
+                    "published": published,
+                })
     return out
 
 
-def _status(title: str) -> str:
-    for pat, name in _STATUS:
-        if pat.search(title or ""):
-            return name
-    return ""
+def _notes(text: str, nick: str) -> list[tuple[str, str]]:
+    spans = []
+    for pat, status in _STATUS:
+        spans.extend((found.start(), found.end(), status) for found in pat.finditer(text or ""))
+    spans.sort()
+    picked = []
+    last = 0
+    seen = set()
+    for start, end, status in spans:
+        if start < last:
+            continue
+        if status == "weather" and not re.search(r"\b(forecast|snow|gusts?|mph|weather)\b", text or "", re.I):
+            last = end
+            continue
+        player = "Weather" if status == "weather" else _player_near(text, start, end, nick, last)
+        if not player or (status, player.casefold()) in seen:
+            last = end
+            continue
+        seen.add((status, player.casefold()))
+        picked.append((status, player))
+        last = end
+        if len(picked) >= 3:
+            break
+    return picked
+
+
+def _player_near(text: str, start: int, end: int, nick: str, floor: int) -> str:
+    before = _names(text[max(floor, start - 48):start], nick)
+    if before:
+        return before[-1]
+    after = _names(text[end:end + 48], nick)
+    return after[0] if after else ""
+
+
+def _still(row: dict) -> bool:
+    title = str(row.get("title") or "")
+    if not _fresh(row) or _NOISE.search(title):
+        return False
+    players = {player.casefold() for _, player in _notes(title, str(row.get("nick") or ""))}
+    return str(row.get("player") or "").casefold() in players
+
+
+def _names(text: str, nick: str) -> list[str]:
+    found = []
+    nick_fold = (nick or "").casefold()
+    clean = text or ""
+    for word in _STOP | _VOICE_LAST:
+        clean = re.sub(rf"\b{re.escape(word)}\b", " ", clean)
+    for pat in (_INITIAL, _SHORT, _NAME):
+        for hit in pat.findall(clean):
+            parts = [part for part in hit.split() if part not in _TEAM_WORDS and part not in _STOP and part not in _VOICE_LAST and part not in {"The", "A", "An"}]
+            if len(parts) < 2:
+                continue
+            hit = " ".join(parts[:3])
+            first = parts[0].rstrip(".")
+            if first in _POS or first in {"The", "A", "An", "Sources"}:
+                continue
+            if hit in _NOT_PLAYER or hit.endswith("'s"):
+                continue
+            fold = hit.casefold()
+            if nick_fold and (fold == nick_fold or fold.endswith(" " + nick_fold)):
+                continue
+            if hit not in found:
+                found.append(hit)
+    if found:
+        return found
+    for hit in _ONE.findall(clean):
+        if hit in _SKIP_ONE or hit in _POS or hit in _NOT_PLAYER or hit in _TEAM_WORDS or hit in _VOICE_LAST or hit in _STOP:
+            continue
+        if nick_fold and hit.casefold() == nick_fold:
+            continue
+        if hit not in found:
+            found.append(hit)
+    return found
 
 
 def _other_club(title: str, player: str, nick: str) -> bool:
@@ -248,21 +370,6 @@ def _other_club(title: str, player: str, nick: str) -> bool:
     if who not in named and named not in who:
         return False
     return owned.group(1).casefold() != (nick or "").casefold()
-
-
-def _player(title: str, status: str) -> str:
-    if not title or not status:
-        return ""
-    cut = title
-    for pat, _name in _STATUS:
-        found = pat.search(title)
-        if found:
-            cut = title[:found.start()]
-            break
-    names = [hit for hit in _NAME.findall(cut) if hit not in _NOT_PLAYER and not hit.endswith("'s")]
-    if not names:
-        names = [hit for hit in _NAME.findall(title) if hit not in _NOT_PLAYER]
-    return names[-1] if names else ""
 
 
 def _fresh(row: dict) -> bool:
@@ -285,14 +392,17 @@ def _dedupe(rows: list[dict]) -> list[dict]:
         have = best.get(key)
         if have is None or str(row.get("published") or "") > str(have.get("published") or ""):
             best[key] = row
-    return sorted(best.values(), key=lambda row: str(row.get("published") or ""), reverse=True)
-
-
-def _day(raw) -> datetime.date | None:
-    stamp = _parse(str(raw or ""))
-    if stamp is None:
-        return None
-    return stamp.astimezone(_ET).date()
+    values = list(best.values())
+    drop = set()
+    for row in values:
+        player = str(row.get("player") or "").casefold()
+        for other in values:
+            if other is row or row.get("status") != other.get("status") or str(row.get("match") or "").casefold() != str(other.get("match") or "").casefold():
+                continue
+            name = str(other.get("player") or "").casefold()
+            if name != player and name.endswith(player) and len(name) > len(player):
+                drop.add(id(row))
+    return sorted((row for row in values if id(row) not in drop), key=lambda row: str(row.get("published") or ""), reverse=True)
 
 
 def _parse(raw: str) -> datetime | None:

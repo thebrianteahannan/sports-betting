@@ -8,6 +8,10 @@ function newsVerb(status) {
   if (status === "questionable") return "is questionable";
   if (status === "limited") return "is limited";
   if (status === "returning") return "is expected to play";
+  if (status === "waived") return "is being waived";
+  if (status === "offreport") return "is off the injury report";
+  if (status === "report") return "is on the injury report";
+  if (status === "snaps") return "is on a count";
   return "";
 }
 
@@ -21,7 +25,7 @@ function newsSay(item) {
   const verb = newsVerb(item && item.status);
   const job = item && item.job ? `, ${item.job},` : "";
   const when = newsWhen(item && item.published);
-  if (!verb) return (item && item.title) || "";
+  if (!verb) return `${when ? `${when} · ` : ""}${(item && item.title) || ""}`;
   return `${when ? `${when} · ` : ""}${item.player}${job} ${verb}`;
 }
 
@@ -201,8 +205,8 @@ function newsPage() {
       });
       return button;
     };
-    items.forEach((item, index) => track.append(jump(item, index)));
-    items.forEach((item, index) => track.append(jump(item, index)));
+    items.forEach((item, index) => { if (!item.old) track.append(jump(item, index)); });
+    items.forEach((item, index) => { if (!item.old) track.append(jump(item, index)); });
     const sports = newsSports(items);
     const pick = sports.includes(newsLeague) ? newsLeague : "";
     const apply = (league) => {
@@ -216,12 +220,13 @@ function newsPage() {
       track.querySelectorAll(".news-ticker-item").forEach((node) => { node.hidden = !keep(node); });
       list.querySelectorAll(".news-item").forEach((node) => { node.hidden = !keep(node); });
       const shown = [...list.querySelectorAll(".news-item")].filter((node) => !node.hidden).length;
-      ticker.hidden = !shown;
+      const rolling = [...track.querySelectorAll(".news-ticker-item")].filter((node) => !node.hidden).length;
+      ticker.hidden = !rolling;
       if (!shown) {
         note.hidden = false;
         note.textContent = league ? `No ${league} notes.` : "No beat notes yet for today's board.";
       } else note.hidden = true;
-      track.style.animationDuration = `${Math.max(28, shown * 7)}s`;
+      track.style.animationDuration = `${Math.max(28, (rolling / 2) * 7)}s`;
     };
     if (sports.length > 1 && !leagues.childElementCount) {
       ["", ...sports].forEach((sport) => {
