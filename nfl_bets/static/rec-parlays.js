@@ -361,6 +361,9 @@ function recParlayCard(board, row) {
   if (row.place === "golden" || row.place === "silver" || row.place === "bronze") card.dataset.recMetal = "1";
   if (row.place === "known" || row.place === "close") card.dataset.recClose = "1";
   if (row.place === "edge") card.dataset.recHot = "1";
+  const stylePct = typeof recStylePct === "function" ? recStylePct(row) : null;
+  const styleShown = stylePct != null ? stylePct : (row.ours > 0 ? Math.round(row.ours * 100) : null);
+  const styleHit = styleShown == null ? "" : `<i class="style-hit" title="The hit rate filter uses this.">Hit ${styleShown}%</i>`;
   const price = Number.isFinite(row.price) ? (row.price > 0 ? `+${row.price}` : String(row.price)) : "";
   const need = `${(row.need * 100).toFixed(1)}%`;
   const ours = `${(row.ours * 100).toFixed(1)}%`;
@@ -377,8 +380,8 @@ function recParlayCard(board, row) {
   if (game) head.append(Object.assign(document.createElement("b"), { textContent: game }));
   const pay = document.createElement("p");
   pay.className = "rec-parlay-pay";
-  if (row.record) pay.innerHTML = `${price ? `<i class="px">${price}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}`;
-  else if (row.place !== "known") pay.innerHTML = `${price ? `<i class="px">${price}</i>` : ""}${row.score ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${row.score ? `<i class="hit">We have it at ${ours}</i>` : ""}`;
+  if (row.record) pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}`;
+  else if (row.place !== "known") pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${row.score ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${row.score ? `<i class="hit">We have it at ${ours}</i>` : ""}`;
   const why = document.createElement("p");
   why.className = "rec-parlay-why";
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";

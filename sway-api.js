@@ -287,10 +287,29 @@ async function careerPack(sport, name) {
   return pack;
 }
 
+function playedOn(day) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(day || ""))) return null;
+  const [year, month, date] = String(day).slice(0, 10).split("-").map(Number);
+  return { at: Date.UTC(year, month - 1, date), label: new Date(year, month - 1, date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) };
+}
+
+async function lastOut(sport, name) {
+  const path = PATHS[String(sport || "")];
+  const who = String(name || "").trim();
+  if (!path || !who || /^weather$/i.test(who)) return "";
+  let pack = null;
+  try { pack = await playerLog(path[0], path, who); } catch (err) { return ""; }
+  const when = playedOn(pack && pack.rows && pack.rows[0] && pack.rows[0].date);
+  if (!when) return "No game on his log. He was not lined up for this game.";
+  const week = /football/i.test(path[0]) ? 14 : 8;
+  const lined = (Date.now() - when.at) / 86400000 > week ? "He was not lined up for this game." : "He was lined up for this game.";
+  return `He last played ${when.label}. ${lined}`;
+}
+
 async function playerFace(sport, name) {
   const path = PATHS[String(sport || "")];
   if (!path || !name) return null;
   try { return await search(name, path[0], path[1]); } catch (err) { return null; }
 }
 
-module.exports = { addSway, careerPack, playerFace };
+module.exports = { addSway, careerPack, playerFace, lastOut };

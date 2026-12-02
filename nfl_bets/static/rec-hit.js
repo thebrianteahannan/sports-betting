@@ -12,7 +12,17 @@ function recStyleRead(pick) {
   if (!pick || typeof edgeStyleMatch !== "function") return null;
   const book = edgeStyleMatch(pick);
   if (!book || !book.all || !(book.all.n > 0) || !(book.all.cash > 0)) return null;
-  return { cash: book.all.cash, hit: book.all.won / book.all.n, name: book.name };
+  return { cash: book.all.cash, hit: book.all.won / book.all.n, n: book.all.n, name: book.name };
+}
+
+function recStylePct(item) {
+  if (item && Array.isArray(item.legs)) {
+    const rates = item.legs.map((leg) => recStylePct(leg && leg.pick));
+    if (!rates.length || rates.some((n) => n == null)) return null;
+    return Math.min(...rates);
+  }
+  const read = recStyleRead(item);
+  return read ? Math.round(read.hit * 100) : null;
 }
 
 function recStyleBand(item) {
@@ -98,6 +108,7 @@ function recHitBar() {
 
 window.recHitFloor = recHitFloor;
 window.recStyleRead = recStyleRead;
+window.recStylePct = recStylePct;
 window.recStyleBand = recStyleBand;
 window.recHitSort = recHitSort;
 window.recHitBar = recHitBar;

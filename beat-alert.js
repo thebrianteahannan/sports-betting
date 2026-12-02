@@ -351,6 +351,7 @@ function story(row, book, people, also) {
   watch(totalLook);
   const read = [];
   if (job) read.push(`${row.player} is a ${club} ${job}.`);
+  if (row.played) read.push(row.played);
   const writers = watched(row.sport, row.team, club);
   const said = [row, ...(also || [])].filter((item) => item && (item.source || item.voice || item.title));
   const credits = said.map((item) => `${outlet(item) || "The note"}${clock(item.published) ? `, ${clock(item.published)}` : ""}`).join(". ");
@@ -419,36 +420,30 @@ function story(row, book, people, also) {
   });
   const last = newest(book);
   if (last && row.status !== "role") read.push(`The last price that changed on this game was ${clock(last)}.`);
-  const props = side === "skill" ? mainLines(hit && hit.own && hit.own.rows, row.player) : [];
+  const props = (side === "skill" ? mainLines(hit && hit.own && hit.own.rows, row.player) : []).map((bet) => ({ ...bet, way: /^(returning|role|offreport|news)$/.test(row.status) ? "up" : "down" }));
   const seen = new Set(props.map((bet) => bet.label));
   matePicks.sort((a, b) => dist(a.pick) - dist(b.pick)).slice(0, 3).forEach((mate) => {
     const word = pureWord(mate.pick);
     if (!word || seen.has(mate.pick.label)) return;
     seen.add(mate.pick.label);
-    props.push({ label: mate.pick.label, market: mate.pick.market || "", name: `${mate.player} ${word}` });
+    props.push({ label: mate.pick.label, market: mate.pick.market || "", name: `${mate.player} ${word}`, way: /^(returning|role|offreport|news)$/.test(row.status) ? "down" : "up" });
   });
   return { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line: (hit && hit.line) || "", bets: (hit && hit.bets) || [], props, old: moved > 0 };
 }
 async function build(stored) {
   let books = [];
-  try {
-    const priceLog = require("./price-log");
-    await priceLog.prime();
-    books = priceLog.logged();
-  } catch (error) {
-    books = [];
-  }
+  try { const priceLog = require("./price-log"); await priceLog.prime(); books = priceLog.logged(); } catch (error) { books = []; }
   const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published);
   const who = (() => { try { return require("./who-api"); } catch (error) { return {}; } })();
   const roster = new Map();
   const teams = [];
-  breaks.forEach((row) => {
-    const key = `${fold(row.team)}|${String(row.sport || "").toLowerCase()}`;
-    if (row.team && !roster.has(key)) {
-      roster.set(key, null);
-      teams.push([key, row.team, row.sport]);
-    }
-  });
+  breaks.forEach((row) => { const key = `${fold(row.team)}|${String(row.sport || "").toLowerCase()}`; if (row.team && !roster.has(key)) { roster.set(key, null); teams.push([key, row.team, row.sport]); } });
+  const sway = require("./sway-api");
+  const played = new Map();
+  await Promise.all([...new Set(breaks.map((row) => `${row.sport}\u0001${row.player}`))].map(async (key) => {
+    const cut = key.indexOf("\u0001");
+    try { played.set(key, await sway.lastOut(key.slice(0, cut), key.slice(cut + 1))); } catch (error) { played.set(key, ""); }
+  }));
   await Promise.all(teams.map(async ([key, team, sport]) => {
     try {
       const got = await who.teamRoster(team, sport);
@@ -472,7 +467,7 @@ async function build(stored) {
     else grouped.set(key, { row, also: [] });
   });
   const news = [...grouped.values()].map(({ row, also }) => {
-    const book = bookOf(books, row.match);
+    const book = bookOf(books, row.match); row.played = played.get(`${row.sport}\u0001${row.player}`) || "";
     const people = roster.get(`${fold(row.team)}|${String(row.sport || "").toLowerCase()}`) || [];
     try {
       return story(row, book, people, also);

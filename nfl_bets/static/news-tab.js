@@ -173,7 +173,15 @@ function newsCard(item) {
       const go = document.createElement("button");
       go.type = "button";
       go.className = "bet-kind k-news";
-      go.textContent = bet.name || bet.label || "Prop";
+      const name = bet.name || bet.label || "Prop";
+      if (bet.way === "up" || bet.way === "down") {
+        const mark = document.createElement("i");
+        mark.className = `news-way ${bet.way}`;
+        mark.textContent = bet.way === "up" ? "▲" : "▼";
+        go.append(mark);
+        go.title = bet.way === "up" ? "Can go up" : "Can go down";
+      }
+      go.append(document.createTextNode(name));
       go.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();

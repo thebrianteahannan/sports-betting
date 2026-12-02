@@ -427,6 +427,9 @@ i.bet-kind.k-news { color: #e7c15a; background: transparent; border-color: #e7c1
 .news-item[hidden], .news-ticker-item[hidden] { display: none !important; }
 .news-item:has(.news-row.on) { border-color: #ffc56b; background: rgba(255, 197, 107, 0.12); }
 .news-tags { display: flex; flex-wrap: wrap; gap: 0.28rem; margin: 0; }
+.news-way { display: inline !important; margin-right: 0.28rem; font-style: normal; letter-spacing: 0; text-transform: none; }
+.news-way.up { color: #3dd68c !important; }
+.news-way.down { color: #ff6b6b !important; }
 .news-tags .k-news, #desk.tv-full #desk-glass .news-tags .k-news { width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 0.45rem !important; border: 1px solid #e7c15a !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #e7c15a !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 0.66rem !important; font-weight: 800 !important; letter-spacing: 0.03em !important; line-height: 1.5 !important; text-transform: uppercase !important; white-space: nowrap; cursor: pointer; }
 .news-row, #desk.tv-full #desk-glass .news-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; height: auto !important; min-height: 0 !important; margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #f4f7fb; font-family: Outfit, system-ui, sans-serif !important; font-size: 14px !important; font-weight: 700 !important; letter-spacing: 0 !important; line-height: 1.35 !important; text-align: left; text-transform: none !important; white-space: normal; cursor: pointer; }
 .news-row b, .news-row span, .news-row i, .news-row .news-read { display: block; font-style: normal; letter-spacing: 0; text-transform: none; }
@@ -594,6 +597,7 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 .rec-parlay-pay { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; margin: 0; font-size: 14px; font-weight: 700; }
 .rec-parlay-pay i { font-style: normal; }
 .rec-parlay-pay .px, .rec-parlay-pay .pay { color: #3dff6e; }
+.desk-rec-pay i.style-hit, .rec-parlay-pay i.style-hit { padding: 0 0.42rem; border: 1px solid #3dff6e; border-radius: 999px; color: #3dff6e; font-weight: 800; }
 .rec-parlay-pay .pct, .rec-parlay-pay .hit { color: #e7c15a; }
 .rec-parlay-why { margin: 0; color: #d5deea; font-size: 14px; font-weight: 650; line-height: 1.35; }
 .rec-parlay-legs { margin: 0; padding: 0 0 0 1.1rem; color: #c4cde0; font-size: 13px; font-weight: 650; line-height: 1.45; }
