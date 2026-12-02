@@ -523,7 +523,6 @@ function startRecPool(games, opts) {
     if (!startGameOk(pick.match)) return;
     if (!startKindOk(pick)) return;
     if (startFavOnly && !startFavGame(pick.match)) return;
-    if (startOnRecPage() && !startRecUp(pick)) { held += 1; return; }
     seen.add(key);
     picks.push(pick);
   };

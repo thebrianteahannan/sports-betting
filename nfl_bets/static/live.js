@@ -122,9 +122,7 @@ function liveRecUp(pick) {
 
 function liveRecShow(pick) {
   if (liveTopKeys && !liveTopKeys.has(liveRecKey(pick))) return false;
-  if (!liveRecUp(pick)) return false;
   if (typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function") return recStyleBand(pick) >= recHitFloor;
-  if (typeof recDialOk === "function") return recDialOk(pick);
   return true;
 }
 
