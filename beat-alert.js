@@ -439,7 +439,7 @@ async function build(stored) {
     books = [];
   }
   const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published);
-  const who = require("./who-api");
+  const who = (() => { try { return require("./who-api"); } catch (error) { return {}; } })();
   const roster = new Map();
   const teams = [];
   breaks.forEach((row) => {
@@ -459,7 +459,7 @@ async function build(stored) {
     const sides = String(row.match || "").split(/\s+@\s+/);
     let best = null;
     for (const side of sides) {
-      const got = await who.depthSpot(abbr(side), row.player).catch(() => null);
+      const got = await Promise.resolve().then(() => (who.depthSpot ? who.depthSpot(abbr(side), row.player) : null)).catch(() => null);
       if (got && got.rank && (!best || got.rank < best.rank)) best = got;
     }
     if (best) { row.depth = best.rank; row.ahead = best.ahead || ""; row.spot = best.spot || ""; }
@@ -492,9 +492,9 @@ async function build(stored) {
   return { lines: lines.slice(0, 12), news };
 }
 async function rows(stored) {
-  if (!stored && Date.now() - cache.at < 60000 && Array.isArray(cache.news)) return { rows: cache.rows, news: cache.news };
-  const built = await build(stored).catch(() => ({ lines: [], news: [] }));
-  cache = { at: Date.now(), rows: built.lines || [], news: built.news || [] };
-  return { rows: cache.rows, news: cache.news };
+  if (!stored && Date.now() - cache.at < 60000 && cache.news && cache.news.length) return { rows: cache.rows, news: cache.news };
+  const built = await build(stored).catch((error) => ({ lines: [], news: [], error: String((error && error.message) || error) }));
+  if ((built.news || []).length) cache = { at: Date.now(), rows: built.lines || [], news: built.news };
+  return { rows: built.lines || [], news: built.news || [], error: built.error || "" };
 }
 module.exports = { rows, say, one, family };

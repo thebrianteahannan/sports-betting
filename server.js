@@ -99,8 +99,16 @@ async function readKey(key) {
   if (hit && Date.now() - hit.at < kvTtl(key)) return hit.value;
   const rows = await sb("kv?k=eq." + encodeURIComponent(key) + "&select=v");
   const value = Array.isArray(rows) && rows[0] ? rows[0].v : null;
-  kvCache.set(key, { at: Date.now(), value });
+  if (value == null) kvCache.delete(key);
+  else kvCache.set(key, { at: Date.now(), value });
   return value;
+}
+
+function plainBeats(stored) {
+  const breaks = stored && Array.isArray(stored.breaks) ? stored.breaks : [];
+  return breaks.filter((row) => row && row.player && row.match && row.published).slice(0, 40).map((row) => ({
+    player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status || "", source: row.source || "", voice: row.voice || "", title: row.title || "", published: row.published || "", read: [], props: [], line: "", bets: [], old: false,
+  }));
 }
 
 async function writeKey(key, value) {
@@ -706,8 +714,15 @@ async function onRequest(req, res) {
     if (req.method === "GET" && url.pathname === "/api/recs") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; const now = Date.now(); sendJson(res, { recs: (await require("./live-recs").recsList().catch(() => [])).filter((pick) => Date.parse(pick.kickoff) > now) }); return; }
     if (req.method === "GET" && url.pathname === "/api/price-moves") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; sendJson(res, await require("./price-log").movers().catch(() => ({ tracked: 0, rows: [] }))); return; }
     if (req.method === "GET" && url.pathname === "/api/beats") {
+      const held = kvCache.get("bets/beats.json");
+      if (held && held.value == null) kvCache.delete("bets/beats.json");
       const stored = await readKey("bets/beats.json").catch(() => null);
-      sendJson(res, await require("./beat-alert").rows(stored).catch(() => ({ rows: [], news: [] })));
+      let built = { rows: [], news: [] };
+      try { built = await require("./beat-alert").rows(stored); }
+      catch (error) { console.error("beats failed:", error && error.message); }
+      if (built && built.error) console.error("beats:", built.error);
+      const news = (built.news || []).length ? built.news : plainBeats(stored);
+      sendJson(res, { rows: (built && built.rows) || [], news }, 200, { "X-Beats-Stored": String(stored && stored.breaks && stored.breaks.length || 0) });
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/price-trends") { const who = await memberFrom(req); if (!who || !isAdmin(who)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; } sendJson(res, await require("./price-trends").view().catch(() => ({ looked: { games: 0, props: 0, steps: 0 }, trends: [], early: [], say: "The price log is still filling in. The next pass looks for a clock." }))); return; }
