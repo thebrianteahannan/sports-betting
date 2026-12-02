@@ -536,7 +536,7 @@ function scriptBetsBlock(bets, group, game, people, keep = {}, starsOnly = false
 function nbaScript(holder, game, people) {
   const full = game && (((window.state && state.board && state.board.games) || []).find((row) => row.match === game.match && row.kickoff === game.kickoff) || (Date.parse(game.kickoff) <= Date.now() ? game : null));
   const match = full && /^(NBA|NFL|NHL)$/.test(full.sport) && [...holder.querySelectorAll(".find-match")].pop();
-  if (!match || match.querySelector(":scope > .find-script")) return;
+  if (!match || match.querySelector(":scope > .find-script:not(.find-news)")) return;
   const box = document.createElement("details");
   box.className = "find-score find-script";
   box.style.gridColumn = "1 / -1";
@@ -550,7 +550,7 @@ function nbaScript(holder, game, people) {
   const got = { nba: null, story: null, nbaDone: false, storyDone: false };
   const brief = () => holder.querySelector(".find-brief:not(.find-script .find-brief)");
   const placeOuts = (outs) => { const details = match.querySelector(":scope > .find-brief"); const bets = match.querySelector(":scope > .find-bets"); if (details) details.after(outs); else if (bets) bets.before(outs); else box.after(outs); };
-  const adopt = () => { const node = brief(); if (node && box.isConnected) { node.open = false; node.style.gridColumn = "1 / -1"; box.after(node); } const outs = match.querySelector(":scope > .find-outs"); if (outs) placeOuts(outs); };
+  const adopt = () => { const node = brief(); if (node && box.isConnected) { node.open = false; node.style.gridColumn = "1 / -1"; box.after(node); } const outs = match.querySelector(":scope > .find-outs"); if (outs) placeOuts(outs); if (typeof gameNewsPlace === "function") gameNewsPlace(match); };
   setTimeout(adopt, 0);
   const jumpOuts = (target) => { if (!target) return; target.open = true; const glass = document.getElementById("desk-glass-in"); if (glass && glass.contains(target)) { const tray = document.querySelector(".find-tray:not([hidden])"), stuck = tray && !tray.classList.contains("find-shut") && tray.getClientRects().length ? tray.offsetHeight : 0; glass.scrollTo({ top: glass.scrollTop + target.getBoundingClientRect().top - glass.getBoundingClientRect().top - stuck - 8, behavior: "smooth" }); } else target.scrollIntoView({ block: "start", behavior: "smooth" }); };
   const paintOuts = (story) => {

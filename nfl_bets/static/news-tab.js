@@ -42,6 +42,90 @@ function newsSports(items) {
   return [...new Set((items || []).map((item) => item && item.sport).filter(Boolean))].sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
 }
 
+function newsCard(item) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "news-row";
+  row.setAttribute("aria-expanded", "false");
+  const name = document.createElement("b");
+  name.textContent = newsSay(item);
+  const when = document.createElement("span");
+  when.textContent = [item.source, item.match].filter(Boolean).join(" · ");
+  const title = document.createElement("i");
+  title.textContent = item.title || "";
+  row.append(name, when, title);
+  (item.read || []).forEach((text) => {
+    const line = document.createElement("p");
+    line.className = "news-read";
+    line.textContent = text;
+    row.append(line);
+  });
+  row.addEventListener("click", () => {
+    const open = !row.classList.contains("open");
+    row.classList.toggle("open", open);
+    row.setAttribute("aria-expanded", String(open));
+  });
+  const block = document.createElement("div");
+  block.className = "news-item";
+  block.dataset.sport = item.sport || "";
+  block.append(row);
+  const props = item.props || [];
+  if (props.length) {
+    const tags = document.createElement("p");
+    tags.className = "news-tags";
+    props.forEach((bet) => {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "bet-kind k-news";
+      go.textContent = bet.name || bet.label || "Prop";
+      go.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof beatGo === "function") beatGo(item.match, bet);
+      });
+      tags.append(go);
+    });
+    block.append(tags);
+  }
+  return block;
+}
+
+function gameNewsPlace(match) {
+  const news = match && match.querySelector(":scope > .find-news");
+  if (!news) return;
+  const script = [...match.querySelectorAll(":scope > .find-script")].find((node) => !node.classList.contains("find-news") && !node.classList.contains("find-bets") && !node.classList.contains("find-outs") && !node.classList.contains("find-td"));
+  const brief = match.querySelector(":scope > .find-brief");
+  if (script) script.after(news);
+  else if (brief) brief.before(news);
+}
+
+function gameNews(match, game) {
+  if (!match) return;
+  const want = String((game && game.match) || "");
+  const same = (got) => got === want || (typeof findSameGame === "function" && findSameGame(got, want));
+  newsLoad().then((data) => {
+    if (!match.isConnected) return;
+    const mine = ((data && data.news) || []).filter((item) => item && same(item.match));
+    let box = match.querySelector(":scope > .find-news");
+    if (!mine.length) { if (box) box.remove(); return; }
+    const open = !!(box && box.open);
+    if (!box) {
+      box = document.createElement("details");
+      box.className = "find-score find-script find-news";
+      box.style.gridColumn = "1 / -1";
+    }
+    const sum = document.createElement("summary");
+    sum.innerHTML = `<b class="find-script-head">Game News<i class="find-script-count">${mine.length}</i></b>`;
+    const list = document.createElement("div");
+    list.className = "news-list";
+    mine.forEach((item) => list.append(newsCard(item)));
+    box.replaceChildren(sum, list);
+    box.open = open;
+    if (!box.isConnected) match.append(box);
+    gameNewsPlace(match);
+  });
+}
+
 function newsPage() {
   const box = document.createElement("section");
   box.className = "news-tab";
@@ -77,52 +161,9 @@ function newsPage() {
     };
     const rowsByItem = [];
     items.forEach((item, index) => {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "news-row";
-      row.setAttribute("aria-expanded", "false");
-      const name = document.createElement("b");
-      name.textContent = newsSay(item);
-      const when = document.createElement("span");
-      when.textContent = [item.source, item.match].filter(Boolean).join(" · ");
-      const title = document.createElement("i");
-      title.textContent = item.title || "";
-      row.append(name, when, title);
-      (item.read || []).forEach((text) => {
-        const line = document.createElement("p");
-        line.className = "news-read";
-        line.textContent = text;
-        row.append(line);
-      });
-      row.addEventListener("click", () => {
-        const open = !row.classList.contains("open");
-        row.classList.toggle("open", open);
-        row.setAttribute("aria-expanded", String(open));
-      });
-      const block = document.createElement("div");
-      block.className = "news-item";
-      block.dataset.sport = item.sport || "";
-      block.append(row);
-      const props = item.props || [];
-      if (props.length) {
-        const tags = document.createElement("p");
-        tags.className = "news-tags";
-        props.forEach((bet) => {
-          const go = document.createElement("button");
-          go.type = "button";
-          go.className = "bet-kind k-news";
-          go.textContent = bet.name || bet.label || "Prop";
-          go.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            if (typeof beatGo === "function") beatGo(item.match, bet);
-          });
-          tags.append(go);
-        });
-        block.append(tags);
-      }
+      const block = newsCard(item);
       list.append(block);
-      rowsByItem[index] = row;
+      rowsByItem[index] = block.querySelector(".news-row");
     });
     const jump = (item, index) => {
       const button = chip(item);

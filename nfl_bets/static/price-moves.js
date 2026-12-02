@@ -653,6 +653,7 @@ function beatLine(match, game) {
       tag.addEventListener("click", (event) => { event.preventDefault(); event.stopPropagation(); beatGo(want, bet); });
       row.append(tag);
     });
+    if (typeof gameNews === "function") gameNews(match, game);
   };
   if (window.beatRows) { paint(window.beatRows); return; }
   if (!window.beatWait) {
