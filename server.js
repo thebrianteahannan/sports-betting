@@ -764,6 +764,7 @@ async function onRequest(req, res) {
       const recs = require("./live-recs");
       const live = require("./live-api");
       const all = url.searchParams.get("all") === "1";
+      await require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
       const [boardNow, list, week, tally, tickets] = await Promise.all([
         live.liveBoard(all),
         recs.recsList(),

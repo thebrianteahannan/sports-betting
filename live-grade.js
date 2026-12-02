@@ -76,23 +76,47 @@ function gradeAnytime(teams, who) {
       tds += Number(String((row.stats || [])[i] || "0").split("-")[0]) || 0;
     });
   }
-  if (!seen) return { result: "void" };
+  if (!seen) return { result: "void", note: "Did not play" };
   return tds >= 1 ? { result: "won", got: tds } : { result: "lost", got: 0 };
+}
+
+function statKey(text) {
+  const name = statName(String(text || "")).replace(/^(total|alt|player)\s+/, "");
+  return NBA[name] || NFL[name] || NHL[name] ? name : "";
+}
+
+function readLine(pick) {
+  const label = String(pick.label || ""), market = String(pick.market || "");
+  const plus = market.match(/^(\d+)\+\s+(.+)$/);
+  const named = market.match(/\s-\s(?:Alt\s+)?(.+)$/);
+  const line = label.match(/\b(Over|Under)\s+(\d+(?:\.\d+)?)/i);
+  const plusLabel = !plus && label.match(/(\d+(?:\.\d+)?)\s*\+/);
+  const tails = [
+    (label.match(/\b(?:Over|Under)\s+\d+(?:\.\d+)?\s+(.+)$/i) || [])[1],
+    (label.match(/\d+(?:\.\d+)?\s*\+\s+(.+)$/) || [])[1],
+    plus && plus[2],
+    named && named[1],
+    market,
+  ];
+  return {
+    stat: tails.map(statKey).find(Boolean) || "",
+    need: plus ? Number(plus[1]) : plusLabel ? Number(plusLabel[1]) : line ? Number(line[2]) : null,
+    isPlus: !!(plus || plusLabel),
+    line,
+  };
 }
 
 function grade(teams, pick) {
   const label = String(pick.label || ""), market = String(pick.market || "");
   const who = fold(label.split(/\s+(?=\d+\+|Over\b|Under\b)/)[0].replace(/\s+-$/, ""));
   if (/anytime|any time/.test(`${market} ${label}`.toLowerCase()) && /touchdown/.test(`${market} ${label}`.toLowerCase())) return gradeAnytime(teams, who);
-  const plus = market.match(/^(\d+)\+\s+(.+)$/), named = market.match(/\s-\s(?:Alt\s+)?(.+)$/), line = label.match(/\b(Over|Under)\s+(\d+(?:\.\d+)?)/i);
-  const plusLabel = !plus && label.match(/(\d+(?:\.\d+)?)\s*\+/);
-  const stat = statName(((plus && plus[2]) || (named && named[1]) || (label.match(/\b(?:Over|Under)\s+\d+(?:\.\d+)?\s+(.+)$/i) || [])[1] || ""));
-  const need = plus ? Number(plus[1]) : plusLabel ? Number(plusLabel[1]) : line ? Number(line[2]) : null;
-  if (need === null) return { result: "void" };
-  const isPlus = !!(plus || plusLabel);
+  const { stat, need, isPlus, line } = readLine(pick);
+  if (need === null || !stat) return { result: "void", tried: true };
+  let seen = false;
   for (const team of teams) for (const group of team.groups) {
     const row = group.rows.find((one) => fold(one.name) === who);
     if (!row) continue;
+    seen = true;
     const nfl = NFL[stat];
     let keys = null;
     if (nfl) {
@@ -104,13 +128,14 @@ function grade(teams, pick) {
       if (!keys) continue;
     }
     const now = keys.reduce((sum, key) => sum + (Number(String(row.stats[group.labels.indexOf(key)] || "0").split("-")[0]) || 0), 0);
-    if (!isPlus && now === need) return { result: "void", got: now };
+    if (!isPlus && now === need) return { result: "push", got: now };
     const under = line && /under/i.test(line[1]), bar = isPlus ? need : under ? Math.ceil(need) - 1 : Math.floor(need) + 1, short = under ? now - bar : bar - now;
     const out = { got: now, bar, under: !!under };
     if (short <= 0) return { ...out, result: "won" };
     return { ...out, result: "lost", short, close: short <= (keys.includes("PTS") || keys.includes("YDS") ? 2 : 1) && (under || now >= 1) };
   }
-  return { result: "void" };
+  if (!seen) return { result: "void", note: "Did not play" };
+  return { result: "void", tried: true };
 }
 
 function statName(stat) {
@@ -169,7 +194,7 @@ async function gradeTick() {
 }
 
 async function gradeFill() {
-  const have = await graded(), stale = [...have.values()].filter((row) => !row.explained || (row.picks || []).some((pick) => pick.result !== "void" && pick.bar === undefined)).slice(0, 3);
+  const have = await graded(), stale = [...have.values()].filter((row) => !row.explained || (row.picks || []).some((pick) => (pick.result !== "void" && pick.bar === undefined) || (pick.result === "void" && !pick.note && !pick.tried))).slice(0, 3);
   for (const row of stale) {
     for (const path of PATHS) {
       const teams = boxOf(await json(`${BASE}/${path}/summary?event=${row.id}`).catch(() => ({})));

@@ -1036,13 +1036,27 @@ function startRecStats(opts) {
   return [box];
 }
 
+function startResultWord(ticket) {
+  const result = (ticket && ticket.result) || "open";
+  if (result === "push" || (result === "void" && ticket.got != null && ticket.got !== "")) return "Push";
+  if (result === "void") return "Out";
+  return { won: "Won", lost: "Lost" }[result] || "Open";
+}
+
+function startHappened(ticket) {
+  if (!ticket) return "";
+  if (ticket.got != null && ticket.got !== "") return `had ${ticket.got}`;
+  if (ticket.result === "void" && ticket.note) return ticket.note;
+  return "";
+}
+
 function startFive(odds, result) {
   const o = Number(odds);
   if (!Number.isFinite(o) || !o) return null;
   const win = Math.round(5 * (o > 0 ? o / 100 : 100 / -o) * 100) / 100;
   if (result === "won") return win;
   if (result === "lost") return -5;
-  if (result === "void") return 0;
+  if (result === "void" || result === "push") return 0;
   return null;
 }
 
@@ -1088,7 +1102,6 @@ function startGoldenList() {
     return Number.isNaN(at.getTime()) ? "" : at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   };
   const price = (odds) => { const n = Number(odds); return Number.isFinite(n) ? (n > 0 ? `+${n}` : String(n)) : ""; };
-  const word = { won: "Won", lost: "Lost", void: "Void" };
   const block = (name, bag) => {
     const rows = (bag && bag.history) || [];
     const won = Number(bag && bag.won) || rows.filter((ticket) => ticket.result === "won").length;
@@ -1099,6 +1112,7 @@ function startGoldenList() {
     const tone = cash > 0 ? "up" : cash < 0 ? "down" : "flat";
     const cards = rows.map((ticket) => {
       const result = ticket.result || "open";
+      const happened = startHappened(ticket);
       const hits = Number(ticket.hits), n = Number(ticket.n);
       const recordShown = startTicketPct(ticket);
       const record = recordShown == null ? "" : `${recordShown}%`;
@@ -1112,7 +1126,7 @@ function startGoldenList() {
       const pulledShown = pull ? Math.round(pull.pulled * 1000) / 10 : recordShown;
       const clear = pulledShown != null && Number.isFinite(needN) ? Math.round((pulledShown - needN) * 10) / 10 : null;
       const clearText = clear == null ? "" : `${clear > 0 ? "+" : ""}${clear.toFixed(1)}%`;
-      const meta = [price(ticket.odds), need, ticket.match].filter(Boolean).join(" · ");
+      const meta = [price(ticket.odds), need, happened, ticket.match].filter(Boolean).join(" · ");
       const postedN = Number(ticket.postedOdds), closeN = Number(ticket.closeOdds);
       const implied = (odds) => odds < 0 ? Math.abs(odds) / (Math.abs(odds) + 100) : 100 / (odds + 100);
       const closeSay = Number.isFinite(postedN) && Number.isFinite(closeN) ? `Posted ${price(postedN)}. Close ${price(closeN)}.${implied(closeN) > implied(postedN) + 0.005 ? " Beat the close." : ""}` : "";
@@ -1120,7 +1134,7 @@ function startGoldenList() {
       const opened = legs.length
         ? `<ol class="golden-legs" hidden>${legs.map((leg) => `<li hidden><b>${escHtml(leg.label || "")}</b><i>${escHtml(price(leg.odds))}</i></li>`).join("")}</ol><label class="golden-leg-slide"><input type="range" class="golden-leg-range" min="0" max="${legs.length}" value="0" step="1" aria-label="Show each leg"></label>`
         : "";
-      return `<article class="golden-card"><div class="golden-card-top"><b data-joined="${escHtml(ticket.label || "")}">${escHtml(ticket.label || "")}</b><i class="${escHtml(result)}">${escHtml(word[result] || "Open")}</i></div>${opened}<p class="golden-card-pay"><span class="golden-card-edge"><b>${escHtml(record)}</b>${clearText ? `<i class="${clear > 0 ? "up" : clear < 0 ? "down" : ""}">${escHtml(clearText)}</i>` : ""}</span><span class="${escHtml(result)}">${escHtml(pay)}</span></p>${meta ? `<p class="golden-card-meta">${escHtml(meta)}</p>` : ""}${closeSay ? `<p class="golden-card-meta">${escHtml(closeSay)}</p>` : ""}${ticket.markedAt ? `<p class="golden-card-when">Marked ${escHtml(when(ticket.markedAt))}</p>` : ""}${ticket.how ? `<p class="golden-card-how">${escHtml(typeof edgeHow === "function" ? edgeHow(ticket) : ticket.how)}</p>` : ""}</article>`;
+      return `<article class="golden-card"><div class="golden-card-top"><b data-joined="${escHtml(ticket.label || "")}">${escHtml(ticket.label || "")}</b><i class="${escHtml(result)}">${escHtml(startResultWord(ticket))}</i></div>${opened}<p class="golden-card-pay"><span class="golden-card-edge"><b>${escHtml(record)}</b>${clearText ? `<i class="${clear > 0 ? "up" : clear < 0 ? "down" : ""}">${escHtml(clearText)}</i>` : ""}</span><span class="${escHtml(result)}">${escHtml(pay)}</span></p>${meta ? `<p class="golden-card-meta">${escHtml(meta)}</p>` : ""}${closeSay ? `<p class="golden-card-meta">${escHtml(closeSay)}</p>` : ""}${ticket.markedAt ? `<p class="golden-card-when">Marked ${escHtml(when(ticket.markedAt))}</p>` : ""}${ticket.how ? `<p class="golden-card-how">${escHtml(typeof edgeHow === "function" ? edgeHow(ticket) : ticket.how)}</p>` : ""}</article>`;
     }).join("");
     return `<h3 class="golden-place">${escHtml(name)}</h3><div class="golden-sum"><div><b>${escHtml(pct)}</b><span>${of ? `${won} of ${of}` : "0 settled"}</span></div><div><strong class="${tone}">${escHtml(startMoney(cash))}</strong><span>$5 on each settled ticket</span></div></div>${cards || `<p class="quiet">No ${escHtml(name)} has been marked yet.</p>`}`;
   };
@@ -1220,12 +1234,12 @@ function startRecRecord() {
   };
   const row = (ticket) => {
     const result = ticket.result || "open";
-    const word = { won: "Won", lost: "Lost", void: "Void" }[result] || "Open";
+    const word = startResultWord(ticket);
     const shown = startTicketPct(ticket);
     const record = shown == null ? "" : `${shown}%`;
     const made = startFive(ticket.odds, result);
     const pay = made ? startMoney(made) : "";
-    const bits = [price(ticket.odds), record, pay, when(ticket.markedAt)].filter(Boolean);
+    const bits = [price(ticket.odds), record, pay, startHappened(ticket), when(ticket.markedAt)].filter(Boolean);
     const tip = [ticket.match, ticket.how].filter(Boolean).join(". ");
     return `<li class="${escHtml(result)}"${tip ? ` title="${escHtml(tip)}"` : ""}><i>${escHtml(word)}</i><b>${escHtml(ticket.label || "")}</b><span>${escHtml(bits.join(" · "))}</span></li>`;
   };

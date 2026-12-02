@@ -22,22 +22,33 @@ function side(comp, where) {
 }
 
 function boxOf(data) {
-  return ((data.boxscore || {}).players || []).map((team) => ({
-    name: (team.team || {}).displayName || "",
-    short: (team.team || {}).abbreviation || "",
-    groups: (team.statistics || []).map((group) => ({
-      name: group.text || group.name || "",
-      labels: group.labels || [],
-      rows: (group.athletes || []).filter((one) => !one.didNotPlay && (one.stats || []).length).map((one) => ({
-        id: String((one.athlete || {}).id || ""),
-        name: (one.athlete || {}).displayName || "",
-        pos: ((one.athlete || {}).position || {}).abbreviation || "",
-        starter: !!one.starter,
-        on: !!one.active,
-        stats: one.stats || [],
-      })),
-    })).filter((group) => group.rows.length),
-  }));
+  return ((data.boxscore || {}).players || []).map((team) => {
+    const sat = [], seen = new Set();
+    for (const group of team.statistics || []) for (const one of group.athletes || []) {
+      if (!one.didNotPlay) continue;
+      const name = (one.athlete || {}).displayName || "";
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      sat.push(name);
+    }
+    return {
+      name: (team.team || {}).displayName || "",
+      short: (team.team || {}).abbreviation || "",
+      out: sat,
+      groups: (team.statistics || []).map((group) => ({
+        name: group.text || group.name || "",
+        labels: group.labels || [],
+        rows: (group.athletes || []).filter((one) => !one.didNotPlay && (one.stats || []).length).map((one) => ({
+          id: String((one.athlete || {}).id || ""),
+          name: (one.athlete || {}).displayName || "",
+          pos: ((one.athlete || {}).position || {}).abbreviation || "",
+          starter: !!one.starter,
+          on: !!one.active,
+          stats: one.stats || [],
+        })),
+      })).filter((group) => group.rows.length),
+    };
+  });
 }
 
 const LIVE_LEN = { NBA: [4, 720], WNBA: [4, 600], NFL: [4, 900], NHL: [3, 1200] };
