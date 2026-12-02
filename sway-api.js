@@ -194,7 +194,10 @@ async function playerLog(sport, path, name) {
     rows = rows.concat(older[1].filter((row) => !seen.has(`${row.date}|${row.opponent}`)));
     rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
-  return remember(key, found.team, names, rows.slice(0, 80));
+  const pack = remember(key, found.team, names, rows.slice(0, 80));
+  pack.name = found.name || "";
+  pack.pos = found.pos || "";
+  return pack;
 }
 
 function remember(key, team, names, rows) {
@@ -210,8 +213,11 @@ async function search(name, sportName, league) {
   if (!picked) return null;
   const sport = picked.sport || sportName;
   const page = await getJson(`https://site.web.api.espn.com/apis/common/v3/sports/${sport}/${league}/athletes/${picked.id}`);
-  const team = page.athlete && page.athlete.team && page.athlete.team.displayName;
-  return team ? { id: String(picked.id), team } : null;
+  const athlete = page.athlete || {};
+  const team = athlete.team && athlete.team.displayName;
+  const pos = (athlete.position && (athlete.position.displayName || athlete.position.abbreviation)) || "";
+  const full = athlete.displayName || picked.displayName || "";
+  return team ? { id: String(picked.id), team, pos, name: full } : null;
 }
 
 async function season(sport, league, athleteId, year) {
@@ -274,7 +280,17 @@ async function careerPack(sport, name) {
     older[1].forEach((row) => { const mark = `${row.date}|${row.opponent}`; if (!seen.has(mark)) { seen.add(mark); tagged.push({ ...row, season: probe }); } });
   }
   tagged.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return tagged.length ? remember(key, found.team, names, tagged) : null;
+  if (!tagged.length) return null;
+  const pack = remember(key, found.team, names, tagged);
+  pack.name = found.name || "";
+  pack.pos = found.pos || "";
+  return pack;
 }
 
-module.exports = { addSway, careerPack };
+async function playerFace(sport, name) {
+  const path = PATHS[String(sport || "")];
+  if (!path || !name) return null;
+  try { return await search(name, path[0], path[1]); } catch (err) { return null; }
+}
+
+module.exports = { addSway, careerPack, playerFace };

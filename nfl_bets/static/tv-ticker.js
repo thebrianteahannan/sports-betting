@@ -1,7 +1,7 @@
-/** TV ticker on the member menu: the parrot's menu, meet Parlay, today's free pick, then "Feeling lazy?", sliding every 12 seconds. */
+/** TV ticker on the member menu: the parrot's menu, meet Parlay, a golden parlay, then a golden, silver, or bronze ticket. */
 
 const tvTick = { at: "menu", timer: 0, pick: null, parlay: null, loading: false, hold: false };
-const TV_TICK_SLOTS = ["tv-tick-meet", "tv-tick-state", "tv-tick-askbook", "tv-tick-teams", "tv-tick-day", "tv-tick-pick", "tv-tick-lazy", "tv-tick-way", "tv-tick-steady", "tv-tick-how", "tv-tick-odds", "tv-tick-book", "tv-tick-qr", "tv-tick-law", "tv-tick-risk", "tv-tick-help"];
+const TV_TICK_SLOTS = ["tv-tick-meet", "tv-tick-state", "tv-tick-askbook", "tv-tick-teams", "tv-tick-day", "tv-tick-pick", "tv-tick-news", "tv-tick-lazy", "tv-tick-way", "tv-tick-steady", "tv-tick-how", "tv-tick-odds", "tv-tick-book", "tv-tick-qr", "tv-tick-law", "tv-tick-risk", "tv-tick-help"];
 
 function tvTickAsks() {
   if (!window.memberReady || document.body.classList.contains("needs-member")) return [];
@@ -13,8 +13,16 @@ function tvTickAsks() {
   return pages;
 }
 
+function tvTickMember() {
+  return !!(window.memberReady && !document.body.classList.contains("needs-member") && !tvTickGateOn());
+}
+
+function tvTickNews() {
+  return (Array.isArray(window.beatNews) ? window.beatNews : []).filter((item) => item && !item.old);
+}
+
 function tvTickPages() {
-  return [...(tvTickGateOn() ? [] : ["menu"]), "meet", ...tvTickAsks(), ...(tvTick.parlay ? ["day"] : []), ...(tvTick.pick ? ["pick"] : []), ...(tvTickGateOn() ? [] : ["lazy"]), "way", "steady", "how", "odds", "book", "qr", "risk", "help"];
+  return [...(tvTickGateOn() ? [] : ["menu"]), "meet", ...tvTickAsks(), ...(tvTickMember() && tvTickNews().length ? ["news"] : []), ...(tvTick.parlay ? ["day"] : []), ...(tvTick.pick ? ["pick"] : []), "steady", "how", "odds", "book", "qr", "risk", "help"];
 }
 
 function tvTickPayload() {
@@ -57,7 +65,7 @@ function tvTickCardHtml(pick, guest) {
     return { role: `${team[2]} ${team[3]}`, leg: name ? `${name} total` : team[1] };
   };
   const legs = isParlay ? `<ul class="gate-sample-legs">${pick.bets.map((bet, at) => { const part = legParts(bet, at); return `<li>${part.role ? `<span class="gate-sample-role">${esc(part.role)}</span>` : ""}<span class="gate-sample-leg">${esc(part.leg)}</span><b>${esc(Number(bet.odds) > 0 ? `+${bet.odds}` : String(bet.odds))}</b></li>`; }).join("")}</ul>` : "";
-  const head = isParlay ? "Parlay of the Day" : "Today's free pick";
+  const head = pick.ticketName || (pick.metal && pick.metalName) || (isParlay ? "Parlay of the Day" : "Today's free pick");
   const bet = metal ? `${esc(pick.metalName || "Parlay")} · ${pick.bets.length} ${pick.bets.length === 1 ? "leg" : "legs"} <b>${esc(price)}</b>` : isParlay ? `4-leg · 3 players + game bet <b>${esc(price)}</b>` : `${esc(pick.label)} <b>${esc(price)}</b>`;
   return `<div class="tv-tick-stack"><div class="tv-tick-card">${betIt}<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${bet}</p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${legs}<p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 wins $${win}.</p>${acts}</div>${more}</div>`;
 }
@@ -192,7 +200,7 @@ function tvTickBox() {
   if (!glass) return null;
   box = document.createElement("div");
   box.id = "tv-tick";
-  box.innerHTML = `<div id="tv-tick-meet" hidden><div class="tv-talk"><div class="tv-talk-box"><a class="tv-talk-name" href="/guide" data-tick-help><span class="tv-meet-go" aria-hidden="true"><i></i><i></i></span><span class="tv-talk-name-say">Learn How It Works</span><span class="tv-meet-go" aria-hidden="true"><i></i><i></i></span></a><div class="tv-talk-lines"><p class="tv-talk-line" data-say="Howdy! I&apos;m Parlay the Parrot."></p><p class="tv-talk-line" data-say="I run this desk. Tonight&apos;s picks, Build a bet, live counts while the games are on, and a full record of what hit and what missed."></p><p class="tv-talk-line" data-say="Stick with me and I&apos;ll walk you through better tickets — the price, the chance, and the read — so you get sharper every night."></p><p class="tv-talk-line" data-say="Need me later? Tap my face up top. I&apos;m right there whenever you want help."></p></div><span class="tv-talk-acts" hidden><a class="tv-talk-go" href="/guide" data-tick-help>Show me</a><button type="button" class="tv-talk-go" data-tick-start>Get Started</button></span><span class="tv-talk-next" aria-hidden="true">▼</span></div></div></div><div id="tv-tick-state" hidden></div><div id="tv-tick-askbook" hidden></div><div id="tv-tick-teams" hidden></div><div id="tv-tick-day" hidden></div><div id="tv-tick-pick" hidden></div><div id="tv-tick-lazy" hidden></div><div id="tv-tick-way" hidden><div class="tv-how"><p class="tv-lazy-head">Parlay's Way</p><p class="tv-how-say">Cash out when the book pays more than you put in.</p><p class="tv-how-say">$5 in, $8 back — take the $3 and walk. That last leg never has to hit.</p><p class="tv-how-say tv-how-strong">Past the buy-in, take the money.</p></div></div><div id="tv-tick-steady" hidden><div class="tv-how"><p class="tv-lazy-head">$20 a day adds up</p><p class="tv-steady-row"><span><b>$140</b>a week</span><span><b>$600</b>a month</span><span><b>$7,300</b>a year</span></p><p class="tv-how-say">No lottery tickets. Short prices that cash, one night at a time, and a real number at the end of the year.</p><button type="button" class="tv-how-go" data-tick-more>Find today's $20 &#8250;</button></div></div><div id="tv-tick-how" hidden><div class="tv-how"><p class="tv-lazy-head">This site does a lot</p><p class="tv-how-say">Game scripts. Player trends. Swaps for a leg you don't like. Saved bets. Bets you send a friend. Every pick graded by morning.</p><p class="tv-how-say">Two minutes in the guide and you'll know where all of it is.</p><a class="tv-how-go" href="/guide">How It Works</a></div></div><div id="tv-tick-odds" hidden><div class="tv-how"><p class="tv-lazy-head">Where the odds come from</p><p class="tv-how-say">Every price on this site comes from <span class="tv-how-strong">FanDuel</span>. We check it every 10 minutes, so the numbers are tonight's.</p><p class="tv-how-say">Other sportsbooks post prices that are usually close to FanDuel's, but they might not be the same. Check the number in your own app before you place the bet.</p></div></div><div id="tv-tick-book" hidden><div class="tv-how tv-how-alert"><p class="tv-lazy-head">Not a sportsbook</p><p class="tv-how-say tv-how-strong">Stop. We do not place a bet, and we never take your money.</p><p class="tv-how-say">We analyze the bets. You read the pick here. Your own app is where it gets placed.</p></div></div><div id="tv-tick-qr" hidden><div class="tv-how"><p class="tv-lazy-head">Send it to a friend</p><img src="/scene/site-qr.svg?v=1" alt="QR code for parlayoftheday.com"><p class="tv-how-say">Double-click the parrot in the top right any time. Your friend scans this and they're in.</p></div></div><div id="tv-tick-law" hidden></div><div id="tv-tick-risk" hidden><div class="tv-how tv-how-alert"><p class="tv-lazy-head">Your call, your risk</p><p class="tv-how-say">We give advice and analytics. That is the service. You choose the bet and you place it.</p><p class="tv-how-say tv-how-strong">We are not responsible or liable for any bet you make. You proceed at your own risk.</p></div></div><div id="tv-tick-help" hidden><div class="tv-how"><p class="tv-lazy-head">When it stops being fun</p><p class="tv-how-say">Gambling can take a paycheck, a week, and the people around you with it. A loss does not get paid back by the next bet. Chasing it is how a small night turns into a problem.</p><p class="tv-how-say">If you or someone you know has a problem, call the gambling hotline. It's free and confidential, any hour.</p><a class="tv-how-go" href="tel:18004262537">Call 1-800-GAMBLER</a></div></div><div class="tv-tick-nav"><button type="button" class="tv-tick-go" data-step="-1" aria-label="Back">&#8249;</button><p class="tv-tick-dots"></p><button type="button" class="tv-tick-go" data-step="1" aria-label="Next">&#8250;</button></div>`;
+  box.innerHTML = `<div id="tv-tick-meet" hidden><div class="tv-talk"><div class="tv-talk-box"><a class="tv-talk-name" href="/guide" data-tick-help><span class="tv-meet-go" aria-hidden="true"><i></i><i></i></span><span class="tv-talk-name-say">Learn How It Works</span><span class="tv-meet-go" aria-hidden="true"><i></i><i></i></span></a><div class="tv-talk-lines"><p class="tv-talk-line" data-say="Howdy! I&apos;m Parlay the Parrot."></p><p class="tv-talk-line" data-say="I run this desk. Tonight&apos;s picks, Build a bet, live counts while the games are on, and a full record of what hit and what missed."></p><p class="tv-talk-line" data-say="Stick with me and I&apos;ll walk you through better tickets — the price, the chance, and the read — so you get sharper every night."></p><p class="tv-talk-line" data-say="Need me later? Tap my face up top. I&apos;m right there whenever you want help."></p></div><span class="tv-talk-acts" hidden><a class="tv-talk-go" href="/guide" data-tick-help>Show me</a><button type="button" class="tv-talk-go" data-tick-start>Get Started</button></span><span class="tv-talk-next" aria-hidden="true">▼</span></div></div></div><div id="tv-tick-state" hidden></div><div id="tv-tick-askbook" hidden></div><div id="tv-tick-teams" hidden></div><div id="tv-tick-day" hidden></div><div id="tv-tick-pick" hidden></div><div id="tv-tick-news" hidden></div><div id="tv-tick-lazy" hidden></div><div id="tv-tick-way" hidden><div class="tv-how"><p class="tv-lazy-head">Parlay's Way</p><p class="tv-how-say">Cash out when the book pays more than you put in.</p><p class="tv-how-say">$5 in, $8 back — take the $3 and walk. That last leg never has to hit.</p><p class="tv-how-say tv-how-strong">Past the buy-in, take the money.</p></div></div><div id="tv-tick-steady" hidden><div class="tv-how"><p class="tv-lazy-head">$20 a day adds up</p><p class="tv-steady-row"><span><b>$140</b>a week</span><span><b>$600</b>a month</span><span><b>$7,300</b>a year</span></p><p class="tv-how-say">No lottery tickets. Short prices that cash, one night at a time, and a real number at the end of the year.</p><button type="button" class="tv-how-go" data-tick-more>Find today's $20 &#8250;</button></div></div><div id="tv-tick-how" hidden><div class="tv-how"><p class="tv-lazy-head">This site does a lot</p><p class="tv-how-say">Game scripts. Player trends. Swaps for a leg you don't like. Saved bets. Bets you send a friend. Every pick graded by morning.</p><p class="tv-how-say">Two minutes in the guide and you'll know where all of it is.</p><a class="tv-how-go" href="/guide">How It Works</a></div></div><div id="tv-tick-odds" hidden><div class="tv-how"><p class="tv-lazy-head">Where the odds come from</p><p class="tv-how-say">Every price on this site comes from <span class="tv-how-strong">FanDuel</span>. We check it every 10 minutes, so the numbers are tonight's.</p><p class="tv-how-say">Other sportsbooks post prices that are usually close to FanDuel's, but they might not be the same. Check the number in your own app before you place the bet.</p></div></div><div id="tv-tick-book" hidden><div class="tv-how tv-how-alert"><p class="tv-lazy-head">Not a sportsbook</p><p class="tv-how-say tv-how-strong">Stop. We do not place a bet, and we never take your money.</p><p class="tv-how-say">We analyze the bets. You read the pick here. Your own app is where it gets placed.</p></div></div><div id="tv-tick-qr" hidden><div class="tv-how"><p class="tv-lazy-head">Send it to a friend</p><img src="/scene/site-qr.svg?v=1" alt="QR code for parlayoftheday.com"><p class="tv-how-say">Double-click the parrot in the top right any time. Your friend scans this and they're in.</p></div></div><div id="tv-tick-law" hidden></div><div id="tv-tick-risk" hidden><div class="tv-how tv-how-alert"><p class="tv-lazy-head">Your call, your risk</p><p class="tv-how-say">We give advice and analytics. That is the service. You choose the bet and you place it.</p><p class="tv-how-say tv-how-strong">We are not responsible or liable for any bet you make. You proceed at your own risk.</p></div></div><div id="tv-tick-help" hidden><div class="tv-how"><p class="tv-lazy-head">When it stops being fun</p><p class="tv-how-say">Gambling can take a paycheck, a week, and the people around you with it. A loss does not get paid back by the next bet. Chasing it is how a small night turns into a problem.</p><p class="tv-how-say">If you or someone you know has a problem, call the gambling hotline. It's free and confidential, any hour.</p><a class="tv-how-go" href="tel:18004262537">Call 1-800-GAMBLER</a></div></div><div class="tv-tick-nav"><button type="button" class="tv-tick-go" data-step="-1" aria-label="Back">&#8249;</button><p class="tv-tick-dots"></p><button type="button" class="tv-tick-go" data-step="1" aria-label="Next">&#8250;</button></div>`;
   box.hidden = true;
   glass.append(box);
   tvTickFindPaint();
@@ -202,6 +210,7 @@ function tvTickBox() {
     if (event.target.closest("[data-tick-join]")) { event.stopPropagation(); tvTickGateGo("join"); return; }
     if (event.target.closest("[data-tick-login]")) { event.stopPropagation(); tvTickGateGo("login"); return; }
     if (event.target.closest("[data-tick-more]")) { event.stopPropagation(); if (tvTickGateOn()) { tvTickGateGo("login"); return; } if (window.recPageOpen) recPageOpen(); return; }
+    if (event.target.closest("[data-tick-news]")) { event.stopPropagation(); if (window.birdMenu) birdMenu("news"); return; }
     const share = event.target.closest("[data-tick-share]");
     const payload = tvTickPayload();
     if (share && payload && window.sampleShare) {
@@ -264,10 +273,21 @@ function tvTickIsGuest() {
 }
 
 function tvTickPaintCards(force) {
-  if (!tvTick.parlay && !tvTick.pick) return;
+  if (tvTickMember()) {
+    if (tvTick.parlay && tvTick.parlay.metal !== "golden") tvTick.parlay = null;
+    if (tvTick.pick && !tvTick.pick.ticket) tvTick.pick = null;
+  }
   const day = document.getElementById("tv-tick-day");
   const slot = document.getElementById("tv-tick-pick");
   if (!day && !slot) return;
+  if (!tvTick.parlay && !tvTick.pick) {
+    if (day) day.innerHTML = "";
+    if (slot) slot.innerHTML = "";
+    tvTick.cardsOn = false;
+    if (tvTick.at === "day" || tvTick.at === "pick" || tvTick.at === "lazy" || tvTick.at === "way") tvTickShow("menu", -1);
+    else tvTickDots();
+    return;
+  }
   const guest = tvTickIsGuest();
   const stale = !guest && !!(document.querySelector("#tv-tick-day [data-tick-join], #tv-tick-pick [data-tick-join]"));
   if (!force && !stale && tvTick.guest === guest && tvTick.cardsOn) return;
@@ -284,7 +304,7 @@ function tvTickMetalRow() {
   let built = null;
   try { built = recParlayBuild({ people: [] }); } catch (error) { return null; }
   const rows = (built && built.rows) || [];
-  return rows.find((row) => row.place === "golden") || rows.find((row) => row.place === "silver") || rows.find((row) => row.place === "bronze") || null;
+  return rows.find((row) => row.place === "golden") || null;
 }
 
 function tvTickFromMetal(row) {
@@ -334,26 +354,90 @@ function tvTickMetalWatch() {
     }
     const picks = typeof homeRecs !== "undefined" && homeRecs && Array.isArray(homeRecs.picks) ? homeRecs.picks : [];
     const ready = picks.length && !homeRecs.loading;
-    const row = ready ? tvTickMetalRow() : null;
+    const row = ready && tvTickMember() ? tvTickMetalRow() : null;
+    let changed = false;
     if (row) {
       const card = tvTickFromMetal(row);
       const key = card && `${card.metal}|${card.bets.map((bet) => bet.label).join("~")}`;
       if (card && key && tvTick.metalKey !== key && Number.isFinite(Number(card.odds))) {
         tvTick.metalKey = key;
         tvTick.parlay = card;
-        tvTick.cardsOn = false;
-        tvTickPaintCards(true);
-        tvTickDots();
+        changed = true;
       }
+    } else if (ready && stratsReady && tvTickMember() && tvTick.parlay) {
+      tvTick.parlay = null;
+      tvTick.metalKey = "";
+      changed = true;
     }
+    const ticket = ready && tvTickMember() ? tvTickTicketPick() : null;
+    if (ticket) {
+      const card = tvTickFromTicket(ticket);
+      const key = `${card.ticket}|${card.label}|${card.match}`;
+      if (key && tvTick.ticketKey !== key && Number.isFinite(Number(card.odds))) {
+        tvTick.ticketKey = key;
+        tvTick.pick = card;
+        changed = true;
+      }
+    } else if (ready && tvTickMember() && tvTick.pick) {
+      tvTick.pick = null;
+      tvTick.ticketKey = "";
+      changed = true;
+    }
+    if (changed) { tvTick.cardsOn = false; tvTickPaintCards(true); }
     if (ready && stratsReady) return;
     setTimeout(step, 600);
   };
   step();
 }
 
+function tvTickTicketPick() {
+  if (typeof homeRecs === "undefined" || !homeRecs) return null;
+  const now = Date.now();
+  return [homeRecs.golden, homeRecs.silver, homeRecs.bronze].find((pick) => pick && Number.isFinite(Number(pick.odds)) && (!pick.kickoff || Date.parse(pick.kickoff) > now)) || null;
+}
+
+function tvTickFromTicket(pick) {
+  const place = pick.golden ? "golden" : pick.silver ? "silver" : "bronze";
+  const names = { golden: "Golden Ticket", silver: "Silver Ticket", bronze: "Bronze Ticket" };
+  return {
+    ticket: place,
+    ticketName: names[place] || "Ticket",
+    label: typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || ""),
+    match: pick.match || "",
+    kickoff: pick.kickoff || "",
+    odds: pick.odds,
+    how: pick.how || pick.text || "",
+    who: pick.who || "",
+    market: pick.market || "",
+  };
+}
+
+function tvTickNewsPaint() {
+  const slot = document.getElementById("tv-tick-news");
+  if (!slot) return;
+  const items = tvTickNews().slice(0, 3);
+  if (!items.length) { slot.innerHTML = ""; return; }
+  const lines = items.map((item) => `<p class="tv-how-say">${esc(typeof newsSay === "function" ? newsSay(item) : (item.title || ""))}</p>`).join("");
+  slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Breaking</p>${lines}<button type="button" class="tv-how-go" data-tick-news>The News &#8250;</button></div>`;
+}
+
+function tvTickNewsWatch() {
+  if (tvTick.newsWatch || typeof newsLoad !== "function") return;
+  tvTick.newsWatch = true;
+  const pull = () => newsLoad(true).then(() => {
+    const had = tvTick.newsOn;
+    tvTick.newsOn = tvTickNews().length > 0;
+    tvTickNewsPaint();
+    tvTickDots();
+    if (had && !tvTick.newsOn && tvTick.at === "news") tvTickShow("menu", -1);
+  }).catch(() => {});
+  pull();
+  tvTick.newsTimer = setInterval(pull, 60000);
+}
+
 async function tvTickLoad() {
   if (tvTick.loading) return;
+  if (tvTickMember()) { tvTickMetalWatch(); tvTickNewsWatch(); tvTickPaintCards(true); return; }
   if (tvTick.pick || tvTick.parlay) { tvTickPaintCards(); tvTickMetalWatch(); return; }
   tvTick.loading = true;
   try {
@@ -537,6 +621,7 @@ function tvTickShow(next, dir) {
   if (next === "law") tvTickLawPaint(inEl);
   if (next === "state" || next === "askbook" || next === "teams") tvTickAskPaint(inEl, next);
   if (next === "day" || next === "pick") tvTickPaintCards(true);
+  if (next === "news") tvTickNewsPaint();
   if (next === "meet") tvTickTalk(inEl);
   // Guest TV sits over the gate. Never leave two slides open or a clear pane,
   // or the membership sample cards show through the carousel.

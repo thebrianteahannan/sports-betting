@@ -333,4 +333,50 @@ async function hurtList(names, games) {
   return { hurt, gone, teams };
 }
 
-module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList };
+const depthCache = new Map();
+
+async function depthChart(code) {
+  const abbr = String(code || "").toLowerCase();
+  if (!abbr || abbr.length > 3) return null;
+  let chart = depthCache.get(abbr);
+  if (!chart || Date.now() - chart.at > 30 * 60 * 1000) {
+    let data = {};
+    try {
+      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${abbr}/depthcharts`, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" } });
+      data = res.ok ? await res.json() : {};
+    } catch (error) { data = {}; }
+    chart = { at: Date.now(), data };
+    depthCache.set(abbr, chart);
+  }
+  return chart.data;
+}
+
+function depthLists(data) {
+  const lists = [];
+  for (const block of (data && data.depthchart) || []) {
+    for (const [key, spot] of Object.entries(block.positions || {})) {
+      const names = (spot.athletes || []).map((row) => String((row.athlete || row).displayName || "")).filter(Boolean);
+      if (names.length) lists.push({ key, names });
+    }
+  }
+  return lists;
+}
+
+async function depthRank(code, player) {
+  const spot = await depthSpot(code, player);
+  return spot ? spot.rank : 0;
+}
+
+async function depthSpot(code, player) {
+  if (!player) return null;
+  const lists = depthLists(await depthChart(code));
+  let best = null;
+  lists.forEach((list) => {
+    const at = list.names.findIndex((name) => nameHit(name, player) || nameHit(player, name));
+    if (at < 0 || (best && best.rank <= at + 1)) return;
+    best = { rank: at + 1, ahead: at > 0 ? list.names[at - 1] : "", spot: list.key };
+  });
+  return best;
+}
+
+module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot };

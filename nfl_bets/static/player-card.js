@@ -37,6 +37,25 @@ function cardStatOn(label, bet) {
   return names.includes(String(label || ""));
 }
 
+function cardFace(heading, data) {
+  if (!heading || !data) return;
+  const who = heading.querySelector(".find-profile-who b");
+  const full = String(data.name || "");
+  if (who && full.split(" ").length > 1 && full.toLowerCase().endsWith(String(who.textContent || "").toLowerCase()) && full.length > who.textContent.length) who.textContent = full;
+  const bits = [data.pos, data.team].filter(Boolean);
+  if (!bits.length || !heading.parentElement) return;
+  let meta = heading.parentElement.querySelector(".find-profile-meta");
+  if (!meta) {
+    meta = document.createElement("p");
+    meta.className = "find-profile-meta";
+    heading.after(meta);
+  }
+  const have = meta.textContent || "";
+  const pos = data.pos && !have.toLowerCase().includes(String(data.pos).toLowerCase()) ? data.pos : "";
+  const team = data.team && !have.toLowerCase().includes(String(data.team).toLowerCase()) ? data.team : "";
+  meta.textContent = [pos, have, team].filter(Boolean).join(" · ");
+}
+
 function paintCard(list, heading, person, bet) {
   const sport = String(((person.bets || []).find((bet) => bet && bet.sport) || {}).sport || person.sport || "");
   const box = document.createElement("div");
@@ -49,6 +68,7 @@ function paintCard(list, heading, person, bet) {
   if (window.paintLive) paintLive(list, heading, person);
   fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "card", name: person.name, sport }) }).then((res) => res.json()).then((data) => {
     if (!box.isConnected) return;
+    cardFace(heading, data);
     if (!data || (!data.line && !(data.stats || []).length)) {
       wait.className = "find-why";
       wait.textContent = (data && data.miss) || `No season log for ${person.name || "him"} yet.`;

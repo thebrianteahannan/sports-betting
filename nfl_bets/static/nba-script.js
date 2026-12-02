@@ -579,6 +579,8 @@ function nbaScript(holder, game, people) {
       fresh.open = !!(oldBets && oldBets.open);
       if (oldBets) oldBets.replaceWith(fresh);
       else { const outs = match.querySelector(":scope > .find-outs"); const next = box.nextElementSibling; (outs || (next && next.classList.contains("find-brief") ? next : box)).after(fresh); }
+      const odds = match.querySelector(":scope > .find-odds");
+      if (odds && odds !== fresh) odds.before(fresh);
       if (keptFour && typeof gameFourPlace === "function") gameFourPlace(fresh, keptFour);
       else if (typeof gameFourAdopt === "function") gameFourAdopt(match, fresh);
       scriptBetsSide(match, fresh);

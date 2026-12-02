@@ -1,18 +1,14 @@
 /** A beat headline against the FanDuel series. One line when the price has not moved. */
 const fs = require("fs");
 const path = require("path");
-
 const FILE = path.join(__dirname, "output", "beats.json");
 const USAGE = /points|pts|rebounds|\breb\b|assists|\bast\b|threes|three|shots|yards|targets|saves|goals/i;
 const SKIP = /first basket|quarter|qtr|\bhalf\b|\b[1-4](?:st|nd|rd|th)\b|either|most|combine|special|to record/i;
 const OFFENSE = /points|pts|goals|shots|yards|assists|threes|three/i;
-
 let cache = { at: 0, rows: [], news: null };
-
 function fold(text) {
   return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 }
-
 function fileBreaks() {
   try {
     const data = JSON.parse(fs.readFileSync(FILE, "utf8"));
@@ -21,12 +17,10 @@ function fileBreaks() {
     return [];
   }
 }
-
 function breaksOf(stored) {
   const data = stored && typeof stored === "object" ? stored : null;
   return data && Array.isArray(data.breaks) ? data.breaks : [];
 }
-
 async function readBreaks(stored) {
   const remote = breaksOf(stored);
   if (remote.length) return remote;
@@ -47,7 +41,6 @@ async function readBreaks(stored) {
     return [];
   }
 }
-
 function bookOf(books, match) {
   const want = fold(match);
   return (books || []).find((book) => {
@@ -55,7 +48,6 @@ function bookOf(books, match) {
     return got && want && (got === want || got.includes(want) || want.includes(got));
   }) || null;
 }
-
 function family(props, test, at) {
   const rows = [];
   Object.entries(props || {}).forEach(([key, series]) => {
@@ -71,7 +63,6 @@ function family(props, test, at) {
   rows.sort((a, b) => dist(a) - dist(b));
   return { pick: rows[0], rows, stale: before && !moved };
 }
-
 function dist(row) {
   const last = row.series[row.series.length - 1];
   const odds = Number(last && last[0]);
@@ -79,7 +70,6 @@ function dist(row) {
   const chance = odds < 0 ? Math.abs(odds) / (Math.abs(odds) + 100) : 100 / (odds + 100);
   return Math.abs(chance - 0.523);
 }
-
 function stat(row) {
   if (!row) return "";
   const blob = `${row.label} ${row.market}`.toLowerCase();
@@ -93,47 +83,41 @@ function stat(row) {
   if (/point|pts/.test(blob)) return "points";
   return "";
 }
-
 function lastName(name) {
   const parts = String(name || "").split(/\s+/).filter(Boolean);
   return parts[parts.length - 1] || name;
 }
-
 function firstName(name) {
   const parts = String(name || "").split(/\s+/).filter(Boolean);
   return parts[0] || name;
 }
-
 function poss(name) {
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
 }
-
 function samePlayer(label, player) {
   const who = fold(player);
   const got = fold(label);
   return !!who && (got === who || got.startsWith(`${who} `));
 }
-
 function clock(ms) {
   const n = typeof ms === "number" ? ms : Date.parse(ms);
   if (!Number.isFinite(n) || !n) return "";
   return `${new Date(n).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET`;
 }
-
 function money(odds) {
   const n = Number(odds);
   if (!Number.isFinite(n) || !n) return "";
   return n > 0 ? `+${n}` : `${n}`;
 }
-
 function say(row, own, mates, ml, spread, total) {
+  if (/\bthis (?:season|year)\b/i.test((row && row.title) || "")) { const when = clock(row.published); const who = row.voice ? `${row.voice}${when ? `, ${when}` : ""}: ` : ""; return `${who}${row.player} is expected back sometime this season, not this week.`; }
   const back = row.status === "returning";
   const bits = [];
   if (own) {
     const word = stat(own);
     bits.push(word ? (back ? `His ${word} price has not shortened.` : `His ${word} price is still the same.`) : (back ? "His price has not shortened." : "His price is still the same."));
   }
-  mates.slice(0, 2).forEach((mate) => {
+  (mates || []).slice(0, 2).forEach((mate) => {
     const word = stat(mate) || "price";
     const mateName = mate.player || lastName(mate.player);
     bits.push(back ? `${poss(mateName)} ${word} price has not lengthened.` : `${poss(mateName)} ${word} price has not shortened.`);
@@ -152,26 +136,21 @@ function say(row, own, mates, ml, spread, total) {
   }
   return `${who}${row.player} ${verb}. ${bits.join(" ")}`;
 }
-
 let beatFile = "";
 let teamFile = "";
-
 function beatText() {
   if (!beatFile) beatFile = fs.readFileSync(path.join(__dirname, "nfl_bets", "beat_names.py"), "utf8");
   return beatFile;
 }
-
 function teamText() {
   if (!teamFile) teamFile = fs.readFileSync(path.join(__dirname, "nfl_bets", "teams.py"), "utf8");
   return teamFile;
 }
-
 function abbr(team) {
   const safe = String(team || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const hit = teamText().match(new RegExp(`"${safe}": \\("([A-Z]+)"`));
   return hit ? hit[1] : "";
 }
-
 function watched(sport, team, nick) {
   const block = sport === "NFL" ? "NFL_BEATS" : sport === "NBA" ? "NBA_BEATS" : sport === "NHL" ? "NHL_BEATS" : "";
   if (!block) return [];
@@ -185,7 +164,6 @@ function watched(sport, team, nick) {
   if (!hit) return [];
   return [...hit[1].matchAll(/"([^"]+)"/g)].map((row) => row[1]);
 }
-
 function jobOf(pos, sport) {
   const p = String(pos || "").toUpperCase();
   const ball = String(sport || "").toUpperCase() === "NBA" || String(sport || "").toUpperCase() === "WNBA";
@@ -194,7 +172,6 @@ function jobOf(pos, sport) {
     : { G: "guard", OG: "guard", LG: "guard", RG: "guard", OT: "tackle", LT: "tackle", RT: "tackle", T: "tackle", C: "center", OL: "offensive lineman", RB: "running back", FB: "fullback", WR: "receiver", TE: "tight end", QB: "quarterback", CB: "corner", S: "safety", FS: "safety", SS: "safety", DB: "defensive back", LB: "linebacker", ILB: "linebacker", OLB: "linebacker", MLB: "linebacker", DT: "defensive tackle", DE: "defensive end", DL: "defensive lineman", NT: "nose tackle", EDGE: "edge" }[p];
   return name || "";
 }
-
 function sideOf(pos, sport) {
   const p = String(pos || "").toUpperCase();
   if (String(sport || "").toUpperCase() !== "NFL") return p ? "skill" : "";
@@ -202,7 +179,12 @@ function sideOf(pos, sport) {
   if (["CB", "S", "FS", "SS", "DB", "LB", "ILB", "OLB", "MLB", "DT", "DE", "DL", "NT", "EDGE"].includes(p)) return "defense";
   return p ? "skill" : "";
 }
-
+function waitFor(ms) {
+  const n = Math.max(0, Math.round(Number(ms) / 60000));
+  if (!Number.isFinite(n) || n < 1) return "under a minute";
+  const h = Math.floor(n / 60), m = n % 60;
+  return h ? `${h} hour${h === 1 ? "" : "s"}${m ? ` ${m} minute${m === 1 ? "" : "s"}` : ""}` : `${n} minute${n === 1 ? "" : "s"}`;
+}
 function looked(hit, at) {
   const rows = (hit && hit.rows) || [];
   if (!rows.length) return { kind: "none" };
@@ -213,9 +195,19 @@ function looked(hit, at) {
     return { kind: "late", first, label: rows[0].label };
   }
   if (after.length) {
-    after.sort((a, b) => Number(b.series[b.series.length - 1][1]) - Number(a.series[a.series.length - 1][1]));
-    const last = after[0].series[after[0].series.length - 1];
-    return { kind: "moved", label: after[0].label, odds: last[0], at: Number(last[1]) };
+    let best = null;
+    let fresh = null;
+    rows.forEach((row) => {
+      const series = (row.series || []).slice().sort((a, b) => Number(a[1]) - Number(b[1]));
+      const prior = series.filter((point) => Number(point[1]) <= at).pop();
+      const next = series.find((point) => Number(point[1]) > at && (!prior || Number(point[0]) !== Number(prior[0])));
+      if (!next) return;
+      const pick = { label: row.label, from: prior && prior[0], to: next[0], at: Number(next[1]), now: series[series.length - 1][0] };
+      if (!prior) { if (!fresh || pick.at < fresh.at) fresh = pick; return; }
+      if (!best || pick.at < best.at) best = pick;
+    });
+    const pick = best || fresh;
+    if (pick) return { kind: "moved", ...pick, lag: pick.at - at, odds: pick.now };
   }
   if (before) {
     const pick = rows.slice().sort((a, b) => dist(a) - dist(b))[0];
@@ -224,16 +216,21 @@ function looked(hit, at) {
   }
   return { kind: "none" };
 }
-
 function priceLine(name, look) {
   if (!look || look.kind === "none") return "";
   const price = money(look.odds);
   if (look.kind === "same") return `${name} is still ${price}. That price was written ${clock(look.at)}, before the note.`;
-  if (look.kind === "moved") return `${name} changed after the note. The last write is ${clock(look.at)} at ${price}.`;
+  if (look.kind === "moved") {
+    const from = money(look.from);
+    const to = money(look.to);
+    const wait = waitFor(look.lag);
+    const now = look.now != null && Number(look.now) !== Number(look.to) ? ` It is ${money(look.now)} now.` : "";
+    const move = from && to ? `was ${from} when the note landed and moved to ${to}` : `moved to ${to || price}`;
+    return `${name} ${move} at ${clock(look.at)}${wait ? `, ${wait} later` : ""}.${now}`;
+  }
   if (look.kind === "late") return `${name} starts ${clock(look.first)}, after the note.`;
   return "";
 }
-
 function known(player, names, props) {
   const who = fold(player);
   if (!who) return false;
@@ -244,12 +241,10 @@ function known(player, names, props) {
   if ((names || []).some(hit)) return true;
   return Object.keys(props || {}).some((key) => hit(String(key).split("\u0001")[0].replace(/\s+(\d+\+|over|under).*$/i, "")));
 }
-
 function pushBet(bets, pick, name) {
   if (!pick || !pick.label) return;
   bets.push({ label: pick.label, market: pick.market || "", name });
 }
-
 function pureWord(row) {
   const blob = `${row && row.label} ${row && row.market}`.toLowerCase();
   if (blob.includes("+") && /rushing|receiving|rebound|\breb\b|assist|\bast\b|point|\bpts\b/.test(blob.split("+")[0]) && /rushing|receiving|rebound|\breb\b|assist|\bast\b|point|\bpts\b/.test(blob.split("+").slice(1).join("+"))) return "";
@@ -264,7 +259,6 @@ function pureWord(row) {
   if (/point|\bpts\b/.test(blob)) words.push("points");
   return words.length === 1 ? words[0] : "";
 }
-
 function mainLines(rows, player) {
   const order = ["points", "rebounds", "assists", "threes", "yards", "shots", "goals", "saves"];
   const groups = new Map();
@@ -280,7 +274,6 @@ function mainLines(rows, player) {
     name: `${player} ${word}`,
   }));
 }
-
 function one(row, book, people) {
   const names = (people || []).map((person) => person && person.name).filter(Boolean);
   const at = Date.parse(row.published || "");
@@ -312,17 +305,14 @@ function one(row, book, people) {
   const self = (people || []).find((person) => person && known(player, [person.name], {}));
   return { line: line && bets.length ? line : "", bets, at, club, own, mates, ml, spread, total, pos: (self && self.pos) || "" };
 }
-
 function personKey(row) {
   return `${fold(row.match)}|${row.status}|${fold(row.player).replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim()}`;
 }
-
 function outlet(row) {
   if (row && row.voice) return row.voice;
   if (row && row.source && !/google news/i.test(row.source)) return String(row.source).split(" - ")[0];
   return "";
 }
-
 function newest(book) {
   let at = 0;
   Object.values((book && book.props) || {}).forEach((series) => {
@@ -331,7 +321,18 @@ function newest(book) {
   });
   return at;
 }
-
+function betNames(book, player) {
+  const who = fold(player);
+  const seen = new Set();
+  if (!who || !book) return [];
+  Object.keys(book.props || {}).forEach((key) => {
+    const parts = String(key).split("\u0001");
+    if (!fold(`${parts[0]} ${parts[1]}`).includes(who)) return;
+    const name = String(parts[1] || "").split(" - ")[0] || parts[0];
+    if (fold(name).includes(who)) seen.add(name);
+  });
+  return [...seen];
+}
 function story(row, book, people, also) {
   const hit = book ? one(row, book, people) : null;
   const club = row.nick || lastName(row.team);
@@ -356,7 +357,22 @@ function story(row, book, people, also) {
   const writerLine = said.some((item) => item.voice) ? "" : " No writer name on the note.";
   const beatLine = writers.length ? ` The ${club} beat we watch is ${writers.join(" and ")}.` : "";
   if (credits) read.push(`${credits}.${writerLine}${beatLine}`.replace("..", "."));
-  if (row.status === "returning") read.push(`The note says ${row.player} is expected to play. This file has no earlier status on him.`);
+  const season = /\bthis (?:season|year)\b/i.test(row.title || "");
+  const idle = row.status === "waived" && ownLook.kind === "none" && row.depth !== 1;
+  if (row.status === "returning") read.push(season ? `${row.player} is expected back sometime this season. Not this week, and not the next game.` : `The note says ${row.player} is expected to play. This file has no earlier status on him.`);
+  if (idle) read.push(row.depth > 1 ? `${row.player} is ${["", "", "second", "third", "fourth", "fifth", "sixth"][row.depth] || "down the chart"} at ${job || "his spot"}. The books have no prop on him, so parting ways does not take a starting snap.` : `The books have no prop on ${row.player}. They were not pricing him to play, so parting ways does not change this game.`);
+  if (row.status === "role") {
+    const mine = betNames(book, row.player);
+    const ahead = betNames(book, row.ahead);
+    const qb = row.spot === "qb" || /\bqb\b|quarterback/i.test(row.title || "");
+    read.push(mine.length ? `${row.player} has bets up.` : `${row.player} has no bets on this game.`);
+    if (row.ahead) read.push(ahead.length ? `${row.ahead} still has bets up. He is the one listed ahead of ${row.player}.` : `${row.ahead} is listed ahead of him and has no bets up.`);
+    read.push(qb ? "A quarterback change can move the spread and the total." : "Him playing can move the spread and the players he takes snaps from.");
+    const spreadHit = looked(book && family(book.props, (label, market) => fold(market) === "spread" && !/alternate|quarter|half/i.test(`${label} ${market}`), at), at);
+    const totalHit = looked(book && family(book.props, (label, market) => fold(market) === "total points" && /\bover\b/i.test(label), at), at);
+    [priceLine(spreadHit.label || "The spread", spreadHit), priceLine(totalHit.label || "The total", totalHit)].forEach((line) => { if (line) read.push(line); });
+  }
+  if (season || idle) return { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line: say(row), bets: [], props: [], old: false };
   if (side === "line") read.push(`No prop of his is on the board. A ${job || "lineman"} out can move the spread. It does not hand a teammate a carry or a target.`);
   else if (side === "defense") read.push(`No offensive prop of his is on the board. A ${job || "defender"} out can move the spread.`);
   else if (side === "skill" && ownLook.kind === "none") read.push("No prop of his is on the board.");
@@ -364,9 +380,9 @@ function story(row, book, people, also) {
   else if (side === "skill") read.push(row.status === "returning" ? "He is back on the field. His props are the ones this can move." : row.status === "role" ? "The note is about his role. His props are the ones this can move." : "His props and the teammates who take his minutes are the ones this can move.");
   const matePicks = [];
   if (side === "skill" && book) {
-    let movedMates = 0;
     let lateMates = 0;
     const sitting = [];
+    const mateMoves = [];
     (people || []).filter((person) => person && fold(person.name) !== fold(row.player)).forEach((person) => {
       const mateHit = family(book.props, (label, market) => samePlayer(label, person.name) && USAGE.test(`${label} ${market}`) && !SKIP.test(`${label} ${market}`), at);
       const look = looked(mateHit, at);
@@ -374,11 +390,11 @@ function story(row, book, people, also) {
       const pure = mateHit && (mateHit.rows || []).filter((line) => pureWord(line)).sort((a, b) => dist(a) - dist(b))[0];
       if (pure) matePicks.push({ pick: pure, player: person.name });
       if (look.kind === "same") sitting.push(person.name);
-      else if (look.kind === "moved") movedMates += 1;
+      else if (look.kind === "moved" && mateMoves.length < 2) mateMoves.push(look);
       else if (look.kind === "late") lateMates += 1;
     });
     if (sitting.length) read.push(`${sitting.slice(0, 2).join(" and ")} still have the price from before the note.`);
-    else if (movedMates) read.push("Teammate props already have a price after the note.");
+    else if (mateMoves.length) mateMoves.forEach((look) => { const line = priceLine(look.label || "A teammate prop", look); if (line) read.push(line); });
     else if (lateMates) read.push("Teammate props start after the note too.");
   }
   (also || []).forEach((item) => { if (item.title && item.title !== row.title) read.push(item.title); });
@@ -402,7 +418,7 @@ function story(row, book, people, also) {
     if (line) read.push(line);
   });
   const last = newest(book);
-  if (last) read.push(`The last price that changed on this game was ${clock(last)}.`);
+  if (last && row.status !== "role") read.push(`The last price that changed on this game was ${clock(last)}.`);
   const props = side === "skill" ? mainLines(hit && hit.own && hit.own.rows, row.player) : [];
   const seen = new Set(props.map((bet) => bet.label));
   matePicks.sort((a, b) => dist(a.pick) - dist(b.pick)).slice(0, 3).forEach((mate) => {
@@ -411,27 +427,8 @@ function story(row, book, people, also) {
     seen.add(mate.pick.label);
     props.push({ label: mate.pick.label, market: mate.pick.market || "", name: `${mate.player} ${word}` });
   });
-  return {
-    player: row.player,
-    team: row.team || "",
-    nick: club,
-    job: job ? `${club} ${job}` : "",
-    match: row.match || "",
-    sport: row.sport || "",
-    status: row.status,
-    source: outlet(row),
-    voice: row.voice || "",
-    title: row.title || "",
-    published: row.published || "",
-    also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })),
-    read,
-    line: (hit && hit.line) || "",
-    bets: (hit && hit.bets) || [],
-    props,
-    old: moved > 0,
-  };
+  return { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line: (hit && hit.line) || "", bets: (hit && hit.bets) || [], props, old: moved > 0 };
 }
-
 async function build(stored) {
   let books = [];
   try {
@@ -456,9 +453,16 @@ async function build(stored) {
     try {
       const got = await who.teamRoster(team, sport);
       roster.set(key, (got.players || []).map((player) => ({ name: player.name, pos: player.pos || "" })).filter((player) => player.name));
-    } catch (error) {
-      roster.set(key, []);
+    } catch (error) { roster.set(key, []); }
+  }));
+  await Promise.all(breaks.filter((row) => row.status === "waived" || row.status === "role").map(async (row) => {
+    const sides = String(row.match || "").split(/\s+@\s+/);
+    let best = null;
+    for (const side of sides) {
+      const got = await who.depthSpot(abbr(side), row.player).catch(() => null);
+      if (got && got.rank && (!best || got.rank < best.rank)) best = got;
     }
+    if (best) { row.depth = best.rank; row.ahead = best.ahead || ""; row.spot = best.spot || ""; }
   }));
   const grouped = new Map();
   breaks.forEach((row) => {
@@ -487,12 +491,10 @@ async function build(stored) {
   });
   return { lines: lines.slice(0, 12), news };
 }
-
 async function rows(stored) {
   if (!stored && Date.now() - cache.at < 60000 && Array.isArray(cache.news)) return { rows: cache.rows, news: cache.news };
   const built = await build(stored).catch(() => ({ lines: [], news: [] }));
   cache = { at: Date.now(), rows: built.lines || [], news: built.news || [] };
   return { rows: cache.rows, news: cache.news };
 }
-
 module.exports = { rows, say, one, family };

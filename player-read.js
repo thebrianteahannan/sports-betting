@@ -82,12 +82,22 @@ function keepMinutes(rows, names) {
   return full.length >= 5 ? full : rows;
 }
 
+function lastPlayed(rows) {
+  const stamps = (rows || []).map((row) => String(row.date || "")).filter((day) => /^\d{4}-\d{2}-\d{2}/.test(day)).sort();
+  const day = stamps[stamps.length - 1];
+  if (!day) return "";
+  const [year, month, date] = day.slice(0, 10).split("-").map(Number);
+  const label = new Date(year, month - 1, date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return label ? ` Last played ${label}.` : "";
+}
+
 function windowOf(pack, sport, names) {
   const rows = pack.rows || [];
   const year = seasonYear(sport);
   const now = rows.filter((row) => Number(row.season) === year);
-  const picked = keepMinutes(now.length >= 5 ? now : rows.slice(0, 10), names);
-  const span = now.length >= 5 ? `This season, ${picked.length} games.` : `Last ${picked.length}.`;
+  const source = now.length >= 5 ? now : rows.slice(0, 10);
+  const picked = keepMinutes(source, names);
+  const span = `${now.length >= 5 ? `This season, ${picked.length} games.` : `Last ${picked.length}.`}${lastPlayed(source)}`;
   const last = Math.max(...rows.map((row) => Number(row.season)).filter((season) => season < year));
   const before = now.length >= 5 && now.length < 10 ? rows.filter((row) => Number(row.season) === last) : [];
   return { rows: picked, span, before };
@@ -235,7 +245,12 @@ async function playerCard(name, sport) {
   });
   const swing = swingTags(kind, built.stats, read);
   const blowout = league === "NBA" ? await blowTags(name, built.stats, (rows, cols) => (key) => pull(rows, cols, key)) : null;
-  return { line: built.line, span: window.span, stats: built.stats, swing, blowout, games: gameNums(kind, window.rows, names) };
+  let face = { name: pack.name || "", team: pack.team || "", pos: pack.pos || "" };
+  if (!face.pos || face.name.split(" ").length < 2) {
+    const found = await require("./sway-api").playerFace(league, name).catch(() => null);
+    if (found) face = { name: face.name.split(" ").length >= 2 ? face.name : (found.name || face.name), team: face.team || found.team || "", pos: face.pos || found.pos || "" };
+  }
+  return { line: built.line, span: window.span, stats: built.stats, swing, blowout, games: gameNums(kind, window.rows, names), name: face.name, team: face.team, pos: face.pos };
 }
 
 function gameNums(kind, rows, names) {

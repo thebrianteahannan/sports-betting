@@ -625,8 +625,8 @@ function beatMark() {
 }
 
 function beatLine(match, game) {
-  const paint = (rows) => {
-    if (!match.isConnected) return;
+  const paint = (rows, again) => {
+    if (!match.isConnected) { if (!again) requestAnimationFrame(() => paint(rows, true)); return; }
     const want = String((game && game.match) || "");
     match.querySelectorAll(":scope > .find-beat").forEach((node) => node.remove());
     const hits = (rows || []).filter((row) => row && row.line && row.match === want).slice(0, 3);

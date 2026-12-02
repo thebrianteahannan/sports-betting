@@ -251,6 +251,12 @@ def _clubs_in(text: str, clubs: list[dict]) -> list[dict]:
             found.append(club)
         elif team and team in blob:
             found.append(club)
+    lead = re.search(r"\b([A-Za-z]+)\s+proceeding\b", text or "")
+    if lead and len(found) > 1:
+        want = lead.group(1).casefold()
+        kept = [club for club in found if str(club.get("nick") or "").casefold() == want]
+        if kept:
+            return kept
     return found
 
 
@@ -313,10 +319,15 @@ def _notes(text: str, nick: str) -> list[tuple[str, str]]:
 
 def _player_near(text: str, start: int, end: int, nick: str, floor: int) -> str:
     before = _names(text[max(floor, start - 48):start], nick)
-    if before:
-        return before[-1]
-    after = _names(text[end:end + 48], nick)
-    return after[0] if after else ""
+    player = before[-1] if before else ""
+    if not player:
+        after = _names(text[end:end + 48], nick)
+        player = after[0] if after else ""
+    if player and " " not in player:
+        longer = next((name for name in _names(text, nick) if name.casefold().endswith(" " + player.casefold())), "")
+        if longer:
+            return longer
+    return player
 
 
 def _still(row: dict) -> bool:

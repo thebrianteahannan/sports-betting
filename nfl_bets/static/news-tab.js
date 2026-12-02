@@ -21,12 +21,18 @@ function newsWhen(iso) {
   return `${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET`;
 }
 
-function newsSay(item) {
+function newsLine(item) {
   const verb = newsVerb(item && item.status);
   const job = item && item.job ? `, ${item.job},` : "";
+  if (/\bthis (?:season|year)\b/i.test((item && item.title) || "")) return `${item.player} is expected back this season, not this week`;
+  if (!verb) return (item && item.title) || "";
+  return `${item.player}${job} ${verb}`;
+}
+
+function newsSay(item) {
   const when = newsWhen(item && item.published);
-  if (!verb) return `${when ? `${when} · ` : ""}${(item && item.title) || ""}`;
-  return `${when ? `${when} · ` : ""}${item.player}${job} ${verb}`;
+  const line = newsLine(item);
+  return when ? `${when} · ${line}` : line;
 }
 
 let newsAt = 0;
@@ -56,18 +62,85 @@ function newsOpen(row, open) {
   if (fold) fold.textContent = open ? "Hide ▾" : "Show ▸";
 }
 
+function newsFull(item) {
+  const short = String(item && item.player || "").trim();
+  const title = String(item && item.title || "");
+  if (!short || short === "Weather" || /\s/.test(short)) return short;
+  const hit = title.match(new RegExp("\\b([A-Z][A-Za-z'.-]+)\\s+" + short.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b"));
+  if (!hit) return short;
+  const first = hit[1].replace(/['’]s?$/, "");
+  const nick = String(item.nick || "");
+  if (!first || (nick && first.toLowerCase() === nick.toLowerCase())) return short;
+  return `${first} ${short}`;
+}
+
+function newsNames(item) {
+  const names = [];
+  const add = (name) => {
+    const clean = String(name || "").replace(/\s+(yards|points|rebounds|assists|threes|shots|goals|saves)$/i, "").trim();
+    if (clean.length < 3 || clean === "Weather" || names.some((have) => have.toLowerCase() === clean.toLowerCase())) return;
+    names.push(clean);
+  };
+  if (item && item.status !== "weather") add(item.player);
+  (item && item.props || []).forEach((bet) => add(bet.name || bet.label));
+  return names.sort((a, b) => b.length - a.length);
+}
+
+function newsPop(name, sport, team) {
+  if (typeof legSeekPop === "function" && legSeekPop(name)) return;
+  if (typeof openPlayerPop !== "function") return;
+  const board = document.querySelector(".find-board");
+  openPlayerPop({ kind: "player", name, key: name, sport: sport || "", team: team || "", bets: [] }, board && board.querySelector(".find-list"));
+}
+
+function newsWho(name, sport, team) {
+  const who = document.createElement("span");
+  who.className = "news-who";
+  who.textContent = name;
+  who.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    newsPop(name, sport, team);
+  });
+  return who;
+}
+
+function newsFill(node, text, names, sport, team) {
+  let rest = String(text || "");
+  const hits = (names || []).filter((name) => rest.includes(name));
+  if (!rest || !hits.length) { node.textContent = rest; return; }
+  while (rest) {
+    let at = -1, pick = "";
+    hits.forEach((name) => {
+      const found = rest.indexOf(name);
+      if (found >= 0 && (at < 0 || found < at)) { at = found; pick = name; }
+    });
+    if (at < 0) { node.append(rest); break; }
+    if (at > 0) node.append(rest.slice(0, at));
+    node.append(newsWho(pick, sport, team));
+    rest = rest.slice(at + pick.length);
+  }
+}
+
 function newsCard(item) {
+  const full = newsFull(item);
+  if (full && item && full !== item.player) item.player = full;
   const row = document.createElement("button");
   row.type = "button";
   row.className = "news-row";
   row.setAttribute("aria-expanded", "false");
   const head = document.createElement("span");
   head.className = "news-head";
+  const time = document.createElement("span");
+  time.className = "news-time";
+  time.textContent = newsWhen(item && item.published);
+  const names = newsNames(item);
   const name = document.createElement("b");
-  name.textContent = newsSay(item);
+  newsFill(name, newsLine(item), names, item && item.sport, item && item.team);
   const fold = document.createElement("span");
   fold.className = "news-fold";
   fold.textContent = "Show ▸";
+  if (time.textContent) head.append(time);
   head.append(name, fold);
   if (item.old) {
     const mark = document.createElement("span");
@@ -78,12 +151,12 @@ function newsCard(item) {
   const when = document.createElement("span");
   when.textContent = [item.source, item.match].filter(Boolean).join(" · ");
   const title = document.createElement("i");
-  title.textContent = item.title || "";
+  newsFill(title, item.title || "", names, item && item.sport, item && item.team);
   row.append(head, when, title);
   (item.read || []).forEach((text) => {
     const line = document.createElement("p");
     line.className = "news-read";
-    line.textContent = text;
+    newsFill(line, text, names, item && item.sport, item && item.team);
     row.append(line);
   });
   row.addEventListener("click", () => newsOpen(row, !row.classList.contains("open")));

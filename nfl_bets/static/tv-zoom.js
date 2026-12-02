@@ -28,7 +28,7 @@ document.getElementById("tv-zoom-open").addEventListener("click", (event) => { e
 document.getElementById("tv-zoom-x").addEventListener("click", tvZoomShut);
 document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !document.getElementById("tv-zoom").hidden) tvZoomShut(); if (event.key === "Escape") hangShut(); });
 
-const HANG_WAIT = 2 * 60 * 1000;
+const HANG_WAIT = 60 * 1000;
 let hangAt = Date.now(), hangBusy = false;
 
 function hangGuest() {
@@ -69,8 +69,84 @@ function hangGuestJoin(mode) {
   else if (window.tvZoomOpen) tvZoomOpen();
 }
 
+function hangTicket(pick) {
+  const spot = pick.golden ? "golden" : pick.silver ? "silver" : "bronze";
+  const names = { golden: "Golden Ticket", silver: "Silver Ticket", bronze: "Bronze Ticket" };
+  const odds = Number(pick.odds);
+  const price = odds > 0 ? `+${odds}` : String(odds);
+  const win = (odds > 0 ? (5 * odds) / 100 : (5 * 100) / Math.abs(odds)).toFixed(2);
+  const when = pick.kickoff ? `${new Date(pick.kickoff).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : "";
+  const label = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || "");
+  const card = document.createElement("div");
+  card.className = "tv-tick-card";
+  card.innerHTML = `<p class="gate-sample-head">${names[spot]}</p><p class="gate-sample-bet">${esc(label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${pick.how ? `<p class="gate-sample-why">${esc(pick.how)}</p>` : ""}<p class="gate-sample-pay">$5 wins $${win}.</p><button type="button" class="tv-tick-open" data-hang-open>Open the game &#8250;</button>`;
+  card.querySelector("[data-hang-open]").addEventListener("click", () => {
+    hangShut();
+    if (hangGuest()) { hangGuestJoin("join"); return; }
+    if (window.tvTickOpen) tvTickOpen({ ...pick, label });
+  });
+  return card;
+}
+
+function hangMetals(data) {
+  const box = document.getElementById("hang-metals");
+  if (!box) return;
+  const now = Date.now();
+  const tickets = ["golden", "silver", "bronze"].map((spot) => data && data[spot]).filter((pick) => pick && Number.isFinite(Number(pick.odds)) && (!pick.kickoff || Date.parse(pick.kickoff) > now));
+  box.replaceChildren();
+  box.hidden = !tickets.length;
+  tickets.forEach((pick) => box.append(hangTicket(pick)));
+}
+
+function hangNewsGo() {
+  hangShut();
+  if (hangGuest()) { hangGuestJoin("join"); return; }
+  if (window.birdMenu) birdMenu("news");
+}
+
+function hangNews(items) {
+  const box = document.getElementById("hang-news");
+  if (!box) return;
+  const fresh = (items || []).filter((item) => item && !item.old);
+  const track = box.querySelector(".news-ticker-track");
+  const list = document.getElementById("hang-news-list");
+  if (!fresh.length || !track || !list) { box.hidden = true; return; }
+  const chip = (item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "news-ticker-item";
+    button.textContent = typeof newsSay === "function" ? newsSay(item) : (item.title || "");
+    button.addEventListener("click", hangNewsGo);
+    return button;
+  };
+  track.replaceChildren();
+  fresh.forEach((item) => track.append(chip(item)));
+  fresh.forEach((item) => track.append(chip(item)));
+  list.replaceChildren();
+  fresh.slice(0, 3).forEach((item) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.textContent = typeof newsSay === "function" ? newsSay(item) : (item.title || "");
+    row.addEventListener("click", hangNewsGo);
+    list.append(row);
+  });
+  box.hidden = false;
+}
+
+function hangFill() {
+  const guest = hangGuest();
+  fetch(guest ? "/api/sample" : "/api/top-picks", { credentials: "same-origin", cache: "no-store" }).then((reply) => (reply.ok ? reply.json() : {})).then((data) => {
+    if (document.getElementById("hang").hidden) return;
+    hangMetals(data);
+  }).catch(() => {});
+  if (typeof newsLoad === "function") newsLoad(true).then((data) => {
+    if (document.getElementById("hang").hidden) return;
+    hangNews(data && data.news);
+  }).catch(() => {});
+}
+
 function hangOpen(pick) {
-  const box = document.getElementById("hang"), go = document.getElementById("hang-go"), lazy = document.getElementById("hang-lazy"), die = document.getElementById("hang-die");
+  const box = document.getElementById("hang"), go = document.getElementById("hang-go");
   if (!box || !go || !pick) return;
   const guest = hangGuest();
   const say = box.querySelector(".hang-say");
@@ -79,20 +155,12 @@ function hangOpen(pick) {
   go.dataset.span = pick.span;
   go.dataset.guest = guest ? "1" : "";
   box.querySelectorAll('[data-hang="mine"], [data-hang="chat"]').forEach((btn) => { btn.hidden = guest; });
-  if (lazy) lazy.classList.remove("rolled");
-  const out = lazy && lazy.querySelector(".tv-lazy-out");
-  if (out) out.replaceChildren();
-  if (die) { die.disabled = false; die.innerHTML = tvLazyFace(5); }
   const chats = box.querySelector('[data-hang="chat"]'), unread = typeof chatUnread === "function" ? chatUnread() : 0;
   if (chats && !guest) chats.textContent = unread ? `Messages (${unread})` : "Messages";
   box.hidden = false;
   document.body.classList.add("hang-on");
   try { sessionStorage.setItem("hang-shut", "1"); } catch (error) {}
-  // Land a recommended bet on the die so the card isn't empty.
-  if (die && window.tvLazyRoll) {
-    const held = window.tvTick ? tvTick.hold : false;
-    tvLazyRoll(die).then(() => { if (window.tvTick) tvTick.hold = held; });
-  }
+  hangFill();
 }
 
 function hangShut() {
@@ -170,11 +238,6 @@ document.getElementById("hang-go").addEventListener("click", () => {
   hangGames();
 });
 document.getElementById("hang-card").addEventListener("click", (event) => {
-  if (event.target.closest("#hang-die, #hang-lazy .tv-lazy-again")) {
-    const die = document.getElementById("hang-die"), held = tvTick.hold;
-    tvLazyRoll(die).then(() => { tvTick.hold = held; });
-    return;
-  }
   if (event.target.closest("[data-lazy-join]")) { hangShut(); hangGuestJoin("join"); return; }
   if (event.target.closest("[data-lazy-login]")) { hangShut(); hangGuestJoin("login"); return; }
   if (event.target.closest("[data-lazy-open]") && tvLazy.pick) { hangShut(); tvTickOpen(tvLazy.pick); return; }

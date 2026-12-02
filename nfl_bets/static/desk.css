@@ -677,7 +677,19 @@ body.needs-member #tv-zoom-card .tv-zoom-brand { display: inline-flex; }
 #hang { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); }
 #hang[hidden] { display: none; }
 body.hang-on #desk { z-index: 40; }
-#hang-card { position: relative; width: min(720px, 100%); border: 1px solid rgba(61, 255, 110, 0.55); border-radius: 16px; background: #07131a; box-shadow: 0 0 28px rgba(61, 255, 110, 0.25); overflow: hidden; }
+#hang-card { position: relative; width: min(720px, 100%); max-height: calc(100vh - 32px); border: 1px solid rgba(61, 255, 110, 0.55); border-radius: 16px; background: #07131a; box-shadow: 0 0 28px rgba(61, 255, 110, 0.25); overflow: auto; }
+#hang-card .hang-brand { display: inline-flex; position: absolute; top: 10px; left: 10px; z-index: 2; align-items: center; gap: 0.55rem; max-width: calc(100% - 9rem); padding: 0.35rem 0.65rem 0.35rem 0.35rem; border: 1px solid rgba(61, 255, 110, 0.85); border-radius: 12px; background: rgba(4, 16, 12, 0.94); box-shadow: 0 0 16px rgba(61, 255, 110, 0.35); text-decoration: none; }
+#hang-card .hang-logo { width: 2.7rem; height: 2.7rem; object-fit: contain; flex: 0 0 auto; }
+#hang-card .hang-word { height: 1.55rem; width: auto; max-width: min(14rem, 42vw); object-fit: contain; }
+#hang-card .tv-zoom-bird { left: auto; right: 10px; }
+#hang-x { right: 4.5rem; }
+#hang-news { display: flex; flex-direction: column; gap: 0.55rem; }
+#hang-news-list { display: flex; flex-direction: column; gap: 0.4rem; }
+#hang-news-list button { width: 100%; margin: 0; padding: 0.45rem 0.7rem; border: 1px solid rgba(231, 193, 90, 0.45); border-radius: 10px; background: transparent; box-shadow: none; color: #f4f7fb; font-family: "Outfit", sans-serif; font-size: 0.95rem; font-weight: 600; letter-spacing: 0; line-height: 1.35; text-align: left; text-transform: none; cursor: pointer; }
+#hang-news-list button:hover { color: #e7c15a; filter: none; }
+#hang-metals { display: flex; flex-direction: column; gap: 0.7rem; }
+#hang-metals .tv-tick-card { max-width: none; }
+#hang-metals .gate-sample-why { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #trial-warn { position: fixed; inset: 0; z-index: 46; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); }
 #trial-warn[hidden] { display: none; }
 body.trial-warn-on #desk { z-index: 40; }
