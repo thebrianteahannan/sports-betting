@@ -583,8 +583,11 @@ function priceBeatHold(box) {
   box.querySelectorAll(":scope > .price-beat-list").forEach((node) => node.remove());
   const lines = (box.priceBeats || []).filter((row) => row && row.line).slice(0, 8);
   if (!lines.length) return;
-  const list = document.createElement("div");
+  const list = document.createElement("details");
   list.className = "price-beat-list";
+  const summary = document.createElement("summary");
+  summary.textContent = lines.length === 1 ? "News" : `News, ${lines.length}`;
+  list.append(summary);
   lines.forEach((row) => {
     const block = document.createElement("div");
     block.className = "price-beat";

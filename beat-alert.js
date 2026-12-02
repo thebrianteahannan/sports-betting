@@ -221,6 +221,37 @@ function pushBet(bets, pick, name) {
   bets.push({ label: pick.label, market: pick.market || "", name });
 }
 
+function pureWord(row) {
+  const blob = `${row && row.label} ${row && row.market}`.toLowerCase();
+  if (blob.includes("+") && /rushing|receiving|rebound|\breb\b|assist|\bast\b|point|\bpts\b/.test(blob.split("+")[0]) && /rushing|receiving|rebound|\breb\b|assist|\bast\b|point|\bpts\b/.test(blob.split("+").slice(1).join("+"))) return "";
+  const words = [];
+  if (/three/.test(blob)) words.push("threes");
+  if (/rebound|\breb\b/.test(blob)) words.push("rebounds");
+  if (/assist|\bast\b/.test(blob)) words.push("assists");
+  if (/\bshots?\b/.test(blob)) words.push("shots");
+  if (/yard/.test(blob)) words.push("yards");
+  if (/goal/.test(blob)) words.push("goals");
+  if (/save/.test(blob)) words.push("saves");
+  if (/point|\bpts\b/.test(blob)) words.push("points");
+  return words.length === 1 ? words[0] : "";
+}
+
+function mainLines(rows, player) {
+  const order = ["points", "rebounds", "assists", "threes", "yards", "shots", "goals", "saves"];
+  const groups = new Map();
+  (rows || []).forEach((row) => {
+    const word = pureWord(row);
+    if (!word) return;
+    const have = groups.get(word);
+    if (!have || dist(row) < dist(have)) groups.set(word, row);
+  });
+  return [...groups.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([word, row]) => ({
+    label: row.label,
+    market: row.market || "",
+    name: `${player} ${word}`,
+  }));
+}
+
 function one(row, book, people) {
   const names = (people || []).map((person) => person && person.name).filter(Boolean);
   const at = Date.parse(row.published || "");
@@ -294,6 +325,7 @@ function story(row, book, people, also) {
   else if (side === "defense") read.push(`No offensive prop of his is on the board. A ${job || "defender"} out can move the spread.`);
   else if (side === "skill" && ownLook.kind === "none") read.push("No prop of his is on the board.");
   else if (side === "skill") read.push(row.status === "returning" ? "He is back on the field. His props are the ones this can move." : "His props and the teammates who take his minutes are the ones this can move.");
+  const matePicks = [];
   if (side === "skill" && book) {
     let movedMates = 0;
     let lateMates = 0;
@@ -301,6 +333,8 @@ function story(row, book, people, also) {
     (people || []).filter((person) => person && fold(person.name) !== fold(row.player)).forEach((person) => {
       const mateHit = family(book.props, (label, market) => samePlayer(label, person.name) && USAGE.test(`${label} ${market}`) && !SKIP.test(`${label} ${market}`), at);
       const look = looked(mateHit, at);
+      const pure = mateHit && (mateHit.rows || []).filter((line) => pureWord(line)).sort((a, b) => dist(a) - dist(b))[0];
+      if (pure) matePicks.push({ pick: pure, player: person.name });
       if (look.kind === "same") sitting.push(person.name);
       else if (look.kind === "moved") movedMates += 1;
       else if (look.kind === "late") lateMates += 1;
@@ -331,6 +365,14 @@ function story(row, book, people, also) {
   });
   const last = newest(book);
   if (last) read.push(`The last price that changed on this game was ${clock(last)}.`);
+  const props = side === "skill" ? mainLines(hit && hit.own && hit.own.rows, row.player) : [];
+  const seen = new Set(props.map((bet) => bet.label));
+  matePicks.sort((a, b) => dist(a.pick) - dist(b.pick)).slice(0, 3).forEach((mate) => {
+    const word = pureWord(mate.pick);
+    if (!word || seen.has(mate.pick.label)) return;
+    seen.add(mate.pick.label);
+    props.push({ label: mate.pick.label, market: mate.pick.market || "", name: `${mate.player} ${word}` });
+  });
   return {
     player: row.player,
     team: row.team || "",
@@ -347,6 +389,7 @@ function story(row, book, people, also) {
     read,
     line: (hit && hit.line) || "",
     bets: (hit && hit.bets) || [],
+    props,
   };
 }
 

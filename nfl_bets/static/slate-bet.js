@@ -65,7 +65,7 @@ function slateTaken(pick) {
 
 function slatePool() {
   const games = typeof leftGames === "function" ? leftGames() : [];
-  const bag = typeof startRecPool === "function" ? startRecPool(games) : { status: "empty", picks: [] };
+  const bag = typeof startRecPool === "function" ? startRecPool(games, { league: "", plain: true }) : { status: "empty", picks: [] };
   const picks = (bag.picks || []).filter((pick) => pick && pick.tier !== "good" && (typeof recDialOk !== "function" || recDialOk(pick)));
   return { status: bag.status || "ok", picks };
 }
@@ -250,11 +250,12 @@ function slatePage(board) {
   const spend = typeof manageBankRoll === "function" ? manageBankRoll("today") : (typeof bankRoll === "function" ? bankRoll() : 100);
   const esc = (text) => (typeof window.esc === "function" ? window.esc(text) : String(text == null ? "" : text));
   box.innerHTML = `<div class="slate-card"><label class="slate-ask">How much do you want to spend? <input class="slate-spend" type="number" min="1" max="100000" step="1" value="${esc(slateDollars(spend > 0 ? spend : 100))}"></label><p class="slate-note"></p><div class="slate-legs"></div><p><button type="button" class="slate-add">Add to My Bets</button></p></div>`;
-  box.querySelector(".slate-spend").addEventListener("input", () => slatePaint(box, board));
+  const live = () => ((board && (board.people || []).length) ? board : slateBoard());
+  box.querySelector(".slate-spend").addEventListener("input", () => slatePaint(box, live()));
   box.querySelector(".slate-add").addEventListener("click", () => {
     const plan = box.plan;
     if (!plan || plan.status !== "ready") return;
-    const n = slateWrite(board, plan);
+    const n = slateWrite(live(), plan);
     if (!n) return;
     manageWhen = "slate";
     window.saveGone = false;
@@ -262,8 +263,42 @@ function slatePage(board) {
     try { localStorage.setItem("savedShut", "0"); } catch (error) {}
     if (typeof birdMenu === "function") birdMenu("manage");
   });
-  slatePaint(box, board);
+  slatePaint(box, live());
   return box;
+}
+
+function slateBoard() {
+  const live = document.querySelector(".find-board");
+  if (live && (live.people || []).length) return live;
+  const held = typeof homePickBoard !== "undefined" && homePickBoard && (homePickBoard.people || []).length ? homePickBoard.people : null;
+  const today = typeof findParts !== "undefined" && findParts.today && findParts.today.data && findParts.today.data.people;
+  return { people: held || today || [] };
+}
+
+function slateProfile() {
+  const host = document.getElementById("profile-slate");
+  const pane = document.getElementById("pane-profile");
+  if (!host || !pane || pane.hidden) return;
+  if (typeof homeRecsLoad === "function") homeRecsLoad();
+  if (typeof homePickBoardLoad === "function") homePickBoardLoad();
+  let box = host.querySelector("#slate-bet");
+  const board = slateBoard();
+  if (!box) host.append(slatePage(board));
+  else slatePaint(box, board);
+  const waiting = typeof homeRecs === "undefined" || !homeRecs || homeRecs.loading;
+  if (waiting && (slateProfile.tries || 0) < 16) {
+    slateProfile.tries = (slateProfile.tries || 0) + 1;
+    setTimeout(slateProfile, 500);
+  } else slateProfile.tries = 0;
+}
+
+if (typeof showTab === "function") {
+  const showTabBase = showTab;
+  showTab = function (name) {
+    const out = showTabBase.apply(this, arguments);
+    if (name === "profile") slateProfile();
+    return out;
+  };
 }
 
 if (typeof manageWhenOk === "function") {
