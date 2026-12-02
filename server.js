@@ -705,7 +705,11 @@ async function onRequest(req, res) {
     }
     if (req.method === "GET" && url.pathname === "/api/recs") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; const now = Date.now(); sendJson(res, { recs: (await require("./live-recs").recsList().catch(() => [])).filter((pick) => Date.parse(pick.kickoff) > now) }); return; }
     if (req.method === "GET" && url.pathname === "/api/price-moves") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; sendJson(res, await require("./price-log").movers().catch(() => ({ tracked: 0, rows: [] }))); return; }
-    if (req.method === "GET" && url.pathname === "/api/beats") { sendJson(res, await require("./beat-alert").rows().catch(() => ({ rows: [] }))); return; }
+    if (req.method === "GET" && url.pathname === "/api/beats") {
+      const stored = await readKey("bets/beats.json").catch(() => null);
+      sendJson(res, await require("./beat-alert").rows(stored).catch(() => ({ rows: [], news: [] })));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/price-trends") { const who = await memberFrom(req); if (!who || !isAdmin(who)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; } sendJson(res, await require("./price-trends").view().catch(() => ({ looked: { games: 0, props: 0, steps: 0 }, trends: [], early: [], say: "The price log is still filling in. The next pass looks for a clock." }))); return; }
     if (req.method === "GET" && url.pathname === "/api/price-history") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; sendJson(res, await require("./price-log").history({ label: url.searchParams.get("label") || "", market: url.searchParams.get("market") || "", match: url.searchParams.get("match") || "", latest: url.searchParams.get("latest") === "1" }).catch(() => ({ series: [] }))); return; }
     if (req.method === "GET" && url.pathname === "/api/price-look") { const who = await memberFrom(req); if (refuseBoard(res, who)) return; sendJson(res, await require("./price-look").look(url.searchParams).catch(() => ({ line: "The check did not come back." }))); return; }

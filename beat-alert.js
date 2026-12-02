@@ -22,7 +22,14 @@ function fileBreaks() {
   }
 }
 
-async function readBreaks() {
+function breaksOf(stored) {
+  const data = stored && typeof stored === "object" ? stored : null;
+  return data && Array.isArray(data.breaks) ? data.breaks : [];
+}
+
+async function readBreaks(stored) {
+  const remote = breaksOf(stored);
+  if (remote.length) return remote;
   const local = fileBreaks();
   if (local.length) return local;
   const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/$/, "");
@@ -35,8 +42,7 @@ async function readBreaks() {
     });
     if (!response.ok) return [];
     const rows = await response.json();
-    const data = rows && rows[0] && rows[0].v;
-    return data && Array.isArray(data.breaks) ? data.breaks : [];
+    return breaksOf(rows && rows[0] && rows[0].v);
   } catch (error) {
     return [];
   }
@@ -413,11 +419,16 @@ function story(row, book, people, also) {
   };
 }
 
-async function build() {
-  const priceLog = require("./price-log");
-  await priceLog.prime();
-  const books = priceLog.logged();
-  const breaks = (await readBreaks()).filter((row) => row && row.player && row.status && row.match && row.published);
+async function build(stored) {
+  let books = [];
+  try {
+    const priceLog = require("./price-log");
+    await priceLog.prime();
+    books = priceLog.logged();
+  } catch (error) {
+    books = [];
+  }
+  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published);
   const who = require("./who-api");
   const roster = new Map();
   const teams = [];
@@ -446,7 +457,11 @@ async function build() {
   const news = [...grouped.values()].map(({ row, also }) => {
     const book = bookOf(books, row.match);
     const people = roster.get(`${fold(row.team)}|${String(row.sport || "").toLowerCase()}`) || [];
-    return story(row, book, people, also);
+    try {
+      return story(row, book, people, also);
+    } catch (error) {
+      return { player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status, published: row.published, source: row.source || "", title: row.title || "", read: [], props: [], line: "", bets: [] };
+    }
   }).sort((a, b) => Date.parse(b.published || 0) - Date.parse(a.published || 0)).slice(0, 40);
   const lines = [];
   const seen = new Set();
@@ -460,9 +475,9 @@ async function build() {
   return { lines: lines.slice(0, 12), news };
 }
 
-async function rows() {
-  if (Date.now() - cache.at < 60000 && Array.isArray(cache.news)) return { rows: cache.rows, news: cache.news };
-  const built = await build().catch(() => ({ lines: [], news: [] }));
+async function rows(stored) {
+  if (!stored && Date.now() - cache.at < 60000 && Array.isArray(cache.news)) return { rows: cache.rows, news: cache.news };
+  const built = await build(stored).catch(() => ({ lines: [], news: [] }));
   cache = { at: Date.now(), rows: built.lines || [], news: built.news || [] };
   return { rows: cache.rows, news: cache.news };
 }
