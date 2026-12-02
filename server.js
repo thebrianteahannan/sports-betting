@@ -716,13 +716,21 @@ async function onRequest(req, res) {
     if (req.method === "GET" && url.pathname === "/api/beats") {
       const held = kvCache.get("bets/beats.json");
       if (held && held.value == null) kvCache.delete("bets/beats.json");
-      const stored = await readKey("bets/beats.json").catch(() => null);
+      let stored = null, fault = "";
+      try { stored = await readKey("bets/beats.json"); }
+      catch (error) { fault = String((error && error.message) || error).slice(0, 80); }
+      if (typeof stored === "string") { try { stored = JSON.parse(stored); } catch (error) { fault = fault || "string"; } }
+      const boardAt = await board().then((data) => (data && data.updatedAt) || "").catch((error) => String((error && error.message) || error).slice(0, 40));
       let built = { rows: [], news: [] };
       try { built = await require("./beat-alert").rows(stored); }
-      catch (error) { console.error("beats failed:", error && error.message); }
-      if (built && built.error) console.error("beats:", built.error);
+      catch (error) { fault = fault || String((error && error.message) || error).slice(0, 80); }
+      if (built && built.error) fault = fault || built.error;
       const news = (built.news || []).length ? built.news : plainBeats(stored);
-      sendJson(res, { rows: (built && built.rows) || [], news }, 200, { "X-Beats-Stored": String(stored && stored.breaks && stored.breaks.length || 0) });
+      sendJson(res, { rows: (built && built.rows) || [], news }, 200, {
+        "X-Beats-Stored": String(stored && stored.breaks && stored.breaks.length || 0),
+        "X-Beats-Fault": fault || "ok",
+        "X-Board-At": String(boardAt || "").slice(0, 40),
+      });
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/price-trends") { const who = await memberFrom(req); if (!who || !isAdmin(who)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; } sendJson(res, await require("./price-trends").view().catch(() => ({ looked: { games: 0, props: 0, steps: 0 }, trends: [], early: [], say: "The price log is still filling in. The next pass looks for a clock." }))); return; }
