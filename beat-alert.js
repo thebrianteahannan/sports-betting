@@ -13,10 +13,30 @@ function fold(text) {
   return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function readBreaks() {
+function fileBreaks() {
   try {
     const data = JSON.parse(fs.readFileSync(FILE, "utf8"));
     return Array.isArray(data.breaks) ? data.breaks : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+async function readBreaks() {
+  const local = fileBreaks();
+  if (local.length) return local;
+  const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/$/, "");
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!url || !key) return [];
+  try {
+    const response = await fetch(url + "/rest/v1/kv?k=eq." + encodeURIComponent("bets/beats.json") + "&select=v", {
+      headers: { apikey: key, Authorization: "Bearer " + key },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return [];
+    const rows = await response.json();
+    const data = rows && rows[0] && rows[0].v;
+    return data && Array.isArray(data.breaks) ? data.breaks : [];
   } catch (error) {
     return [];
   }
@@ -397,7 +417,7 @@ async function build() {
   const priceLog = require("./price-log");
   await priceLog.prime();
   const books = priceLog.logged();
-  const breaks = readBreaks().filter((row) => row && row.player && row.status && row.match && row.published);
+  const breaks = (await readBreaks()).filter((row) => row && row.player && row.status && row.match && row.published);
   const who = require("./who-api");
   const roster = new Map();
   const teams = [];

@@ -33,6 +33,20 @@ def configured() -> bool:
     return bool(_url() and _key())
 
 
+def publish_beats(body: dict[str, Any]) -> None:
+    """The Mac writes the notes. The website reads them from the same table as the board."""
+    if not configured() or not isinstance(body, dict):
+        return
+    breaks = body.get("breaks") or []
+    raw = json.dumps(breaks, separators=(",", ":"), default=str)
+    digest = hashlib.sha1(raw.encode("utf-8")).hexdigest()
+    sent = read_json(out_dir() / "beats-sent.json", {})
+    if isinstance(sent, dict) and sent.get("sha") == digest:
+        return
+    _put("bets/beats.json", {"at": body.get("at") or "", "breaks": breaks})
+    write_json(out_dir() / "beats-sent.json", {"sha": digest})
+
+
 def publish_board(board: dict[str, Any]) -> None:
     """Push the cards and a merged archive. Picks stay where the site saved them."""
     if not configured():

@@ -41,6 +41,7 @@ _NOT_PLAYER = {
 def refresh(games: list[dict]) -> None:
     path = out_dir() / "beats.json"
     if path.is_file() and time.time() - path.stat().st_mtime < _SKIP.total_seconds():
+        _share(path)
         return
     clubs = _clubs(games)
     if not clubs:
@@ -66,6 +67,18 @@ def refresh(games: list[dict]) -> None:
     prior = read_json(path, {}).get("breaks") or []
     kept = _dedupe([*_breaks(found), *[row for row in prior if _fresh(row)]])
     write_json(path, {"at": datetime.now(timezone.utc).isoformat(), "breaks": kept[:80]})
+    _share(path)
+
+
+def _share(path) -> None:
+    try:
+        from nfl_bets.cloud import publish_beats
+
+        body = read_json(path, {})
+        if isinstance(body, dict) and body.get("breaks"):
+            publish_beats(body)
+    except Exception:
+        return
 
 
 def _job(kind: str, query: str, club: dict) -> tuple[list[dict], bool]:
