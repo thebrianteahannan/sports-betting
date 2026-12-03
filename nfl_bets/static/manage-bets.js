@@ -523,7 +523,7 @@ function manageFold(legs, odds, pct, pay) {
   top.className = "manage-fold-line";
   const price = document.createElement("span");
   price.className = "manage-bet-price";
-  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`].filter(Boolean).join("");
+  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs) : ""].filter(Boolean).join("");
   if (typeof manageOddsBind === "function") manageOddsBind(price.querySelector(".px"), legs, top);
   top.append(price);
   const legsLine = document.createElement("div");
@@ -560,6 +560,7 @@ function manageSlip(row) {
     odds && `<i class="px">${esc(odds)}</i>`,
     pct && `<i class="pct">${esc(pct)}</i>`,
     cash && `<i class="pay">${manageStakePay(row, stake, cash)}</i>`,
+    typeof manageRockParlay === "function" ? manageRockParlay(legs) : "",
     games.map((game) => `<i class="gm">${esc(game)}</i>`).join(""),
     manageSlipLive(legs),
     manageSlipRec(legs),
@@ -589,7 +590,7 @@ function manageCard(row, n) {
   if (odds || pct || pay) {
     const head = document.createElement("p");
     head.className = "manage-bet-price";
-    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`].filter(Boolean).join("");
+    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs) : ""].filter(Boolean).join("");
     if (typeof manageOddsBind === "function") manageOddsBind(head.querySelector(".px"), legs, head);
     legsBox.append(head);
   }

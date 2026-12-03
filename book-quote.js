@@ -61,7 +61,8 @@ function wantOf(leg) {
 
 function statOf(leg) {
   const text = fold(`${leg.market || ""} ${leg.label || ""}`);
-  if (/\btotal\b/.test(text)) return "total";
+  if (/\btotal\b/.test(text) && !/touchdown|\btds?\b/.test(text)) return "total";
+  if (/passing/.test(text) && /touchdown|\btds?\b/.test(text)) return "passing_touchdowns";
   const hit = STATS.find(([test]) => test.test(text));
   return hit ? hit[1] : "";
 }
@@ -90,7 +91,7 @@ async function totals(map, sport) {
   url.searchParams.set("limit", "30");
   url.searchParams.set("bookmakerID", "hardrockbet");
   const ids = ["points-all-game-ou-over", "points-all-game-ou-under"];
-  if (sport === "NFL") ids.push("points-home-game-sp-home", "points-away-game-sp-away", "touchdowns-PLAYER_ID-game-yn-yes", "passing_yards-PLAYER_ID-game-ou-over", "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over");
+  if (sport === "NFL") ids.push("points-home-game-sp-home", "points-away-game-sp-away", "touchdowns-PLAYER_ID-game-yn-yes", "passing_touchdowns-PLAYER_ID-game-ou-over", "passing_yards-PLAYER_ID-game-ou-over", "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over");
   url.searchParams.set("oddID", ids.join(","));
   url.searchParams.set("includeAltLines", "true");
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });

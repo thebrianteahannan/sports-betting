@@ -490,7 +490,31 @@ function manageRockBit(leg) {
   return `<i class="px rock">Hard Rock ${esc(shown)}</i>`;
 }
 
+function manageRockParlay(legs) {
+  if (window.memberBook !== "hardrock" || !Array.isArray(legs) || legs.length < 2) return "";
+  const odds = [];
+  for (const leg of legs) {
+    const key = manageRockKey(leg);
+    if (!manageRockPrices.has(key)) {
+      manageRockBatch.push(leg);
+      clearTimeout(manageRockTimer);
+      manageRockTimer = setTimeout(manageRockSend, 40);
+      return "";
+    }
+    const n = Number(manageRockPrices.get(key));
+    if (!Number.isFinite(n) || !n) return "";
+    odds.push(n);
+  }
+  const dec = odds.reduce((p, n) => p * (n < 0 ? 1 + 100 / Math.abs(n) : 1 + n / 100), 1);
+  if (!(dec > 1)) return "";
+  const american = dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1));
+  const shown = american > 0 ? `+${american}` : String(american);
+  const pct = typeof findPct === "function" ? findPct(american) : "";
+  return `<i class="px rock">Hard Rock ${esc(shown)}${pct ? ` ${esc(pct)}` : ""}</i>`;
+}
+
 window.manageRockBit = manageRockBit;
+window.manageRockParlay = manageRockParlay;
 
 function manageLegNote(leg) {
   if (manageTeamBet(leg)) manageTeamAsk(leg);
