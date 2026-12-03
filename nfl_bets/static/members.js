@@ -359,8 +359,9 @@ function birdAskBook() {
 }
 
 async function saveBook(raw) {
+  const admin = !!(window.memberAdmin || (window.state && window.state.admin));
   const open = new Set((window.booksHere ? booksHere() : []).map((book) => book.id));
-  const books = [...new Set((Array.isArray(raw) ? raw : [raw]).map((id) => String(id || "").trim().toLowerCase()).filter((id) => id && (!open.size || open.has(id))))];
+  const books = [...new Set((Array.isArray(raw) ? raw : [raw]).map((id) => String(id || "").trim().toLowerCase()).filter((id) => id && (admin || !open.size || open.has(id))))];
   if (!books.length) return;
   const response = await memberFetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ books }) });
   const payload = await response.json().catch(() => ({}));
