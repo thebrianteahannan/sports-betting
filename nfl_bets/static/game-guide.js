@@ -242,6 +242,30 @@ function gameLogos(sides) {
   }));
 }
 
+function gameWait(match, token) {
+  if (!match || !token) return;
+  if (!match._gameWait) match._gameWait = new Set();
+  if (match._gameWait.has(token)) return;
+  match._gameWait.add(token);
+  match.classList.add("find-match-wait");
+  if (!match.querySelector(":scope > .game-wait")) {
+    const load = document.createElement("div");
+    load.className = "desk-big-load game-wait";
+    load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Pulling this game.</p>`;
+    match.append(load);
+  }
+  setTimeout(() => gameWaitDone(match, token), 8000);
+}
+
+function gameWaitDone(match, token) {
+  if (!match || !match._gameWait || !match._gameWait.has(token)) return;
+  match._gameWait.delete(token);
+  if (match._gameWait.size) return;
+  match.classList.remove("find-match-wait");
+  const load = match.querySelector(":scope > .game-wait");
+  if (load) load.remove();
+}
+
 function gameGuide(match, people, list, hits, noted) {
   gameBarTools(match, noted === "shut" && !!(list && list.parentElement && list.parentElement.querySelector(".find-teams[data-who]:not([data-who=''])")));
   if (!match || match.querySelectorAll(":scope > .find-side-go").length < 2) return;

@@ -536,7 +536,7 @@ function scriptBetsBlock(bets, group, game, people, keep = {}, starsOnly = false
 function nbaScript(holder, game, people) {
   const full = game && (((window.state && state.board && state.board.games) || []).find((row) => row.match === game.match && row.kickoff === game.kickoff) || (Date.parse(game.kickoff) <= Date.now() ? game : null));
   const match = full && /^(NBA|NFL|NHL)$/.test(full.sport) && [...holder.querySelectorAll(".find-match")].pop();
-  if (!match || match.querySelector(":scope > .find-script:not(.find-news)")) return;
+  if (!match || match.querySelector(":scope > .find-script:not(.find-news)")) { if (match && typeof gameWaitDone === "function") gameWaitDone(match, "script"); return; }
   const box = document.createElement("details");
   box.className = "find-score find-script";
   box.style.gridColumn = "1 / -1";
@@ -587,7 +587,7 @@ function nbaScript(holder, game, people) {
       const td = match.querySelector(":scope > .find-td");
       if (td) fresh.after(td);
     }
-    if (!hasBody) { if (got.nbaDone && got.storyDone) { const node = box.querySelector(".find-brief"); if (node) box.before(node); box.remove(); } return; }
+    if (!hasBody) { if (got.nbaDone && got.storyDone) { const node = box.querySelector(".find-brief"); if (node) box.before(node); box.remove(); if (typeof gameWaitDone === "function") gameWaitDone(match, "script"); } return; }
     const data = box.querySelector(":scope > .find-brief");
     sum.replaceChildren(sum.firstElementChild);
     [...box.children].forEach((node) => { if (node !== sum && node !== data) node.remove(); });
@@ -602,6 +602,7 @@ function nbaScript(holder, game, people) {
     if (story && (story.plays || []).length) { const block = document.createElement("div"); block.className = "find-script-part"; block.innerHTML = `<b>How it plays out</b><p>${esc(story.plays.join(" "))}</p>`; add(block); }
     ((story && story.sections) || []).forEach((part) => { const block = document.createElement("div"); block.className = "find-script-part"; block.innerHTML = `<b>${esc(part.title || "")}</b>${(part.lines || []).map((line) => `<p>${esc(line)}</p>`).join("")}`; add(block); });
     ((nba && nba.parts) || []).forEach((part) => { const block = document.createElement("div"); block.className = "find-script-part"; block.innerHTML = `<b>${esc(part.title || "")}</b><p>${esc(part.text || "")}</p>${String(part.proof || "").split("\n").filter(Boolean).map((line) => `<p class="find-script-proof">${esc(line)}</p>`).join("")}`; add(block); });
+    if (got.nbaDone && got.storyDone && typeof gameWaitDone === "function") gameWaitDone(match, "script");
   };
   ask("nba").then((data) => { got.nba = data; got.nbaDone = true; paint(); });
   ask("story").then((data) => { got.story = data; got.storyDone = true; paint(); });

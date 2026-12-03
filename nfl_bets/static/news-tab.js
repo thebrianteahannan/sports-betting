@@ -48,6 +48,17 @@ function newsSay(item) {
 }
 
 let newsAt = 0;
+const newsOpenKeys = new Set();
+let newsScroll = 0;
+
+function newsKey(item) {
+  return [item && item.player, item && item.match, item && item.title].map((bit) => String(bit || "").trim()).join("|");
+}
+
+function newsRemember() {
+  const glass = document.getElementById("desk-glass-in");
+  if (glass && document.querySelector(".news-list .news-item")) newsScroll = glass.scrollTop;
+}
 
 function newsLoad(fresh) {
   if (!fresh && Array.isArray(window.beatNews) && Date.now() - newsAt < 60000) return Promise.resolve({ news: window.beatNews, rows: window.beatRows });
@@ -72,6 +83,8 @@ function newsOpen(row, open) {
   row.setAttribute("aria-expanded", String(open));
   const fold = row.querySelector(".news-fold");
   if (fold) fold.textContent = open ? "Hide ▾" : "Show ▸";
+  const key = row.closest(".news-item") && row.closest(".news-item").dataset.key;
+  if (key) { if (open) newsOpenKeys.add(key); else newsOpenKeys.delete(key); }
 }
 
 function newsFull(item) {
@@ -175,7 +188,7 @@ function newsCard(item) {
   const block = document.createElement("div");
   block.className = item.old ? "news-item news-old" : "news-item";
   block.dataset.sport = item.sport || "";
-  block.dataset.key = `${item.player || ""}|${item.match || ""}|${item.published || ""}`;
+  block.dataset.key = newsKey(item);
   block.append(row);
   const props = item.old ? [] : (item.props || []);
   if (props.length) {
@@ -281,7 +294,9 @@ function newsPage() {
       button.textContent = newsSay(item);
       return button;
     };
-    const open = new Set([...list.querySelectorAll(".news-item")].filter((node) => node.querySelector(".news-row.open")).map((node) => node.dataset.key));
+    newsRemember();
+    const open = new Set(newsOpenKeys);
+    list.querySelectorAll(".news-item").forEach((node) => { if (node.querySelector(".news-row.open") && node.dataset.key) open.add(node.dataset.key); });
     list.replaceChildren();
     track.replaceChildren();
     const rowsByItem = [];
@@ -341,6 +356,8 @@ function newsPage() {
     const row = box.closest(".find-start") && box.closest(".find-start").querySelector(".find-start-row");
     if (row && leagues.childElementCount && leagues.parentElement !== row) row.append(leagues);
     else if (!leagues.childElementCount) leagues.remove();
+    const glass = document.getElementById("desk-glass-in");
+    if (glass && newsScroll) glass.scrollTop = newsScroll;
   };
   newsLoad().then(paint);
   const timer = setInterval(() => {

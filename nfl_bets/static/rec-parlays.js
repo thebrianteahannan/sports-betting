@@ -94,31 +94,40 @@ function recParlayScore(legs) {
   return { price, need, ours, gap, score, place: recParlayPlace(score, price, ours), legs };
 }
 
-function recParlayOk(legs) {
+function recParlaySame(legs) {
   const seen = new Set();
-  for (const leg of legs) {
-    const id = `${leg.who}|${leg.pick.market || ""}`;
-    if (seen.has(id)) return false;
+  for (let i = 0; i < legs.length; i += 1) {
+    const id = `${legs[i].who}|${legs[i].pick.market || ""}`;
+    if (seen.has(id)) return true;
     seen.add(id);
   }
-  if (typeof corrCheck === "function") {
-    const hit = corrCheck(legs.map((leg) => leg.pick));
-    if (hit && (hit.rate === "conflict" || hit.rate === "low")) return false;
-  }
-  return true;
+  return false;
+}
+
+function recParlayClear(row) {
+  if (typeof corrCheck !== "function") return true;
+  const hit = corrCheck(row.legs.map((leg) => leg.pick));
+  return !(hit && (hit.rate === "conflict" || hit.rate === "low"));
 }
 
 function recParlayWalk(pool, n) {
+  const keep = n === 2 ? 24 : 8;
   const out = [];
-  let best = null;
   const chosen = [];
+  const worst = () => out.reduce((low, row) => Math.min(low, row.gap), Infinity);
   const walk = (start) => {
     if (chosen.length === n) {
-      if (!recParlayOk(chosen)) return;
-      const row = recParlayScore(chosen.slice());
-      if (!row) return;
-      if (!best || row.gap > best.gap) best = row;
-      out.push(row);
+      if (recParlaySame(chosen)) return;
+      const row = recParlayScore(chosen);
+      if (!row || !Number.isFinite(row.gap)) return;
+      if (out.length >= keep && row.gap <= worst()) return;
+      row.legs = chosen.slice();
+      if (out.length < keep) out.push(row);
+      else {
+        let low = 0;
+        for (let i = 1; i < out.length; i += 1) if (out[i].gap < out[low].gap) low = i;
+        out[low] = row;
+      }
       return;
     }
     for (let i = start; i < pool.length; i += 1) {
@@ -128,8 +137,8 @@ function recParlayWalk(pool, n) {
     }
   };
   walk(0);
-  out.sort((a, b) => b.gap - a.gap);
-  return { rows: out, best };
+  const rows = out.filter(recParlayClear).sort((a, b) => b.gap - a.gap);
+  return { rows, best: rows[0] || null };
 }
 
 function recParlayGames() {
@@ -243,7 +252,8 @@ function recParlayRanked(board) {
     const seen = new Set();
     recParlayPools(all).forEach((pool) => {
       [2, 3, 4, 5].forEach((n) => {
-        const use = pool.length > 16 ? pool.slice(0, 16) : pool;
+        const cap = n === 2 ? 12 : n === 3 ? 9 : n === 4 ? 8 : 7;
+        const use = pool.length > cap ? pool.slice(0, cap) : pool;
         if (use.length < n) return;
         const found = recParlayWalk(use, n);
         found.rows.slice(0, n === 2 ? 80 : 12).forEach((row) => {

@@ -1393,6 +1393,7 @@ function startPaint(again) {
   }
   if (typeof startHomeStrip === "function") startHomeStrip();
   const shotLive = document.querySelector("#desk-glass-in .find-shot-live");
+  if (startTab === "news" && typeof newsRemember === "function") newsRemember();
   document.querySelectorAll(".find-start").forEach((node) => node.remove());
   const spot = startSpot(), board = spot && spot.closest(".find-board");
   if (!spot || !board || typeof homeRecRows !== "function") return;
