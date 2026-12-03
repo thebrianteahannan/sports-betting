@@ -364,11 +364,11 @@ function liveFilterBits() {
 
 let liveBetN = 0;
 function liveNav() {
-  return `<nav class="live-nav"><a href="/build">Build a bet</a><a href="/bets">My Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}</a><a href="/recommended">Recommended</a></nav>`;
+  return `<nav class="live-nav"><a href="/bets">The Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}</a></nav>`;
 }
 function liveBetBadge() {
   const link = document.querySelector('.live-nav a[href="/bets"]');
-  if (link) link.innerHTML = `My Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}`;
+  if (link) link.innerHTML = `The Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}`;
 }
 fetch("/api/parlays", { credentials: "same-origin" }).then((res) => res.ok ? res.json() : null).then((data) => {
   liveBetN = data && Array.isArray(data.parlays) ? data.parlays.length : 0;

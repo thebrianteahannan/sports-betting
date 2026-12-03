@@ -3,21 +3,14 @@
 let fantasyState = { user: "", leagues: [], leagueId: "", result: null, openId: "", showVegas: false, wantConnect: false, pulling: false, pullError: "", checks: null, checking: false, checkError: "", pickupSlot: "", matchups: null, matchAsked: false, matching: false, matchError: "" };
 
 const FANTASY_MATCH_MAX = 4;
-let fantasyMatchZoom = (() => {
-  try {
-    const saved = localStorage.getItem("fantasyMatchZoom");
-    if (saved != null && saved !== "") {
-      const n = Number(saved);
-      if (Number.isFinite(n)) return Math.max(0, Math.min(FANTASY_MATCH_MAX, Math.round(n)));
-    }
-  } catch (error) {}
-  return FANTASY_MATCH_MAX - 1;
-})();
+let fantasyMatchZoom = FANTASY_MATCH_MAX - 1;
 function fantasyVisit() {
   if (fantasyState.matching) return;
   fantasyState.matchups = null;
   fantasyState.matchAsked = false;
   fantasyState.matchError = "";
+  fantasyMatchZoom = FANTASY_MATCH_MAX - 1;
+  try { localStorage.setItem("fantasyMatchZoom", String(fantasyMatchZoom)); } catch (error) {}
 }
 function fantasyMatchApply(next) {
   fantasyMatchZoom = Math.max(0, Math.min(FANTASY_MATCH_MAX, Math.round(Number(next) || 0)));

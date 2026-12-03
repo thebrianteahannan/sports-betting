@@ -10,6 +10,18 @@
   color: #c9d4dd;
 }
 
+#desk.tv-full #desk-glass .fantasy-board:has(.bet-load),
+.fantasy-board:has(.bet-load) {
+  display: flex !important;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  align-content: stretch;
+  padding: 0;
+  background: #07131a;
+}
+.fantasy-board:has(.bet-load) > :not(.bet-load) { display: none !important; }
+
 #desk.tv-full #desk-glass .fantasy-board .fantasy-head,
 .fantasy-board .fantasy-head {
   display: flex;

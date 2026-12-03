@@ -841,6 +841,8 @@
 .rec-board .find-list .find-td-page button.td-row .td-tags { display: inline-flex; align-items: center; gap: 0.3rem; }
 .rec-board .find-list .find-td-page button.td-row .td-name { color: #fff; font-weight: 800; }
 .rec-board .find-list .find-td-page button.td-row .td-game { color: #8b97a3; font-size: 0.82rem; font-weight: 600; }
+.rec-board .find-list .find-td-page button.td-row .td-game.td-logos { display: inline-flex; align-items: center; gap: 0.2rem; max-width: none; overflow: visible; }
+.rec-board .find-list .find-td-page button.td-row .td-game .desk-team-logo { width: 18px; height: 18px; margin: 0; object-fit: contain; }
 .rec-board .find-list .find-td-page button.td-row .td-kind { display: none; }
 .rec-board .find-list .find-td-page button.td-row .td-best,
 .rec-board .find-list .find-td-page button.td-row .td-rec { display: inline-flex; align-items: center; padding: 0.08rem 0.4rem; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.3; text-transform: uppercase; }

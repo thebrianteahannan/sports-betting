@@ -120,17 +120,21 @@ function newsKeep(news, games) {
   };
   const soft = (item) => /^(claimed|waived|news|role|snaps|report|workout|weather)$/.test(item.status || "") || /\bthis (?:season|year)\b|\bnot this week\b/i.test(`${item.title || ""} ${item.line || ""}`);
   const seen = new Set();
-  return (news || []).filter((item) => {
-    if (!item || !item.published) return false;
+  const kept = [];
+  (news || []).forEach((item) => {
+    if (!item || !item.published) return;
     const kick = kickOf(item.match);
-    if (!Number.isFinite(kick) || now > kick + (span[item.sport] || 3) * 3600000) return false;
+    if (!Number.isFinite(kick) || now > kick + (span[item.sport] || 3) * 3600000) return;
     const age = now - Date.parse(item.published);
-    if (!Number.isFinite(age) || age < 0 || age > (soft(item) ? 2 : 6) * 3600000) return false;
+    if (!Number.isFinite(age) || age < 0) return;
     const key = String(item.title || item.player || "").trim().toLowerCase();
-    if (!key || seen.has(key)) return false;
+    if (!key || seen.has(key)) return;
     seen.add(key);
-    return true;
+    const live = age <= (soft(item) ? 2 : 6) * 3600000;
+    kept.push({ ...item, old: !!(item.old || !live) });
   });
+  kept.sort((a, b) => (a.old === b.old ? 0 : a.old ? 1 : -1) || Date.parse(b.published || 0) - Date.parse(a.published || 0));
+  return kept;
 }
 
 function plainBeats(stored) {

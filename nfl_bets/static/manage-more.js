@@ -476,6 +476,12 @@ function manageRockSend() {
     .catch(() => { fresh.forEach((leg) => manageRockPrices.set(manageRockKey(leg), "")); });
 }
 
+function manageRockChance(odds) {
+  const n = Number(odds);
+  if (!Number.isFinite(n) || !n) return null;
+  return n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100);
+}
+
 function manageRockBit(leg) {
   if (!leg || window.memberBook !== "hardrock") return "";
   const key = manageRockKey(leg);
@@ -487,7 +493,10 @@ function manageRockBit(leg) {
   const odds = Number(manageRockPrices.get(key));
   if (!Number.isFinite(odds) || !odds) return "";
   const shown = odds > 0 ? `+${odds}` : String(odds);
-  return `<i class="px rock">Hard Rock ${esc(shown)}</i>`;
+  const ours = manageRockChance(odds);
+  const book = manageRockChance(leg.odds);
+  const far = ours != null && book != null && Math.abs(ours - book) >= 0.03;
+  return `<i class="px rock${far ? " rock-gap" : ""}">Hard Rock ${esc(shown)}</i>`;
 }
 
 function manageRockParlay(legs) {

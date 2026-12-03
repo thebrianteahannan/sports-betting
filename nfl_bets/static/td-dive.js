@@ -85,12 +85,21 @@ function tdEditStake(button) {
   input.addEventListener("blur", finish);
 }
 
+function tdMatchLogos(match) {
+  const sides = String(match || "").split(/\s+(?:@|at|vs\.?|v)\s+/i).map((side) => side.trim()).filter(Boolean);
+  if (sides.length !== 2) return "";
+  const logos = sides.map((name) => tdLogoHtml(name));
+  if (logos.some((logo) => !logo)) return "";
+  return `<span class="td-game td-logos">${logos.join("")}</span>`;
+}
+
 function dressTdRow(button) {
   const tab = button.closest(".find-list") && button.closest(".find-list").querySelector(".find-td-picks button.on");
   const short = typeof gameShort === "function" && button.dataset.match ? gameShort(button.dataset.match) : "";
+  const logos = tdMatchLogos(button.dataset.match);
   const best = button.dataset.best === "1";
   const stake = tdStakeShown(tdStakeOf());
-  const sig = `v3|${button.dataset.who || ""}|${button.dataset.odds || ""}|${button.dataset.rec || ""}|${best ? "1" : ""}|${stake}|${(tab && tab.textContent) || ""}|${short}|${button.dataset.match || ""}`;
+  const sig = `v4|${button.dataset.who || ""}|${button.dataset.odds || ""}|${button.dataset.rec || ""}|${best ? "1" : ""}|${stake}|${(tab && tab.textContent) || ""}|${logos ? "1" : "0"}|${short}|${button.dataset.match || ""}`;
   if (button.dataset.dressed === sig && button.classList.contains("td-row")) return;
   const found = button.textContent.match(TD_ROW);
   if (!found && !button.classList.contains("td-row")) return;
@@ -111,8 +120,8 @@ function dressTdRow(button) {
     best && `<span class="td-best" aria-label="Best">Best</span>`,
     button.dataset.rec === "1" && `<span class="td-rec">Recommended</span>`,
   ].filter(Boolean).join("");
-  const game = short || (!short && team) || "";
-  button.innerHTML = `<span class="td-line"><span class="td-main"><span class="td-top"><span class="td-name">${esc(name)}</span>${tags ? `<span class="td-tags">${tags}</span>` : ""}</span>${game ? `<span class="td-game">${esc(game)}</span>` : ""}${kind ? `<span class="td-kind">${esc(kind)}</span>` : ""}</span><span class="td-meta"><span class="td-price"><span class="td-px">${esc(price)}</span><span class="td-pct">${esc(pct)}</span></span>${pay || ""}</span></span>`;
+  const game = logos || (short ? `<span class="td-game">${esc(short)}</span>` : (!short && team ? `<span class="td-game">${esc(team)}</span>` : ""));
+  button.innerHTML = `<span class="td-line"><span class="td-main"><span class="td-top"><span class="td-name">${esc(name)}</span>${tags ? `<span class="td-tags">${tags}</span>` : ""}</span>${game}${kind ? `<span class="td-kind">${esc(kind)}</span>` : ""}</span><span class="td-meta"><span class="td-price"><span class="td-px">${esc(price)}</span><span class="td-pct">${esc(pct)}</span></span>${pay || ""}</span></span>`;
   button.classList.add("td-row");
   button.classList.toggle("find-td-rec", button.dataset.rec === "1");
   button.classList.toggle("find-td-best", best);
@@ -132,6 +141,8 @@ ${row}.find-td-best, #desk.tv-full #desk-glass ${row}.find-td-best { box-shadow:
 ${row}.on, #desk.tv-full #desk-glass ${row}.on { background: rgba(61, 255, 110, 0.1); }
 ${row} .td-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #fff; font-weight: 800; }
 ${row} .td-team, ${row} .td-game, ${row} .td-kind { flex: 0 1 auto; max-width: 28%; overflow: hidden; text-overflow: ellipsis; color: #8b97a3; font-size: 0.82rem; font-weight: 600; }
+${row} .td-game.td-logos { display: inline-flex; align-items: center; gap: 0.2rem; max-width: none; overflow: visible; }
+${row} .td-game .desk-team-logo { width: 18px; height: 18px; margin: 0; object-fit: contain; flex: none; }
 ${row} .td-kind { color: #3dff6e; }
 ${row} .td-best, ${row} .td-rec { flex: none; padding: 0.08rem 0.35rem; border-radius: 999px; font-size: 9px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
 ${row} .td-best { background: #e7c15a; color: #07090e; }
@@ -257,6 +268,8 @@ function tdTeamRefresh(box) {
   [...box.querySelectorAll("button[data-who]")].forEach((button) => {
     const club = tdButtonClub(button, state.clubs, state.people);
     if (club) button.dataset.club = club;
+    delete button.dataset.dressed;
+    dressTdRow(button);
   });
   tdPaintTeams(bar, state);
   if (typeof state.filterRows === "function") state.filterRows();

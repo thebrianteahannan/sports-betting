@@ -21,8 +21,10 @@ function newsLive(item) {
   const at = Date.parse(item && item.published || "");
   if (!Number.isFinite(at)) return false;
   const age = Date.now() - at;
+  if (age < 0) return false;
   const soft = /^(claimed|waived|news|role|snaps|report|workout|weather)$/.test((item && item.status) || "") || /\bthis (?:season|year)\b|\bnot this week\b/i.test(`${(item && item.title) || ""} ${(item && item.line) || ""}`);
-  return age >= 0 && age <= (soft ? 2 : 6) * 3600000;
+  if (age > (soft ? 2 : 6) * 3600000) item.old = true;
+  return true;
 }
 
 function newsWhen(iso) {
@@ -175,7 +177,7 @@ function newsCard(item) {
   block.dataset.sport = item.sport || "";
   block.dataset.key = `${item.player || ""}|${item.match || ""}|${item.published || ""}`;
   block.append(row);
-  const props = item.props || [];
+  const props = item.old ? [] : (item.props || []);
   if (props.length) {
     const tags = document.createElement("p");
     tags.className = "news-tags";

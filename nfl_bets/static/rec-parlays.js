@@ -243,7 +243,7 @@ function recParlayRanked(board) {
     const seen = new Set();
     recParlayPools(all).forEach((pool) => {
       [2, 3, 4, 5].forEach((n) => {
-        const use = n >= 4 && pool.length > 16 ? pool.slice(0, 16) : pool;
+        const use = pool.length > 16 ? pool.slice(0, 16) : pool;
         if (use.length < n) return;
         const found = recParlayWalk(use, n);
         found.rows.slice(0, n === 2 ? 80 : 12).forEach((row) => {
