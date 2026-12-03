@@ -427,6 +427,7 @@
 .manage-board .find-chose i.spot { margin-left: -0.15rem; color: #7f8c99; font-size: 0.72em; font-weight: 500; white-space: nowrap; }
 .manage-board .find-chose i.game { color: #9fb3c8; font-size: 0.72em; font-weight: 700; white-space: nowrap; }
 .manage-board .find-chose i.prop { order: 2; flex: 0 1 auto; min-width: 0; color: #e7c15a; font-weight: 700; }
+.manage-board .find-chose i.px.rock { color: #e7c15a; font-weight: 800; }
 @media (max-width: 800px) {
   #desk.tv-full #desk-glass .manage-card[data-manage-zoom],
   .manage-card[data-manage-zoom] { position: relative; grid-template-columns: auto minmax(0, 1fr) !important; }

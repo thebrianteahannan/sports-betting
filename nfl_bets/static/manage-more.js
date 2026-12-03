@@ -433,6 +433,44 @@ function manageTeamAsk(leg) {
     });
 }
 
+const manageRockPrices = new Map();
+let manageRockTimer = 0;
+let manageRockBatch = [];
+
+function manageRockKey(leg) {
+  return `${(leg && leg.match) || ""}|${(leg && leg.label) || ""}|${(leg && leg.market) || ""}`;
+}
+
+function manageRockSend() {
+  const legs = manageRockBatch.splice(0);
+  const fresh = legs.filter((leg) => !manageRockPrices.has(manageRockKey(leg)));
+  fresh.forEach((leg) => manageRockPrices.set(manageRockKey(leg), null));
+  if (!fresh.length) return;
+  fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ list: "rock", legs: fresh.map((leg) => ({ label: leg.label || "", market: leg.market || "", match: leg.match || "", player: leg.player || "", sport: leg.sport || "" })) }) })
+    .then((res) => (res.ok ? res.json() : {}))
+    .then((data) => {
+      (data.prices || []).forEach((row) => { if (row && row.key) manageRockPrices.set(row.key, row.odds || ""); });
+      if (typeof manageRefresh === "function") manageRefresh();
+    })
+    .catch(() => { fresh.forEach((leg) => manageRockPrices.set(manageRockKey(leg), "")); });
+}
+
+function manageRockBit(leg) {
+  if (!leg || window.memberBook !== "hardrock") return "";
+  const key = manageRockKey(leg);
+  if (!manageRockPrices.has(key)) {
+    manageRockBatch.push(leg);
+    clearTimeout(manageRockTimer);
+    manageRockTimer = setTimeout(manageRockSend, 40);
+  }
+  const odds = Number(manageRockPrices.get(key));
+  if (!Number.isFinite(odds) || !odds) return "";
+  const shown = odds > 0 ? `+${odds}` : String(odds);
+  return `<i class="px rock">Hard Rock ${esc(shown)}</i>`;
+}
+
+window.manageRockBit = manageRockBit;
+
 function manageLegNote(leg) {
   if (manageTeamBet(leg)) manageTeamAsk(leg);
   else if (typeof bankAskCard === "function") bankAskCard(leg);

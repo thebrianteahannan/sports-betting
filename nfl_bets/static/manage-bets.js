@@ -460,6 +460,7 @@ function manageLegLine(leg, legs, own) {
     bits.game && `<i class="game">${esc(bits.game)}</i>`,
     bits.prop && `<i class="prop">${esc(bits.prop)}</i>`,
     bits.odds && `<i class="px">${esc(bits.odds)}</i>`,
+    typeof manageRockBit === "function" ? manageRockBit(leg) : "",
     bits.pct && `<i class="pct">${esc(bits.pct)}</i>`,
     pick && ((typeof scriptGoldenTag === "function" && scriptGoldenTag(pick)) || (pick.tier !== "good" ? `<i class="manage-rec">Recommended</i>` : "")),
     manageSlipPace(leg),

@@ -143,7 +143,7 @@ function need(slot, kickoff, now) {
 
 async function fetchLeague(league) {
   const url = new URL("https://api.sportsgameodds.com/v2/events");
-  const odds = ["passing_touchdowns", "passing_yards", "rushing_yards", "receiving_yards", "receiving_receptions", "points", "rebounds", "assists", "threePointersMade", "shots_onGoal", "goals+assists"].map((stat) => `${stat}-PLAYER_ID-game-ou-over`).join(",");
+  const odds = ["passing_touchdowns", "passing_yards", "rushing_yards", "receiving_yards", "receiving_receptions", "points", "rebounds", "assists", "threePointersMade", "shots_onGoal", "goals+assists"].map((stat) => `${stat}-PLAYER_ID-game-ou-over`).concat(["points-all-game-ou-over", "points-all-game-ou-under"]).join(",");
   url.searchParams.set("apiKey", String(process.env.SPORTSGAMEODDS_API_KEY).trim());
   url.searchParams.set("leagueID", league);
   url.searchParams.set("oddsAvailable", "true");
