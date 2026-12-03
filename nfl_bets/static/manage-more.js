@@ -139,7 +139,7 @@ function manageReveal(row) {
 function manageFilterSay(list, shown) {
   const line = document.createElement("p");
   line.className = "manage-filter-say";
-  const when = { all: "Any day", live: "Live", today: "Today", week: "This week" }[manageWhen] || "Today";
+  const when = { all: "Any day", live: "Live", today: "Upcoming today", week: "This week", slate: "Slate bets" }[manageWhen] || "Upcoming today";
   const kind = { all: "All bets", locked: "Locked", open: "Still building" }[typeof manageFilter === "string" ? manageFilter : "all"] || "All bets";
   const total = (list || []).length;
   const n = (shown || []).length;
@@ -177,7 +177,7 @@ function manageFilters(box) {
   [["all", "All"], ["locked", "Locked"], ["open", "Still Building"]].forEach(([key, label]) => chip(row, label, manageFilter === key, () => { manageFilter = key; }));
   const when = document.createElement("span");
   when.className = "manage-when";
-  [["all", "Any day"], ["live", "Live"], ["today", "Today"], ["week", "This week"]].forEach(([key, label]) => chip(when, label, manageWhen === key, () => { manageWhen = key; if (key === "live") { if (typeof homeLaterLoad === "function") homeLaterLoad(); if (typeof trayLiveLoad === "function") trayLiveLoad(); } }));
+  [["all", "Any day"], ["live", "Live"], ["today", "Upcoming today"], ["week", "This week"]].forEach(([key, label]) => chip(when, label, manageWhen === key, () => { manageWhen = key; if (key === "live") { if (typeof homeLaterLoad === "function") homeLaterLoad(); if (typeof trayLiveLoad === "function") trayLiveLoad(); } }));
   row.append(when);
   fold.append(summary, row);
   box.append(fold);

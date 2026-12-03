@@ -314,9 +314,10 @@ if (typeof manageWhenOk === "function") {
 if (typeof manageFilters === "function") {
   const manageFiltersBase = manageFilters;
   manageFilters = function (box) {
+    if (window.memberBank !== true && typeof manageWhen !== "undefined" && manageWhen === "slate") manageWhen = "today";
     manageFiltersBase(box);
     const when = box.querySelector(".manage-when");
-    if (!when || when.querySelector("[data-slate]")) return;
+    if (window.memberBank !== true || !when || when.querySelector("[data-slate]")) return;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.slate = "1";
