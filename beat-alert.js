@@ -129,7 +129,7 @@ function say(row, own, mates, ml, spread, total) {
   if (!bits.length) return "";
   const when = clock(row.published);
   const who = row.voice ? `${row.voice}${when ? `, ${when}` : ""}: ` : (row.source && !/google news/i.test(row.source) ? `${String(row.source).split(" - ")[0]}${when ? `, ${when}` : ""}: ` : "");
-  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : row.status === "claimed" ? "was claimed off waivers" : row.status === "waived" ? "is being waived" : row.status === "offreport" ? "is off the injury report" : row.status === "report" ? "is on the injury report" : row.status === "snaps" ? "is on a count" : "";
+  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : row.status === "workout" ? "is working out" : row.status === "claimed" ? "was claimed off waivers" : row.status === "waived" ? "is being waived" : row.status === "offreport" ? "is off the injury report" : row.status === "report" ? "is on the injury report" : row.status === "snaps" ? "is on a count" : "";
   if (!verb) {
     if (!bits.length || !row.title) return "";
     return `${who}${row.title} ${bits.join(" ")}`;
@@ -335,6 +335,7 @@ function betNames(book, player) {
 }
 function story(row, book, people, also) {
   if (row && row.status === "waived" && /\bclaim(?:s|ed|ing)?\b[^.]{0,48}\bwaivers?\b/i.test(row.title || "")) row.status = "claimed";
+  if (row && /\b(?:works|working|worked) out\b/i.test(row.title || "")) { row.status = "workout"; row.player = String(row.player || "").replace(/\s+works$/i, ""); }
   const hit = book ? one(row, book, people) : null;
   const club = row.nick || lastName(row.team);
   const job = jobOf(hit && hit.pos, row.sport);

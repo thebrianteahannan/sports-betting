@@ -400,7 +400,12 @@
 .manage-board .manage-price-chart { flex: 1 0 100%; min-width: 0; margin: 0.2rem 0 0.15rem; }
 .manage-card > .manage-legs > .manage-price-chart { order: 6; }
 .manage-board .manage-bet-price .pct { min-width: 3.4em; color: #c9d4dd; font-size: 0.88em; }
-.manage-board .manage-bet-price .pay { color: #3dff6e; }
+.manage-board .manage-bet-price .pay, .manage-slip-head .pay { position: relative; color: #3dff6e; }
+#desk.tv-full #desk-glass .manage-board button.manage-stake, .manage-board button.manage-stake, .manage-slip-head button.manage-stake { display: inline; width: auto; height: auto; min-height: 0; margin: 0; padding: 0 0.05rem; border: 0; border-bottom: 1px dashed #3dff6e; border-radius: 0; background: transparent; box-shadow: none; color: #3dff6e; font: inherit; font-size: inherit; font-weight: 800; letter-spacing: 0; line-height: inherit; text-transform: none; cursor: pointer; }
+.manage-stake-menu { position: absolute; z-index: 8; left: 0; top: calc(100% + 0.35rem); display: flex; flex-wrap: wrap; gap: 0.35rem; width: max-content; max-width: min(18rem, 78vw); padding: 0.45rem; border: 1px solid #3dff6e; border-radius: 12px; background: #07131a; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
+#desk.tv-full #desk-glass .manage-stake-menu button, .manage-stake-menu button { width: auto; min-height: 0; margin: 0; padding: 0.28rem 0.55rem; border: 1px solid #245c38; border-radius: 999px; background: transparent; color: #f4fff6; font: 800 13px Outfit, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.manage-stake-menu button.on, .manage-stake-menu button:hover { border-color: #3dff6e; color: #3dff6e; }
+#desk.tv-full #desk-glass .manage-stake-menu input, .manage-stake-menu input { width: 4.6rem; height: auto; min-height: 0; margin: 0; padding: 0.2rem 0.45rem; border: 1px solid #3dff6e; border-radius: 999px; background: #04140c; color: #f4fff6; font: 800 13px Outfit, sans-serif; }
 .manage-board .find-chose { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; min-width: 0; padding: 0.2rem 0; }
 .manage-board .manage-leg-note { display: none; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; margin: 0.1rem 0 0.35rem; min-width: 0; }
 .manage-board .find-chose > .manage-tags,

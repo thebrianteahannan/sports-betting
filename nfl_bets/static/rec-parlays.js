@@ -365,8 +365,8 @@ function recParlayCard(board, row) {
   const styleShown = stylePct != null ? stylePct : (row.ours > 0 ? Math.round(row.ours * 100) : null);
   const styleHit = styleShown == null ? "" : `<i class="style-hit" title="The hit rate filter uses this.">Hit ${styleShown}%</i>`;
   const price = Number.isFinite(row.price) ? (row.price > 0 ? `+${row.price}` : String(row.price)) : "";
-  const need = `${(row.need * 100).toFixed(1)}%`;
-  const ours = `${(row.ours * 100).toFixed(1)}%`;
+  const need = Number(row.need) > 0 ? `${(row.need * 100).toFixed(1)}%` : "";
+  const ours = Number(row.ours) > 0 ? `${(row.ours * 100).toFixed(1)}%` : "";
   const cash = (row.score || row.record) && typeof findCash === "function" ? findCash(row.price) : "";
   const games = row.legs.map((leg) => String(leg.pick.match || ""));
   const named = [...new Set(games.filter(Boolean))];
@@ -380,8 +380,7 @@ function recParlayCard(board, row) {
   if (game) head.append(Object.assign(document.createElement("b"), { textContent: game }));
   const pay = document.createElement("p");
   pay.className = "rec-parlay-pay";
-  if (row.record) pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}`;
-  else if (row.place !== "known") pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${row.score ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${row.score ? `<i class="hit">We have it at ${ours}</i>` : ""}`;
+  pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${need ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${ours ? `<i class="hit">We have it at ${ours}</i>` : ""}`;
   const why = document.createElement("p");
   why.className = "rec-parlay-why";
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";

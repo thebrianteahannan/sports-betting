@@ -144,6 +144,58 @@ function manageMoney(n) {
   return typeof saveMoneySaid === "function" ? saveMoneySaid(n) : String(Math.round((Number(n) || 0) * 100) / 100);
 }
 
+function manageStakePay(row, stake, cash) {
+  return `<button type="button" class="manage-stake" data-id="${esc(row.id)}">$${esc(manageMoney(stake))}</button> profits ${esc(cash)}`;
+}
+
+function manageStakeApply(id, amount, menu) {
+  const stake = Number.isFinite(amount) && amount > 0 ? Math.round(Math.min(amount, 100000) * 100) / 100 : 5;
+  if (typeof savePatch === "function") savePatch(id, { stake, stakeTyped: true });
+  if (id === window.parlayOpenId && typeof parlayStakeSet === "function") parlayStakeSet(stake, true);
+  if (menu) menu.remove();
+  manageRefresh();
+  if (typeof paintParlay === "function") paintParlay();
+}
+
+function manageStakeMenu(button) {
+  const open = document.querySelector(".manage-stake-menu");
+  if (open) open.remove();
+  if (open && open.dataset.for === button.dataset.id) return;
+  const menu = document.createElement("div");
+  menu.className = "manage-stake-menu";
+  menu.dataset.for = button.dataset.id;
+  menu.addEventListener("click", (event) => event.stopPropagation());
+  const now = button.textContent.replace(/[^0-9.]/g, "");
+  [1, 2, 5, 10, 20, 25, 50, 100].forEach((amount) => {
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.textContent = `$${amount}`;
+    if (now === String(amount)) pick.className = "on";
+    pick.addEventListener("click", () => manageStakeApply(button.dataset.id, amount, menu));
+    menu.append(pick);
+  });
+  const custom = document.createElement("input");
+  custom.type = "number";
+  custom.min = "1";
+  custom.step = "1";
+  custom.placeholder = "Other";
+  custom.setAttribute("aria-label", "Other amount");
+  custom.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    manageStakeApply(button.dataset.id, Number(custom.value), menu);
+  });
+  menu.append(custom);
+  const pay = button.closest("i.pay") || button.parentElement;
+  pay.append(menu);
+  const close = (event) => {
+    if (menu.contains(event.target) || event.target === button) return;
+    menu.remove();
+    document.removeEventListener("click", close, true);
+  };
+  setTimeout(() => document.addEventListener("click", close, true), 0);
+}
+
 function manageKick(row) {
   const kicks = (row.legs || []).map((leg) => leg.kickoff).filter(Boolean).sort();
   if (!kicks.length) return "";
@@ -470,7 +522,7 @@ function manageFold(legs, odds, pct, pay) {
   top.className = "manage-fold-line";
   const price = document.createElement("span");
   price.className = "manage-bet-price";
-  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${esc(pay)}</i>`].filter(Boolean).join("");
+  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`].filter(Boolean).join("");
   if (typeof manageOddsBind === "function") manageOddsBind(price.querySelector(".px"), legs, top);
   top.append(price);
   const legsLine = document.createElement("div");
@@ -506,7 +558,7 @@ function manageSlip(row) {
   head.innerHTML = [
     odds && `<i class="px">${esc(odds)}</i>`,
     pct && `<i class="pct">${esc(pct)}</i>`,
-    cash && `<i class="pay">$${esc(manageMoney(stake))} profits ${esc(cash)}</i>`,
+    cash && `<i class="pay">${manageStakePay(row, stake, cash)}</i>`,
     games.map((game) => `<i class="gm">${esc(game)}</i>`).join(""),
     manageSlipLive(legs),
     manageSlipRec(legs),
@@ -530,13 +582,13 @@ function manageCard(row, n) {
   const oddsNum = manageParseOdds(odds);
   const pct = oddsNum != null && typeof findPct === "function" ? findPct(oddsNum) : "";
   const cash = oddsNum != null && typeof findCash === "function" ? findCash(oddsNum, stake) : "";
-  const pay = cash ? `$${manageMoney(stake)} profits ${cash}` : "";
+  const pay = cash ? manageStakePay(row, stake, cash) : "";
   const legsBox = document.createElement("div");
   legsBox.className = "manage-legs";
   if (odds || pct || pay) {
     const head = document.createElement("p");
     head.className = "manage-bet-price";
-    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${esc(pay)}</i>`].filter(Boolean).join("");
+    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`].filter(Boolean).join("");
     if (typeof manageOddsBind === "function") manageOddsBind(head.querySelector(".px"), legs, head);
     legsBox.append(head);
   }
@@ -600,7 +652,7 @@ function manageCard(row, n) {
     else manageRefresh();
   });
   card.addEventListener("click", (event) => {
-    if (event.target.closest("button, a, input, form, .manage-who, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add")) return;
+    if (event.target.closest("button, a, input, form, .manage-who, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add, .manage-stake-menu")) return;
     if (window.manageCombining && !row.locked && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
     openBet();
   });
@@ -614,6 +666,14 @@ function manageCard(row, n) {
   return card;
 }
 
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button.manage-stake");
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  manageStakeMenu(button);
+});
 
 function manageFill(board) {
   const page = board.closest(".find-board");

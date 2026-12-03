@@ -120,8 +120,21 @@ function priceTrendWhen(clock) {
 
 function priceTrendWhere(clock) {
   const text = priceTrendWhen(clock);
-  if (!text || /^(in |early )/i.test(text)) return text;
+  if (!text || /^(in |early |the )/i.test(text)) return text;
   return `in the ${text}`;
+}
+
+function priceTrendHours(leg) {
+  const at = Date.parse(leg && leg.kickoff);
+  if (!Number.isFinite(at)) return null;
+  return (at - Date.now()) / 3600000;
+}
+
+function priceTrendGone(leg, clock) {
+  const span = [["in the last hour", 0], ["1 to 3 hours out", 1], ["3 to 6 hours out", 3], ["6 to 12 hours out", 6], ["the day before", 12], ["two days out", 24], ["early in the week", 48]].find((row) => row[0] === String(clock && clock.when || ""));
+  if (!span) return false;
+  const hours = priceTrendHours(leg);
+  return hours != null && hours < span[1];
 }
 
 function priceTrendKey(clock) {
@@ -311,7 +324,7 @@ function priceTrendCall(leg, data) {
     return { kind: "now", say: why ? `Lock it in now. ${why}` : "Lock it in now. This price has not moved." };
   }
   const clocks = (data.dive && data.dive.clocks) || [];
-  const wait = clocks.filter((row) => !row.faded && row.way === "longer" && priceTrendClockIs(leg, row)).sort((a, b) => Math.abs(b.points) - Math.abs(a.points))[0];
+  const wait = clocks.filter((row) => !row.faded && row.way === "longer" && priceTrendClockIs(leg, row) && !priceTrendGone(leg, row)).sort((a, b) => Math.abs(b.points) - Math.abs(a.points))[0];
   if (!wait) return null;
   return { kind: "wait", say: `Wait to lock it in. ${priceTrendWhy(wait).replace(/\s*Wait\.$/, "")}` };
 }
