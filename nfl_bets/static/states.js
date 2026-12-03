@@ -62,13 +62,15 @@ function fillBookChecks(node) {
   if (!node) return;
   const picked = new Set(memberBooks());
   const open = booksHere();
-  node.replaceChildren(...open.map((book) => {
+  const admin = !!(window.memberAdmin || (window.state && window.state.admin));
+  const openIds = new Set(open.map((book) => book.id));
+  node.replaceChildren(...(admin ? BOOKS : open).map((book) => {
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = book.id;
     box.checked = picked.has(book.id);
-    label.append(box, document.createTextNode(book.name));
+    label.append(box, document.createTextNode(admin && !openIds.has(book.id) ? `${book.name} (not available in your state)` : book.name));
     return label;
   }));
 }

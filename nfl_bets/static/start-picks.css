@@ -443,22 +443,31 @@ i.bet-kind.k-news { color: #e7c15a; background: transparent; border-color: #e7c1
 .news-tags .k-news, #desk.tv-full #desk-glass .news-tags .k-news { width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 0.45rem !important; border: 1px solid #e7c15a !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #e7c15a !important; font-family: Outfit, system-ui, sans-serif !important; font-size: 0.66rem !important; font-weight: 800 !important; letter-spacing: 0.03em !important; line-height: 1.5 !important; text-transform: uppercase !important; white-space: nowrap; cursor: pointer; }
 .news-row, #desk.tv-full #desk-glass .news-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; height: auto !important; min-height: 0 !important; margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #f4f7fb; font-family: Outfit, system-ui, sans-serif !important; font-size: 14px !important; font-weight: 700 !important; letter-spacing: 0 !important; line-height: 1.35 !important; text-align: left; text-transform: none !important; white-space: normal; cursor: pointer; }
 .news-row b, .news-row span, .news-row i, .news-row .news-read { display: block; font-style: normal; letter-spacing: 0; text-transform: none; }
-.news-row:not(.open) > :is(span, i):not(.news-head), .news-row:not(.open) .news-read, .news-row:not(.open) .news-sky { display: none; }
-.news-sky { display: flex; flex-direction: column; gap: 0.45rem; width: 100%; margin-top: 0.35rem; }
+.news-row:not(.open) > :is(span, i):not(.news-head), .news-row:not(.open) .news-read { display: none; }
+.news-item:not(:has(.news-row.open)) > .news-sky { display: none; }
+.news-item.news-old:has(> .news-sky) { opacity: 1; }
+.news-item.news-old:has(> .news-sky) > :not(.news-sky) { opacity: 0.55; }
+.news-sky { display: flex; flex-direction: column; gap: 0.45rem; width: 100%; margin-top: 0.55rem; }
 .news-sky p { margin: 0; color: #f4f7fb; font-size: 14px; font-weight: 700; line-height: 1.35; }
 .news-sky .news-sky-place { color: #ffc56b; }
 .news-sky .news-sky-source { color: #9fb3c8; font-size: 12px; font-weight: 650; }
-.news-sky-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.news-sky-chart { min-width: 0; }
-.news-sky-chart b { display: block; margin-bottom: 0.2rem; color: #d5deea; font-size: 12px; font-weight: 800; }
-.news-sky svg { width: 100%; height: auto; display: block; }
-@media (max-width: 700px) { .news-sky-charts { grid-template-columns: 1fr; } }
+.news-sky-periods, .news-sky-hours { display: flex; gap: 0.4rem; width: 100%; overflow-x: auto; padding-bottom: 0.15rem; }
+.news-sky-period, .news-sky-hour { flex: none; display: flex; flex-direction: column; gap: 0.12rem; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; background: rgba(4, 16, 24, 0.65); }
+.news-sky-period { width: 9.5rem; padding: 0.4rem 0.45rem; }
+.news-sky-hour { width: 4.6rem; padding: 0.35rem 0.25rem; text-align: center; }
+.news-sky-period b, .news-sky-hour b { color: #d5deea; font-size: 12px; font-weight: 800; }
+.news-sky-period span, .news-sky-hour span, .news-sky-period i { color: #f4f7fb; font-size: 12px; font-style: normal; font-weight: 700; line-height: 1.25; }
+.news-sky-period.is-snow, .news-sky-hour.is-snow { background: rgba(126, 200, 255, 0.18); border-color: rgba(126, 200, 255, 0.55); }
+.news-sky-period.is-rain, .news-sky-hour.is-rain { background: rgba(90, 150, 255, 0.16); border-color: rgba(90, 150, 255, 0.5); }
+.news-sky-hour.is-chance { background: rgba(255, 197, 107, 0.1); border-color: rgba(255, 197, 107, 0.45); }
+.news-sky-hour.is-kick { border-color: #ffc56b; box-shadow: inset 0 0 0 1px #ffc56b; }
 .news-row .news-head { display: flex; align-items: center; gap: 0.65rem; width: 100%; }
 .news-head b { flex: 1; min-width: 0; }
 .news-time, #desk.tv-full #desk-glass .news-time { display: inline-flex !important; flex: none; align-items: center; width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; color: #e7c15a !important; font-size: 12px !important; font-weight: 800 !important; line-height: 1.3 !important; letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap; }
 .news-who, #desk.tv-full #desk-glass .news-who { display: inline !important; width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: inherit !important; font: inherit !important; letter-spacing: 0 !important; text-transform: none !important; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .news-fold, #desk.tv-full #desk-glass .news-fold { display: inline-flex !important; flex: none; align-items: center; width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.12rem 0.5rem !important; border: 1px solid #ffc56b !important; border-radius: 999px !important; background: transparent !important; color: #ffc56b !important; font-size: 12px !important; font-weight: 800 !important; line-height: 1.3 !important; letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap; }
-.news-row .news-old-mark { display: inline-flex; flex: none; align-items: center; padding: 0.1rem 0.45rem; border: 1px solid rgba(159, 179, 200, 0.55); border-radius: 999px; color: #9fb3c8; font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.news-row .news-old-mark, .news-row .news-watch { display: inline-flex; flex: none; align-items: center; padding: 0.1rem 0.45rem; border: 1px solid rgba(159, 179, 200, 0.55); border-radius: 999px; color: #9fb3c8; font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.news-row .news-watch { border-color: rgba(255, 197, 107, 0.75); color: #ffc56b; }
 .news-item.news-old { opacity: 0.55; border-color: rgba(159, 179, 200, 0.35); }
 .news-item.news-old .news-time, .news-item.news-old .news-fold { color: #9fb3c8 !important; border-color: rgba(159, 179, 200, 0.55) !important; }
 .news-ticker-item.news-old { opacity: 0.4; }

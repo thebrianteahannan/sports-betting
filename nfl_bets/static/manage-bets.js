@@ -479,7 +479,7 @@ function manageLegLogo(leg, who) {
   return "";
 }
 
-function manageLegLine(leg, legs, own) {
+function manageLegLine(leg, legs, own, stake) {
   const bits = manageLegRead(leg);
   const pick = managePickOf(leg);
   const spot = manageSpot(bits.who);
@@ -492,7 +492,7 @@ function manageLegLine(leg, legs, own) {
     bits.game && `<i class="game">${esc(bits.game)}</i>`,
     bits.prop && `<i class="prop">${esc(bits.prop)}</i>`,
     bits.odds && `<i class="px">${esc(bits.odds)}</i>`,
-    typeof manageRockBit === "function" ? manageRockBit(leg) : "",
+    typeof manageRockBit === "function" ? manageRockBit(leg, stake) : "",
     bits.pct && `<i class="pct">${esc(bits.pct)}</i>`,
     pick && ((typeof scriptGoldenTag === "function" && scriptGoldenTag(pick)) || (pick.tier !== "good" ? `<i class="manage-rec">Recommended</i>` : "")),
     manageSlipPace(leg),
@@ -548,19 +548,19 @@ function manageStrategyLine(row) {
   return line;
 }
 
-function manageFold(legs, odds, pct, pay) {
+function manageFold(legs, odds, pct, pay, stake) {
   const fold = document.createElement("div");
   fold.className = "manage-fold";
   const top = document.createElement("div");
   top.className = "manage-fold-line";
   const price = document.createElement("span");
   price.className = "manage-bet-price";
-  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs) : ""].filter(Boolean).join("");
+  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
   if (typeof manageOddsBind === "function") manageOddsBind(price.querySelector(".px"), legs, top);
   top.append(price);
   const legsLine = document.createElement("div");
   legsLine.className = "manage-fold-legs";
-  legs.forEach((leg) => legsLine.append(manageLegLine(leg, legs)));
+  legs.forEach((leg) => legsLine.append(manageLegLine(leg, legs, false, stake)));
   if (typeof manageAddLeg === "function") manageAddLeg(legsLine);
   fold.append(top, legsLine);
   return fold;
@@ -592,13 +592,13 @@ function manageSlip(row) {
     odds && `<i class="px">${esc(odds)}</i>`,
     pct && `<i class="pct">${esc(pct)}</i>`,
     cash && `<i class="pay">${manageStakePay(row, stake, cash)}</i>`,
-    typeof manageRockParlay === "function" ? manageRockParlay(legs) : "",
+    typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : "",
     games.map((game) => `<i class="gm">${esc(game)}</i>`).join(""),
     manageSlipLive(legs),
     manageSlipRec(legs),
   ].filter(Boolean).join("");
   slip.append(head);
-  legs.forEach((leg) => slip.append(manageLegLine(leg, legs)));
+  legs.forEach((leg) => slip.append(manageLegLine(leg, legs, false, stake)));
   if (typeof manageAddLeg === "function") manageAddLeg(slip);
   return slip;
 }
@@ -622,14 +622,14 @@ function manageCard(row, n) {
   if (odds || pct || pay) {
     const head = document.createElement("p");
     head.className = "manage-bet-price";
-    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs) : ""].filter(Boolean).join("");
+    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
     if (typeof manageOddsBind === "function") manageOddsBind(head.querySelector(".px"), legs, head);
     legsBox.append(head);
   }
-  legs.forEach((leg) => legsBox.append(manageLegLine(leg, legs, legs.length > 1)));
+  legs.forEach((leg) => legsBox.append(manageLegLine(leg, legs, legs.length > 1, stake)));
   if (typeof manageAddLeg === "function") manageAddLeg(legsBox);
   if (legs.length < 2) legsBox.append(manageTags(legs));
-  const fold = legs.length > 1 ? manageFold(legs, odds, pct, pay) : null;
+  const fold = legs.length > 1 ? manageFold(legs, odds, pct, pay, stake) : null;
   const open = document.createElement("button");
   open.type = "button";
   open.className = "manage-open";

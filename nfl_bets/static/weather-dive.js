@@ -1,4 +1,4 @@
-/** Stadium forecast for a weather note: wind and precipitation at the address, then what that weather has done to games. */
+/** Stadium weather watch: the National Weather Service forecast at the address, and when that snow or rain is a total. */
 
 const WEATHER_YARD = {
   "Buffalo Bills": ["Highmark Stadium", "1 Bills Dr, Orchard Park, NY 14127", 42.7738, -78.787, "America/New_York"],
@@ -42,8 +42,15 @@ const WEATHER_ROOF = {
   "Detroit Lions": ["Ford Field", "2000 Brush St, Detroit, MI 48226", "The roof is closed."],
   "New Orleans Saints": ["Caesars Superdome", "1500 Sugar Bowl Dr, New Orleans, LA 70112", "The roof is closed."],
 };
-
+const WEATHER_DIR = { N: "north", NNE: "north-northeast", NE: "northeast", ENE: "east-northeast", E: "east", ESE: "east-southeast", SE: "southeast", SSE: "south-southeast", S: "south", SSW: "south-southwest", SW: "southwest", WSW: "west-southwest", W: "west", WNW: "west-northwest", NW: "northwest", NNW: "north-northwest" };
 const weatherDiveCache = new Map();
+
+function weatherEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
 
 function weatherHome(match) {
   const sides = String(match || "").split(/\s+@\s+/);
@@ -64,7 +71,6 @@ function weatherKick(match) {
 }
 
 function weatherStamp(iso, tz) {
-  if (!iso) return "";
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((part) => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
@@ -74,134 +80,249 @@ function weatherWeekday(stamp) {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-function weatherHour(hourly, kick, tz) {
-  const times = (hourly && hourly.time) || [];
-  if (!times.length) return -1;
-  const want = kick ? weatherStamp(kick, tz).slice(0, 13) : "";
-  if (want.length === 13) {
-    const exact = times.findIndex((stamp) => stamp.slice(0, 13) === want);
-    if (exact >= 0) return exact;
+function weatherFace(iso, tz, withDay) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", hour12: true }).formatToParts(new Date(iso)).map((part) => [part.type, part.value]));
+  const hour = `${parts.hour}${(parts.dayPeriod || "").toLowerCase().startsWith("p") ? "p" : "a"}`;
+  return withDay ? `${parts.weekday} ${hour}` : hour;
+}
+
+function weatherSince(ms) {
+  return `${new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET`;
+}
+
+function weatherStore() {
+  try { return JSON.parse(localStorage.getItem("sky-watch") || "{}"); } catch (e) { return {}; }
+}
+
+function weatherKeep(match, snap) {
+  const bag = weatherStore();
+  const row = bag[match] || { since: Date.now() };
+  if (snap) {
+    if (!row.first) row.first = snap;
+    row.last = snap;
   }
-  const today = weatherStamp(new Date().toISOString(), tz);
-  return times.findIndex((stamp) => weatherWeekday(stamp) === 0 && stamp.slice(11, 13) === "13" && stamp >= today);
+  bag[match] = row;
+  const keys = Object.keys(bag);
+  while (keys.length > 24) delete bag[keys.shift()];
+  try { localStorage.setItem("sky-watch", JSON.stringify(bag)); } catch (e) {}
+  return row;
 }
 
-function weatherCompass(deg) {
-  const names = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-  const n = Number(deg);
-  if (!Number.isFinite(n)) return "";
-  return names[Math.round(n / 45) % 8];
+function weatherKind(text) {
+  const line = String(text || "");
+  if (/snow|flurr|sleet|wintry|blizzard/i.test(line)) return "snow";
+  if (/rain|drizzle|shower/i.test(line)) return "rain";
+  return "";
 }
 
-function weatherCodeSnow(code) {
-  const n = Number(code);
-  return (n >= 71 && n <= 77) || n === 85 || n === 86;
+function weatherMph(speed) {
+  const nums = String(speed || "").match(/\d+/g);
+  return nums ? Math.max(...nums.map(Number)) : 0;
 }
 
-function weatherCodeRain(code) {
-  const n = Number(code);
-  return (n >= 51 && n <= 67) || (n >= 80 && n <= 82) || n >= 95;
+function weatherPop(period) {
+  const value = period && period.probabilityOfPrecipitation && period.probabilityOfPrecipitation.value;
+  return Number.isFinite(value) ? value : null;
 }
 
-function weatherPast(read) {
+function weatherWord(kind, pop) {
+  if (kind === "snow" && pop >= 60) return "Snow";
+  if (kind === "rain" && pop >= 60) return "Rain";
+  if (kind && pop >= 20) return "Chance";
+  if (kind) return "Slight";
+  return "Dry";
+}
+
+function weatherRow(period) {
+  const pop = weatherPop(period);
+  const kind = weatherKind(period.shortForecast);
+  const bucket = kind === "snow" && pop >= 60 ? "snow" : kind === "rain" && pop >= 60 ? "rain" : kind && pop >= 20 ? "chance" : "";
+  return { start: Date.parse(period.startTime), temp: Math.round(Number(period.temperature) || 0), pop, kind, bucket, word: weatherWord(kind, pop), wind: `${period.windDirection || ""} ${period.windSpeed || ""}`.trim(), mph: weatherMph(period.windSpeed), dir: WEATHER_DIR[period.windDirection] || "", short: period.shortForecast || "" };
+}
+
+function weatherRuns(hours) {
+  const runs = [];
+  let run = null;
+  const close = () => { if (run) runs.push(run); run = null; };
+  hours.forEach((hour) => {
+    if (!hour.bucket) { close(); return; }
+    if (!run || hour.bucket !== run.bucket || hour.start - run.end > 2 * 3600000) {
+      close();
+      run = { bucket: hour.bucket, start: hour.start, end: hour.start, pop: hour.pop || 0 };
+      return;
+    }
+    run.end = hour.start;
+    run.pop = Math.max(run.pop, hour.pop || 0);
+  });
+  close();
+  return runs;
+}
+
+function weatherRange(start, end, tz) {
+  const hours = Math.max(1, Math.round((end - start) / 3600000) + 1);
+  return `${weatherFace(new Date(start).toISOString(), tz, true)} to ${weatherFace(new Date(end).toISOString(), tz, true)}, ${hours} hours`;
+}
+
+function weatherLong(runs, kick, tz) {
+  const covers = (run) => run.start <= kick && run.end + 3600000 > kick;
+  const on = runs.find((run) => covers(run) && run.bucket !== "chance");
+  const chance = runs.find((run) => covers(run) && run.bucket === "chance");
+  const lead = runs.filter((run) => run.bucket === "snow" && run.end < kick).sort((a, b) => b.end - a.end)[0];
+  const bits = [];
+  if (lead && !on) bits.push(`Snow runs ${weatherRange(lead.start, lead.end, tz)}, peak chance ${lead.pop}%.`);
+  if (on) bits.push(`${on.bucket === "snow" ? "Snow" : "Rain"} covers the kickoff hour, ${weatherRange(on.start, on.end, tz)}.`);
+  if (chance && !on) bits.push(`The kickoff hour sits in a chance, ${weatherRange(chance.start, chance.end, tz)}, peak ${chance.pop}%.`);
+  if (!bits.length) bits.push("No snow or rain hour sits on kickoff in this forecast.");
+  return bits.join(" ");
+}
+
+function weatherWatchLine(row) {
+  const since = weatherSince(row.since);
+  if (!row.last) return `Watching since ${since}.`;
+  if (row.first && row.first.line !== row.last.line) return `Watching since ${since}. It changed. First read was ${row.first.line}. Now it is ${row.last.line}.`;
+  return `Watching since ${since}. Kickoff hour: ${row.last.line}.`;
+}
+
+function weatherPlan(o) {
   const lines = [];
-  const wind = read.wind;
-  if (wind >= 20) lines.push("Wind at 20 mph or more. Outdoor games since 2006 in that wind scored 36.2 points, about 9 fewer than a calm day. That is 40 games. The winning margin did not move, so the points come off the total.");
-  else if (wind >= 15) lines.push("Wind in the 15 to 20 mph band. Outdoor games since 2006 scored 41.1 points, 4.0 fewer than calm games under 5 mph, across 182 games. The winning margin stayed about 11 points, so this hits the total, not the spread. From 2020 to 2025, wind at 15 to 19 mph went under the closing total 55% of the time, 42 of 76 games. The book already posts a lower total in that wind.");
-  else if (wind >= 10) lines.push("Wind in the 10 to 15 mph band. Outdoor games since 2006 scored 42.1 points, 2.6 fewer than calm games, across 702 games. The margin did not change. From 2020 to 2025 that wind went under the closing total 59% of the time, 129 of 219 games.");
-  else lines.push("Wind under 10 mph. Since 2006 that air scores like a calm day, about 45 points. Wind is not taking points off this total.");
-  if (read.snow) lines.push(wind >= 15 ? "Snow is on this forecast, with that wind. Snow alone, since 2000, scored 43.3 against a closing total of 41.3 and went under only 45% of the time, 140 games. The number is usually already cut. Snow with wind at 15 mph or more went under 63% of the time, and that is 32 games." : "Snow is on this forecast. Since 2000, snow games scored 43.3 against a closing total of 41.3 and went under 45% of the time, 140 games. The total is usually already lower before kickoff.");
-  else if (read.wet) lines.push("Rain is on this forecast. A tenth of an inch or more went under the closing total 64% of the time from 2020 to 2025, 35 of 55 games, about 3.4 points under the number. A quarter inch or more went under 68% of the time since 2000, 64 games.");
-  else if (read.pop >= 30) lines.push("Precipitation is a live chance, not a washout yet. The under rate jumps once the rain reaches a tenth of an inch. That band went under 64% of the time.");
-  if (read.temp <= 32 && wind >= 15) lines.push("Freezing air with wind at 15 mph or more scored 38.5 against a line of 39.3, under 53% of the time, 61 games.");
+  const wind = o.mph >= 20 ? "Wind at 20 mph or more. Outdoor games since 2006 in that wind scored 36.2 points, about 9 fewer than a calm day, across 40 games. The winning margin did not move, so the points come off the total." : o.mph >= 15 ? "Wind in the 15 to 20 mph band. Outdoor games since 2006 scored 4.0 fewer points than calm games, across 182 games. The margin stayed about 11 points, so this hits the total. From 2020 to 2025 that wind went under the closing total 55% of the time, 42 of 76 games." : o.mph >= 10 ? "Wind in the 10 to 15 mph band. Outdoor games since 2006 scored 2.6 fewer points than calm games, across 702 games. From 2020 to 2025 that wind went under the closing total 59% of the time, 129 of 219 games." : `Wind at kickoff is ${o.mph} mph${o.dir ? ` out of the ${o.dir}` : ""}. Wind is not taking points off this total.`;
+  lines.push(wind);
+  const cut = "After the cut, snow games have gone under 45% of the time, 140 games, because the number is already lower.";
+  const bet = "bet the under before they cut it.";
+  const Bet = "Bet the under before they cut it.";
+  const held = o.still ? "The total is still the price from before the note." : "Watch the total against the price from before the note.";
+  const price = "The price this moves is the total.";
+  if (o.moved) lines.push(`The total already moved off the price from before the note. That is the book's cut. ${o.locked || o.chance ? cut : "The move is the weather bet."} ${price}`);
+  else if (o.locked && o.hoursOut > 30) lines.push(`Snow is on the kickoff hour, ${o.pop}%. ${held} ${price} Books cut a snow total the day before kickoff, once this hour locks in, not when the headline runs. Leave it today. The day before, if this hour still says snow and the total is still this number, ${bet} ${cut}`);
+  else if (o.locked) lines.push(`Snow is on the kickoff hour, ${o.pop}%. ${held} ${price} ${Bet} ${cut}`);
+  else if (o.chance) lines.push(`The kickoff hour is a ${o.pop}% chance of snow, not a lock. ${price} ${held} Books cut a snow total the day before, once this hour locks in, not when the headline runs. Leave it today. The day before, if this hour still says snow and the total is still this number, ${bet} ${cut} If this hour is dry by then, leave the total. Snow that finishes before the game is not that under.`);
+  else if (o.kind === "rain" && o.pop >= 60) lines.push(`Rain is on the kickoff hour, ${o.pop}%. ${price} A tenth of an inch or more went under the closing total 64% of the time, 35 of 55 games. A quarter inch or more went under 68% of the time, 64 games. ${o.hoursOut > 30 ? `Leave it until the day before. If this hour still says rain and the total is still the pre-note number, ${bet}` : Bet}`);
+  else if (o.kind === "rain") lines.push(`The kickoff hour is a ${o.pop}% chance of rain. ${price} The under rate is the tenth-of-an-inch band, 64% under, 35 of 55 games, and that band is not on this hour yet. Leave the total until the day before shows that rain.`);
+  else lines.push(`The kickoff hour is dry. ${price} This note is not a bet today. The day before, if snow or a tenth of an inch of rain is on this hour and the total is still the pre-note number, ${bet}`);
+  lines.push(o.hoursOut > 36 ? "It is more than a day and a half out. The storm can sit on this address and still miss the kickoff hour. The day before the game is when that hour holds. The morning of the game, the start time can still shift by an hour. That is when the book moves the total." : o.hoursOut > 12 ? "This is the day-before window. The kickoff hour is the read, and the book is in the hours when it cuts the total." : "This is inside the last half day. The kickoff hour is as set as it gets before the radar.");
   return lines;
 }
 
-function weatherBars(hours, pick, max, color) {
-  const w = 320;
-  const h = 78;
-  const n = hours.length || 1;
-  const gap = 8;
-  const bw = (w - gap * (n + 1)) / n;
-  const bars = hours.map((hour, index) => {
-    const value = Number(hour[pick]) || 0;
-    const bh = Math.max(2, Math.round((value / max) * 52));
-    const x = gap + index * (bw + gap);
-    const y = 58 - bh;
-    return `<rect x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="2" fill="${color}"></rect><text x="${(x + bw / 2).toFixed(1)}" y="72" text-anchor="middle" fill="#9fb3c8" font-size="10">${hour.label}</text>`;
-  }).join("");
-  return `<svg viewBox="0 0 ${w} ${h}" role="img">${bars}</svg>`;
-}
-
-function weatherRead(hourly, index) {
-  const at = (key) => Number((hourly[key] || [])[index]);
-  const from = Math.max(0, index - 1);
-  const to = Math.min((hourly.time || []).length, index + 4);
-  const slice = (key) => (hourly[key] || []).slice(from, to);
-  const hours = (hourly.time || []).slice(from, to).map((stamp, atIndex) => {
-    const hour = Number(stamp.slice(11, 13));
-    const label = hour % 12 === 0 ? "12" : String(hour % 12);
-    return { label, wind: Math.round(slice("wind_speed_10m")[atIndex] || 0), gust: Math.round(slice("wind_gusts_10m")[atIndex] || 0), pop: Math.round(slice("precipitation_probability")[atIndex] || 0), rain: Number(slice("precipitation")[atIndex]) || 0, snow: Number(slice("snowfall")[atIndex]) || 0 };
+function weatherBoard(host, hours, kick, known) {
+  const board = weatherEl("div", "news-sky-hours");
+  hours.forEach((hour) => {
+    const on = known && Math.abs(hour.start - kick) < 45 * 60 * 1000;
+    const col = weatherEl("div", `news-sky-hour${hour.bucket ? ` is-${hour.bucket}` : ""}${on ? " is-kick" : ""}`);
+    col.title = hour.short;
+    col.append(weatherEl("b", "", weatherFace(new Date(hour.start).toISOString(), host.dataset.tz, false)));
+    col.append(weatherEl("span", "", hour.word));
+    col.append(weatherEl("span", "", `${hour.temp}°`));
+    col.append(weatherEl("span", "", hour.wind || "—"));
+    col.append(weatherEl("span", "", hour.pop == null ? "—" : `${hour.pop}%`));
+    board.append(col);
   });
-  const code = at("weather_code");
-  return {
-    wind: Math.round(at("wind_speed_10m") || 0),
-    gust: Math.round(at("wind_gusts_10m") || 0),
-    dir: weatherCompass(at("wind_direction_10m")),
-    temp: Math.round(at("temperature_2m") || 0),
-    pop: Math.round(at("precipitation_probability") || 0),
-    snow: weatherCodeSnow(code) || slice("snowfall").some((n) => n > 0),
-    wet: weatherCodeRain(code) || slice("precipitation").some((n) => n >= 0.02),
-    hours,
-  };
+  host.append(board);
+  host.append(weatherEl("p", "news-sky-source", known ? "Gold outline is the kickoff hour. Blue is snow or rain on that hour. The percent is the chance of precipitation." : "Kickoff time is not on the card, so this is Sunday afternoon at the stadium."));
 }
 
-function weatherPaint(host, yard, read, kickKnown, roof) {
-  const where = `${yard[0]}, ${yard[1]}`;
-  const windMax = Math.max(20, ...read.hours.map((hour) => hour.gust || hour.wind));
-  const place = document.createElement("p");
-  place.className = "news-sky-place";
-  place.textContent = where;
-  const now = document.createElement("p");
-  const gust = read.gust > read.wind ? `, gusts ${read.gust}` : "";
-  now.textContent = `${read.dir ? `${read.dir[0].toUpperCase()}${read.dir.slice(1)} wind` : "Wind"} ${read.wind} mph${gust}. ${read.temp}° at ${kickKnown ? "kickoff" : "Sunday afternoon"}. Precipitation chance ${read.pop}%.`;
-  const charts = document.createElement("div");
-  charts.className = "news-sky-charts";
-  charts.innerHTML = `<div class="news-sky-chart"><b>Wind, mph</b>${weatherBars(read.hours, "wind", windMax, "#ffc56b")}</div><div class="news-sky-chart"><b>Precipitation chance</b>${weatherBars(read.hours, "pop", 100, "#7ec8ff")}</div>`;
-  host.replaceChildren(place, now, charts);
-  if (roof) host.insertBefore(Object.assign(document.createElement("p"), { textContent: roof }), place);
-  weatherPast(read).forEach((text) => host.append(Object.assign(document.createElement("p"), { textContent: text })));
-  host.append(Object.assign(document.createElement("p"), { className: "news-sky-source", textContent: "Wind points: outdoor games at the stadium, 2006–2025. Closing unders: open-air games, 2020–2025. Snow and heavy rain: outdoor games since 2000." }));
+function weatherTiles(host, periods) {
+  const board = weatherEl("div", "news-sky-periods");
+  periods.forEach((period) => {
+    const kind = weatherKind(period.shortForecast);
+    const pop = weatherPop(period);
+    const tile = weatherEl("div", `news-sky-period${kind ? ` is-${kind}` : ""}`);
+    tile.append(weatherEl("b", "", period.name));
+    tile.append(weatherEl("span", "", `${period.temperature}°`));
+    tile.append(weatherEl("span", "", pop == null ? "—" : `${pop}%`));
+    tile.append(weatherEl("i", "", period.shortForecast || ""));
+    board.append(tile);
+  });
+  host.append(board);
 }
 
-function weatherDive(row, item) {
-  const host = document.createElement("div");
-  host.className = "news-sky";
-  row.append(host);
+function weatherPaint(host, yard, pack, item, roof) {
+  const tz = yard[4];
+  host.dataset.tz = tz;
+  const hourly = (pack.hourly || []).map(weatherRow).filter((hour) => Number.isFinite(hour.start));
+  const kick = Date.parse(weatherKick(item && item.match) || "");
+  let aim = Number.isFinite(kick) ? kick : 0;
+  let known = Number.isFinite(kick);
+  if (!aim) {
+    const sunday = (pack.hourly || []).find((period) => {
+      const stamp = weatherStamp(period.startTime, tz);
+      return weatherWeekday(stamp) === 0 && stamp.slice(11, 13) === "13" && Date.parse(period.startTime) > Date.now() - 3600000;
+    });
+    aim = sunday ? Date.parse(sunday.startTime) : (hourly.find((hour) => hour.start > Date.now()) || hourly[0] || {}).start || 0;
+  }
+  const wide = hourly.filter((hour) => hour.start >= aim - 36 * 3600000 && hour.start <= aim + 8 * 3600000);
+  const shown = hourly.filter((hour) => hour.start >= aim - 4 * 3600000 && hour.start <= aim + 6 * 3600000);
+  const kickHour = shown.reduce((best, hour) => (!best || Math.abs(hour.start - aim) < Math.abs(best.start - aim) ? hour : best), null);
+  const reached = hourly.length && aim <= hourly[hourly.length - 1].start + 3600000;
+  const periods = (pack.periods || []).filter((period) => {
+    const start = Date.parse(period.startTime);
+    const end = Date.parse(period.endTime || "") || start + 12 * 3600000;
+    return end > aim - 36 * 3600000 && start < aim + 8 * 3600000;
+  }).slice(-4);
+  const hit = periods.find((period) => Date.parse(period.startTime) <= aim && (Date.parse(period.endTime || "") || Date.parse(period.startTime) + 12 * 3600000) > aim);
+  const lead = periods.filter((period) => (Date.parse(period.endTime || "") || 0) <= aim && weatherKind(period.shortForecast) === "snow").sort((a, b) => Date.parse(b.startTime) - Date.parse(a.startTime))[0];
+  const snap = kickHour ? { line: `${known ? weatherFace(new Date(aim).toISOString(), tz, true) : "Sunday afternoon"}, ${kickHour.pop == null ? "no chance listed" : `${kickHour.pop}%`} ${kickHour.word.toLowerCase()}, ${kickHour.temp}°${kickHour.dir ? `, ${kickHour.dir} ${kickHour.mph} mph` : ""}` } : { line: "the hourly forecast does not reach kickoff yet" };
+  const saved = weatherKeep(item.match || yard[0], snap);
+  const reads = (item && item.read) || [];
+  host.replaceChildren(weatherEl("p", "", weatherWatchLine(saved)));
+  host.append(weatherEl("p", "news-sky-place", `${yard[0]}, ${yard[1]}`));
+  if (roof) host.append(weatherEl("p", "", `${roof} These readings are outside the building. If they shut the roof, this weather is not the bet.`));
+  host.append(weatherEl("p", "news-sky-source", "National Weather Service forecast for this address."));
+  if (periods.length) weatherTiles(host, periods);
+  if (shown.length && reached) weatherBoard(host, shown, aim, known);
+  else host.append(weatherEl("p", "", "The hour-by-hour forecast does not reach kickoff yet. It opens about six days out. The monitor stays on this game, and that is when the kickoff hour becomes a bet."));
+  if (hit && hit.detailedForecast) host.append(weatherEl("p", "", `${hit.name}, for this address: ${hit.detailedForecast}`));
+  if (lead && lead !== hit && lead.detailedForecast) host.append(weatherEl("p", "", `${lead.name}, before that: ${lead.detailedForecast}`));
+  if (wide.length && reached) host.append(weatherEl("p", "", weatherLong(weatherRuns(wide), aim, tz)));
+  if (kickHour && reached) weatherPlan({ mph: kickHour.mph, dir: kickHour.dir, pop: kickHour.pop == null ? 0 : kickHour.pop, kind: kickHour.kind, locked: kickHour.bucket === "snow", chance: kickHour.bucket === "chance" && kickHour.kind === "snow", still: reads.some((text) => /total is still/i.test(text)), moved: reads.some((text) => /total\b/i.test(text) && /moved to/i.test(text)), hoursOut: (aim - Date.now()) / 3600000 }).forEach((text) => host.append(weatherEl("p", "", text)));
+  host.append(weatherEl("p", "news-sky-source", "Forecast: National Weather Service grid for this address. Snow games: outdoor since 2000. Rain unders: open-air games, 2020–2025. Wind points: outdoor games, 2006–2025."));
+}
+
+function weatherLoad(lat, lon) {
+  const key = `${lat},${lon}`;
+  const hit = weatherDiveCache.get(key);
+  if (hit && Date.now() - hit.at < 20 * 60 * 1000) return Promise.resolve(hit);
+  return fetch(`https://api.weather.gov/points/${lat},${lon}`, { headers: { Accept: "application/geo+json" } }).then((response) => response.json()).then((data) => {
+    const props = (data && data.properties) || {};
+    if (!props.forecast || !props.forecastHourly) throw new Error("no grid");
+    return Promise.all([fetch(props.forecast, { headers: { Accept: "application/geo+json" } }).then((response) => response.json()), fetch(props.forecastHourly, { headers: { Accept: "application/geo+json" } }).then((response) => response.json())]);
+  }).then(([forecast, hourly]) => {
+    const pack = { at: Date.now(), periods: (forecast.properties && forecast.properties.periods) || [], hourly: (hourly.properties && hourly.properties.periods) || [] };
+    weatherDiveCache.set(key, pack);
+    return pack;
+  });
+}
+
+function weatherMark(row) {
+  const head = row && row.querySelector(".news-head");
+  if (!head || head.querySelector(".news-watch")) return;
+  const mark = weatherEl("span", "news-watch", "Watching");
+  head.insertBefore(mark, head.querySelector(".news-fold"));
+}
+
+function weatherDive(block, item) {
+  const row = block.querySelector(".news-row");
+  const host = weatherEl("div", "news-sky");
+  const tags = block.querySelector(".news-tags");
+  block.insertBefore(host, tags || null);
   const home = weatherHome(item && item.match);
   const roof = WEATHER_ROOF[home];
   if (roof && /closed/.test(roof[2])) {
-    host.append(Object.assign(document.createElement("p"), { className: "news-sky-place", textContent: `${roof[0]}, ${roof[1]}` }));
-    host.append(Object.assign(document.createElement("p"), { textContent: `${roof[2]} Wind and snow stay outside this game.` }));
+    host.append(weatherEl("p", "news-sky-place", `${roof[0]}, ${roof[1]}`));
+    host.append(weatherEl("p", "", `${roof[2]} Wind and snow stay outside this game.`));
     return;
   }
   const yard = WEATHER_YARD[home];
   if (!yard) {
-    host.append(Object.assign(document.createElement("p"), { textContent: roof ? `${roof[0]}, ${roof[1]}. ${roof[2]}` : "This stadium address is not on the card yet." }));
+    host.append(weatherEl("p", "", roof ? `${roof[0]}, ${roof[1]}. ${roof[2]}` : "This stadium address is not on the card yet."));
     return;
   }
-  const kick = weatherKick(item.match);
-  const key = `${yard[2]},${yard[3]}|${kick}`;
-  const apply = (hourly) => {
-    if (!host.isConnected || !hourly) return;
-    const index = weatherHour(hourly, kick, yard[4]);
-    if (index < 0) return;
-    weatherPaint(host, yard, weatherRead(hourly, index), !!kick, roof ? `${roof[2]} These readings are outside the building.` : "");
-  };
-  if (weatherDiveCache.has(key)) { apply(weatherDiveCache.get(key)); return; }
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${yard[2]}&longitude=${yard[3]}&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=${encodeURIComponent(yard[4])}&forecast_days=10`;
-  fetch(url).then((response) => response.json()).then((data) => {
-    if (data && data.hourly) weatherDiveCache.set(key, data.hourly);
-    apply(data && data.hourly);
-  }).catch(() => { if (host.isConnected) host.append(Object.assign(document.createElement("p"), { textContent: "The stadium forecast did not come back." })); });
+  weatherMark(row);
+  weatherKeep(item.match || yard[0]);
+  host.append(weatherEl("p", "news-sky-place", `${yard[0]}, ${yard[1]}`));
+  host.append(weatherEl("p", "", "Reading the National Weather Service forecast for this address."));
+  weatherLoad(yard[2], yard[3]).then((pack) => {
+    if (host.isConnected) weatherPaint(host, yard, pack, item, roof ? roof[2] : "");
+  }).catch(() => {
+    if (host.isConnected) host.append(weatherEl("p", "", "The National Weather Service forecast for this address did not come back. The watch stays on."));
+  });
 }
