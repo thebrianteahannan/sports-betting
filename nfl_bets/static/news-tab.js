@@ -178,6 +178,7 @@ function newsCard(item) {
   const title = document.createElement("i");
   newsFill(title, item.title || "", names, item && item.sport, item && item.team);
   row.append(head, when, title);
+  if (typeof weatherDive === "function" && item && (item.status === "weather" || /\b(snow|rain|wind|weather)\b/i.test(`${item.title || ""} ${item.player || ""}`))) weatherDive(row, item);
   (item.read || []).forEach((text) => {
     const line = document.createElement("p");
     line.className = "news-read";
