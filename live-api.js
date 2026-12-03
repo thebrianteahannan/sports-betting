@@ -137,13 +137,15 @@ async function readSnap() {
   return value || null;
 }
 
+let saving = null;
 async function writeSnap(board) {
-  if (!sawGames(board)) return;
+  if (!sawGames(board) || saving) return;
   const prev = snapMem.value;
   const value = { at: board.at, live: board.live || [], next: board.next || [], done: board.done || (prev && prev.done) || [] };
   snapMem = { at: Date.now(), value };
   const { kv } = require("./live-recs");
-  await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: SNAP, v: value } });
+  saving = kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: SNAP, v: value } }).catch((error) => console.error("live board save failed:", error)).finally(() => { saving = null; });
+  await saving;
 }
 
 async function pullBoard(all) {
@@ -172,10 +174,15 @@ async function pullBoardNow(all) {
 
 async function liveBoard(all, opts) {
   const force = !!(opts && opts.refresh);
-  const saved = force ? null : await readSnap().catch(() => null);
-  if (saved && Date.now() - Number(saved.at) < 3 * 60000) return shapeSnap(saved, all);
+  const mem = snapMem.value;
+  if (!force && mem && Date.now() - Number(mem.at) < 10 * 60000) return shapeSnap(mem, all);
+  const saved = force ? null : await Promise.race([
+    readSnap().catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
+  ]);
+  if (saved && Date.now() - Number(saved.at) < 10 * 60000) return shapeSnap(saved, all);
   const board = await pullBoard(all);
-  if (sawGames(board)) await writeSnap(board).catch((error) => console.error("live board save failed:", error));
+  if (sawGames(board)) writeSnap(board).catch(() => {});
   else if (saved && Date.now() - Number(saved.at) < 10 * 60000) return shapeSnap(saved, all);
   return board;
 }

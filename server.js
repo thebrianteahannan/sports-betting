@@ -820,13 +820,14 @@ async function onRequest(req, res) {
       const recs = require("./live-recs");
       const live = require("./live-api");
       const all = url.searchParams.get("all") === "1";
-      await require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
+      require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
+      const soon = (job, empty) => Promise.race([Promise.resolve(job).catch(() => empty), new Promise((resolve) => setTimeout(() => resolve(empty), 2500))]);
       const [boardNow, list, week, tally, tickets] = await Promise.all([
         live.liveBoard(all),
-        recs.recsList(),
-        live.liveWeek(board).catch(() => []),
-        require("./live-grade").gradeTally(),
-        require("./golden-log").ticketsNow().catch(() => ({})),
+        soon(recs.recsList(), []),
+        soon(live.liveWeek(board).catch(() => []), []),
+        soon(require("./live-grade").gradeTally(), {}),
+        soon(require("./golden-log").ticketsNow().catch(() => ({})), {}),
       ]);
       const metal = new Map();
       ["golden", "silver", "bronze"].forEach((spot) => {

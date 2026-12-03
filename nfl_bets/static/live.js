@@ -712,12 +712,13 @@ function liveParlayJob() {
   return job;
 }
 
+let liveMiss = 0;
 async function liveFetch(again) {
   const legsJob = liveParlayJob();
   if (legsJob) legsJob.then((mine) => { if (mine) { liveLegsFrom(mine); if (liveLast) livePaint(liveLast, true); } });
   const topJob = fetch("/api/top-picks", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
   try {
-    const res = await fetch("/api/live?all=1", { credentials: "same-origin", signal: AbortSignal.timeout(8000) });
+    const res = await fetch("/api/live?all=1", { credentials: "same-origin", signal: AbortSignal.timeout(12000) });
     if (res.status === 401) { document.getElementById("live").innerHTML = `<p class="live-note">Sign in on <a href="/">Parlay of the Day</a> to see live games.</p>`; return; }
     if (!res.ok) throw new Error(`live ${res.status}`);
     const data = await res.json();
@@ -743,10 +744,13 @@ async function liveFetch(again) {
     }
     livePaint(data);
     liveFocus(data);
+    liveMiss = 0;
     if (!mine) legsJob.then((got) => { if (!got || !liveLast) return; liveLegsFrom(got); livePaint(liveLast, true); });
   } catch (error) {
     if (!again) return liveFetch(true);
+    liveMiss += 1;
     console.log("[live] could not load", error);
+    if (!liveLast && liveMiss < 4) { setTimeout(() => { if (!liveLast) liveLoad(); }, 3000); return; }
     if (!liveLast) document.getElementById("live").innerHTML = `<p class="live-note">Could not reach the live feed. Trying again.</p>`;
   }
 }
