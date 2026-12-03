@@ -21,7 +21,7 @@ function manageZoomApply(next, opts) {
   const mark = (board) => { if (board) board.dataset.manageZoom = String(manageZoom); };
   document.querySelectorAll(".manage-board").forEach(mark);
   if (opts && opts.board) mark(opts.board);
-  manageCardZoom.clear();
+  if (!(opts && opts.filling)) manageCardZoom.clear();
   document.querySelectorAll(".manage-card").forEach((card) => {
     card.dataset.manageZoom = String(manageZoom);
     const box = card.querySelector(".manage-card-range");
