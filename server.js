@@ -104,6 +104,35 @@ async function readKey(key) {
   return value;
 }
 
+function newsKeep(news, games) {
+  const now = Date.now();
+  const span = { NFL: 4, NBA: 3, NHL: 3, MLB: 4, WNBA: 3 };
+  const tail = (name) => String(name || "").toLowerCase().trim().split(/\s+/).pop();
+  const kickOf = (match) => {
+    const exact = (games || []).find((game) => game && game.match === match);
+    if (exact) return Date.parse(exact.kickoff);
+    const [away, home] = String(match || "").split(/\s+@\s+/);
+    const hit = (games || []).find((game) => {
+      const [a, h] = String((game && game.match) || "").split(/\s+@\s+/);
+      return tail(a) && tail(a) === tail(away) && tail(h) === tail(home);
+    });
+    return hit ? Date.parse(hit.kickoff) : NaN;
+  };
+  const soft = (item) => /^(claimed|waived|news|role|snaps|report|workout|weather)$/.test(item.status || "") || /\bthis (?:season|year)\b|\bnot this week\b/i.test(`${item.title || ""} ${item.line || ""}`);
+  const seen = new Set();
+  return (news || []).filter((item) => {
+    if (!item || !item.published) return false;
+    const kick = kickOf(item.match);
+    if (!Number.isFinite(kick) || now > kick + (span[item.sport] || 3) * 3600000) return false;
+    const age = now - Date.parse(item.published);
+    if (!Number.isFinite(age) || age < 0 || age > (soft(item) ? 2 : 6) * 3600000) return false;
+    const key = String(item.title || item.player || "").trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function plainBeats(stored) {
   const breaks = stored && Array.isArray(stored.breaks) ? stored.breaks : [];
   return breaks.filter((row) => row && row.player && row.match && row.published).slice(0, 40).map((row) => ({
@@ -727,7 +756,7 @@ async function onRequest(req, res) {
       try { built = await require("./beat-alert").rows(stored); }
       catch (error) { fault = fault || String((error && error.message) || error).slice(0, 80); }
       if (built && built.error) fault = fault || built.error;
-      const news = (built.news || []).length ? built.news : plainBeats(stored);
+      const news = newsKeep((built.news || []).length ? built.news : plainBeats(stored), (boardDoc && boardDoc.games) || []);
       const body = { rows: (built && built.rows) || [], news };
       if (!news.length) { body.fault = fault || "missing"; body.boardAt = String(boardAt || ""); }
       sendJson(res, body, 200, {

@@ -17,6 +17,14 @@ function newsVerb(status) {
   return "";
 }
 
+function newsLive(item) {
+  const at = Date.parse(item && item.published || "");
+  if (!Number.isFinite(at)) return false;
+  const age = Date.now() - at;
+  const soft = /^(claimed|waived|news|role|snaps|report|workout|weather)$/.test((item && item.status) || "") || /\bthis (?:season|year)\b|\bnot this week\b/i.test(`${(item && item.title) || ""} ${(item && item.line) || ""}`);
+  return age >= 0 && age <= (soft ? 2 : 6) * 3600000;
+}
+
 function newsWhen(iso) {
   const at = Date.parse(iso || "");
   if (!Number.isFinite(at)) return "";
@@ -44,7 +52,7 @@ function newsLoad(fresh) {
   if (!fresh && window.beatNewsWait) return window.beatNewsWait;
   const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
     window.beatRows = (data && data.rows) || [];
-    window.beatNews = (data && data.news) || [];
+    window.beatNews = ((data && data.news) || []).filter(newsLive);
     newsAt = Date.now();
     return { news: window.beatNews, rows: window.beatRows };
   }).catch(() => ({ news: window.beatNews || [], rows: window.beatRows || [] }));
