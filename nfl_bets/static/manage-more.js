@@ -26,7 +26,7 @@ function manageSearchTake(profile) {
   host.dataset.from = "search";
   const hits = page.querySelector(":scope > .find-hits:not(.find-tray)");
   if (hits) hits.after(host);
-  if (typeof manageZoomApply === "function") manageZoomApply(3);
+  if (typeof manageZoomApply === "function") manageZoomApply(4);
 }
 
 function manageProfileNames() {

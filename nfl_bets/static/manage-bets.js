@@ -7,7 +7,7 @@ function manageEditSet(id) {
   manageEditId = id || "";
   window.manageEditing = manageEditId;
 }
-const MANAGE_ZOOM_MAX = 4;
+const MANAGE_ZOOM_MAX = 5;
 function manageZoomStart() {
   return 0;
 }

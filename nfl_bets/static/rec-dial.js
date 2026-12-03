@@ -28,6 +28,7 @@ let recDial = (() => {
 
 let recDialDrag = false;
 let recDialArrived = false;
+let recDialHeld = false;
 
 function recDialEdge(pick) {
   if (!pick || typeof edgeGap !== "function") return null;
@@ -78,15 +79,17 @@ function recDialBest(counts) {
 
 function recDialVisit() {
   recDialArrived = false;
+  recDialHeld = false;
 }
 
 function recDialArrive(counts) {
-  if (recDialArrived || recDialDrag) return;
+  if (recDialHeld || recDialDrag) return;
   const best = recDialBest(counts);
   if (best == null) return;
+  const showing = recDialShowingOf(recDial, recDialRankList(counts));
   recDialArrived = true;
-  recDial = best;
-  window.recDial = recDial;
+  if (showing > 0 || best === recDial) return;
+  recDialApply(best);
 }
 
 function recDialSeat(counts) {
@@ -110,7 +113,7 @@ function recDialTone(level) {
 function recDialSay(level, showing) {
   const n = Number(showing);
   const count = Number.isFinite(n) ? ` · ${Math.max(0, Math.round(n))}` : "";
-  if (level <= 0) return `Recommended${count}`;
+  if (level <= 0) return `Parlay's Picks${count}`;
   return `Candidates${count}`;
 }
 
@@ -401,6 +404,7 @@ function recDialCountPaint(counts) {
     if (node.hidden) return;
     node.textContent = recDialEmptyText(node);
   });
+  recDialArrive(counts);
 }
 
 function recDialBar(onCommit) {
@@ -411,7 +415,7 @@ function recDialBar(onCommit) {
   less.innerHTML = `Candidates <i class="rec-dial-n">0</i>`;
   const more = document.createElement("span");
   more.className = "rec-dial-more";
-  more.innerHTML = `Recommended <i class="rec-dial-n">0</i>`;
+  more.innerHTML = `Parlay's Picks <i class="rec-dial-n">0</i>`;
   const slide = document.createElement("span");
   slide.className = "rec-dial-slide";
   const input = document.createElement("input");
@@ -425,7 +429,7 @@ function recDialBar(onCommit) {
   input.setAttribute("aria-valuemax", String(REC_DIAL_MAX));
   input.setAttribute("aria-valuenow", String(recDial));
   input.setAttribute("aria-valuetext", recDialSay(recDial));
-  input.setAttribute("aria-label", "Candidates on the left, recommended bets on the right");
+  input.setAttribute("aria-label", "Candidates on the left, Parlay's Picks on the right");
   input.title = recDialSay(recDial);
   const now = document.createElement("i");
   now.className = "rec-dial-now";
@@ -440,6 +444,7 @@ function recDialBar(onCommit) {
   };
   input.addEventListener("pointerdown", (event) => {
     recDialArrived = true;
+    recDialHeld = true;
     recDialDrag = true;
     try { input.setPointerCapture(event.pointerId); } catch (error) {}
   });
