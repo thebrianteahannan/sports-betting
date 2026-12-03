@@ -223,7 +223,7 @@ body.live-my-board .live-rec-jump { display: none !important; }
 .live-game[open] .live-stats::after { content: "Hide Live Stats ▴"; }
 .live-sport { padding: 2px 6px; border: 1px solid #2a3a48; border-radius: 6px; color: #9fb3c8; font-size: 11px; font-weight: 800; }
 .live-side { display: inline-flex; align-items: center; gap: 6px; color: #c4cde0; }
-.live-side img { width: 26px; height: 26px; object-fit: contain; }
+.live-side img { width: 26px; height: 26px; object-fit: contain; box-sizing: border-box; padding: 1px; border-radius: 4px; background: #fff; }
 .live-side b { font-size: 16px; }
 .live-side i { font-style: normal; font-size: 22px; font-weight: 700; font-family: Oswald, sans-serif; }
 .live-side.lead { color: #f4f7fb; }

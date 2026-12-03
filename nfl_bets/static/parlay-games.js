@@ -23,17 +23,15 @@ function parlayGameMatchOf(node) {
 
 function parlayGameLogoSrc(name) {
   if (typeof homeLogosLoad === "function") homeLogosLoad();
+  if (typeof homeLogoSrc === "function") return homeLogoSrc(name);
   const logos = (typeof homeLogos !== "undefined" && homeLogos) || {};
-  if (logos[name]) return logos[name];
-  const tail = ` ${String(name || "").split(" ").pop()}`, near = Object.keys(logos).filter((key) => key.endsWith(tail));
-  return near.length === 1 ? logos[near[0]] : "";
+  return logos[name] || "";
 }
 
 function parlayGameLogoImg(name) {
   const logo = parlayGameLogoSrc(name);
   if (!logo) return "";
-  const dark = logo.replace("/500/", "/500-dark/");
-  return `<img class="desk-team-logo" src="${esc(dark)}" alt="" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>`;
+  return `<img class="desk-team-logo" src="${esc(logo)}" alt="" loading="lazy">`;
 }
 
 function parlayGameOpenHtml(bet) {

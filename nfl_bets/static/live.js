@@ -15,6 +15,32 @@ function liveTime(when) {
   return Number.isFinite(at) ? `${new Date(at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : "";
 }
 
+let liveLogoMap = null;
+function liveLogoFill(box) {
+  const bare = [...box.querySelectorAll(".live-side")].filter((node) => !node.querySelector("img"));
+  if (!bare.length) return;
+  const apply = (logos) => {
+    const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+    const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
+    bare.forEach((node) => {
+      if (node.querySelector("img")) return;
+      const name = (node.querySelector("b") || {}).textContent || "";
+      const want = flat(name);
+      const hit = logos[name] || logos[keys.find((key) => flat(key) === want) || ""] || "";
+      const word = ` ${name.split(/\s+/).pop()}`;
+      const near = keys.filter((key) => key.endsWith(word));
+      const logo = hit || (near.length === 1 ? logos[near[0]] : "");
+      if (!logo) return;
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = logo;
+      node.prepend(img);
+    });
+  };
+  if (liveLogoMap) { apply(liveLogoMap); return; }
+  fetch("/api/logos").then((res) => res.json()).then((logos) => { liveLogoMap = logos && !logos.error ? logos : {}; apply(liveLogoMap); }).catch(() => {});
+}
+
 function liveSide(team, lead, key) {
   return `<span class="live-side${lead ? " lead" : ""}">${team.logo ? `<img src="${liveEsc(team.logo)}" alt=""/>` : ""}<b>${liveEsc(team.short || team.name)}</b><i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
 }
@@ -490,6 +516,7 @@ function livePaint(data, quiet) {
   const weekBody = later.length ? `<h2>This week, ${say(later.length)}</h2>${livePack(later.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, laterAll, "No games the rest of this week.");
   const body = { done: doneBody, live: liveBody, next: nextBody, tomorrow: tomorrowBody, week: weekBody }[liveSpan] || liveBody;
   box.innerHTML = `${liveFilterBar(bar, filters, liveAll.length + pgaAll.length)}${body}`;
+  liveLogoFill(box);
   box.querySelectorAll("input.live-zoom-range, input.live-card-range").forEach((node) => { if (typeof rowSlide === "function") rowSlide(node); });
   box.querySelectorAll(".live-table[data-slide]").forEach((node) => { const left = liveSlide.get(node.dataset.slide); if (left) node.scrollLeft = left; });
   if (!first) {

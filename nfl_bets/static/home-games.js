@@ -203,11 +203,21 @@ function homeLogosLoad() {
   }).catch((error) => { console.log("[home-games] could not load logos", error); homeLogos = null; });
 }
 
+function homeLogoSrc(name) {
+  const logos = homeLogos || {};
+  const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+  const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
+  if (logos[name]) return logos[name];
+  const exact = keys.find((key) => flat(key) === flat(name));
+  if (exact) return logos[exact];
+  const tail = ` ${String(name || "").split(" ").pop()}`;
+  const near = keys.filter((key) => key.endsWith(tail));
+  return near.length === 1 ? logos[near[0]] : "";
+}
+
 function homeTeam(name) {
-  const logos = homeLogos || {}, tail = ` ${String(name).split(" ").pop()}`, near = Object.keys(logos).filter((key) => key.endsWith(tail));
-  const logo = logos[name] || (near.length === 1 ? logos[near[0]] : "");
-  const dark = logo.replace("/500/", "/500-dark/");
-  return `${logo ? `<img class="desk-team-logo" src="${esc(dark)}" alt="" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(name)}`;
+  const logo = homeLogoSrc(name);
+  return `${logo ? `<img class="desk-team-logo" src="${esc(logo)}" alt="" loading="lazy">` : ""}${esc(name)}`;
 }
 
 function homeTeamStar(game) {
@@ -333,8 +343,8 @@ function homeRecLogo(pick) {
     const hits = keys.filter((key) => key === nick || key.endsWith(` ${nick}`));
     if (hits.length === 1) side = hits[0];
   }
-  const logo = (side && logos[side]) || "";
-  return { side, logo, dark: logo.replace("/500/", "/500-dark/") };
+  const logo = (side && logos[side]) || homeLogoSrc(nick) || "";
+  return { side, logo, dark: logo };
 }
 
 function homeBookSay(pick) {

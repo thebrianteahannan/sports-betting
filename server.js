@@ -1140,6 +1140,8 @@ server.listen(PORT, "0.0.0.0", () => {
   require("./price-log").prime();
   const warm = () => { board().then((now) => Promise.all([require("./live-recs").recWarm(now), require("./game-keep").keepWarm(now), require("./line-clock").lineTick(now), require("./price-log").tick(now).then(() => require("./price-trends").tick())])).catch((error) => console.error("live recs warm failed:", error)); require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error)); };
   const fair = () => require("./live-recs").fairTick().catch((error) => console.error("fair price failed:", error));
+  const liveTick = () => require("./live-api").liveBoard(true, { refresh: true }).catch((error) => console.error("live board tick failed:", error));
+  setTimeout(liveTick, 8000); setInterval(liveTick, 20000);
   setTimeout(warm, 30000); setInterval(warm, 10 * 60000);
   setTimeout(fair, 45000); setInterval(fair, 30 * 60000);
 });

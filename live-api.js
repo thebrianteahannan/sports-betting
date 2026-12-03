@@ -18,7 +18,7 @@ function json(url, keep = KEEP) {
 
 function side(comp, where) {
   const row = (comp.competitors || []).find((item) => item.homeAway === where) || {}, team = row.team || {};
-  return { name: team.displayName || "", short: team.abbreviation || "", logo: team.logo || "", color: team.color ? `#${team.color}` : "", score: row.score == null ? "" : String(row.score) };
+  return { name: team.displayName || "", short: team.abbreviation || "", logo: team.logo || ((team.logos || [])[0] || {}).href || "", color: team.color ? `#${team.color}` : "", score: row.score == null ? "" : String(row.score) };
 }
 
 function boxOf(data) {
@@ -117,7 +117,42 @@ function lastPlay(data) {
   return play ? String(play.text || "") : "";
 }
 
-async function liveBoard(all) {
+const SNAP = "bets/live-board.json";
+let snapMem = { at: 0, value: null }, pulling = null;
+
+function sawGames(board) {
+  return ((board && board.live) || []).length + ((board && board.next) || []).length + ((board && board.done) || []).length;
+}
+
+function shapeSnap(saved, all) {
+  return { at: saved.at, live: saved.live || [], next: saved.next || [], ...(all ? { done: saved.done || [] } : {}) };
+}
+
+async function readSnap() {
+  if (snapMem.value && Date.now() - snapMem.at < 15000) return snapMem.value;
+  const { kv } = require("./live-recs");
+  const rows = await kv(`?k=eq.${encodeURIComponent(SNAP)}&select=v`);
+  const value = rows && rows[0] && rows[0].v;
+  if (value && value.at) snapMem = { at: Date.now(), value };
+  return value || null;
+}
+
+async function writeSnap(board) {
+  if (!sawGames(board)) return;
+  const prev = snapMem.value;
+  const value = { at: board.at, live: board.live || [], next: board.next || [], done: board.done || (prev && prev.done) || [] };
+  snapMem = { at: Date.now(), value };
+  const { kv } = require("./live-recs");
+  await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: SNAP, v: value } });
+}
+
+async function pullBoard(all) {
+  if (pulling) return pulling;
+  pulling = pullBoardNow(all).finally(() => { pulling = null; });
+  return pulling;
+}
+
+async function pullBoardNow(all) {
   const now = Date.now(), live = [], next = [], done = [];
   const boards = await Promise.all(LEAGUES.map(([sport, path]) => json(`${BASE}/${path}/scoreboard`).then((data) => ({ sport, path, data })).catch(() => ({ sport, path, data: {} }))));
   boards.forEach(({ sport, path, data }) => (data.events || []).forEach((ev) => {
@@ -135,6 +170,16 @@ async function liveBoard(all) {
   return { at: now, live, next: next.slice(0, 8), ...(all ? { done } : {}) };
 }
 
+async function liveBoard(all, opts) {
+  const force = !!(opts && opts.refresh);
+  const saved = force ? null : await readSnap().catch(() => null);
+  if (saved && Date.now() - Number(saved.at) < 3 * 60000) return shapeSnap(saved, all);
+  const board = await pullBoard(all);
+  if (sawGames(board)) await writeSnap(board).catch((error) => console.error("live board save failed:", error));
+  else if (saved && Date.now() - Number(saved.at) < 10 * 60000) return shapeSnap(saved, all);
+  return board;
+}
+
 let weekMem = { at: 0, games: [] };
 
 async function liveWeek(board) {
@@ -146,10 +191,24 @@ async function liveWeek(board) {
   const tail = (name) => String(name || "").toLowerCase().trim().split(/\s+/).pop(), slate = [];
   const days = [...new Set(games.map((game) => `${game.sport}|${fmt.format(Date.parse(game.kickoff)).replace(/-/g, "")}`))];
   await Promise.all(LEAGUES.flatMap(([sport, path]) => days.filter((day) => day.startsWith(`${sport}|`)).map((day) => [sport, path, day.split("|")[1]])).map(([sport, path, day]) => json(`${BASE}/${path}/scoreboard?dates=${day}`).then((data) => (data.events || []).forEach((ev) => { const comp = (ev.competitions || [])[0] || {}; slate.push({ sport, when: ev.date, away: side(comp, "away"), home: side(comp, "home") }); })).catch(() => null)));
+  const logos = await teamLogos().catch(() => ({}));
+  const mark = (name) => {
+    if (!name) return "";
+    if (logos[name]) return logos[name];
+    const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
+    const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+    const exact = keys.find((key) => flat(key) === flat(name));
+    if (exact) return logos[exact];
+    const word = ` ${String(name).split(/\s+/).pop()}`;
+    const near = keys.filter((key) => key.endsWith(word));
+    return near.length === 1 ? logos[near[0]] : "";
+  };
   games.forEach((game) => {
     const [away, home] = game.match.split(" @ "), hit = slate.find((ev) => ev.sport === game.sport && tail(ev.away.name) === tail(game.awayName || away) && tail(ev.home.name) === tail(game.homeName || home) && Math.abs(Date.parse(ev.when) - Date.parse(game.kickoff)) < 12 * 3600000);
     game.away = hit ? { ...hit.away, score: "" } : { name: game.awayName || away || "" };
     game.home = hit ? { ...hit.home, score: "" } : { name: game.homeName || home || "" };
+    if (!game.away.logo) game.away.logo = mark(game.away.name || game.awayName || away);
+    if (!game.home.logo) game.home.logo = mark(game.home.name || game.homeName || home);
   });
   weekMem = { at: Date.now(), games };
   return lineWeek(games);
