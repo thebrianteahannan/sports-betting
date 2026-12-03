@@ -10,7 +10,7 @@ function whereNick(team) {
 }
 
 function whereFind() {
-  return "Build a bet";
+  return "The Bets";
 }
 
 function whereText() {
@@ -21,7 +21,7 @@ function whereText() {
   const board = document.querySelector("#desk-glass-in .rec-board");
   if (board && board.dataset.page) {
     if (board.dataset.page === "find") return whereFind(board);
-    if (board.dataset.page === "rec") return "Recommended";
+    if (board.dataset.page === "rec") return "Parlay's Picks";
     if (board.dataset.page === "history") return "Recommended History";
     if (board.dataset.page === "bets") return window.recPast ? "Finished bets, by strategy" : "Experimental strategies";
     return WHERE_PAGES[board.dataset.page] || "";
@@ -91,7 +91,7 @@ function findUpPaint() {
   desk.classList.toggle("find-up", away);
 }
 
-const DESK_NAV = [["find", "Build a bet", "find"], ["manage", "My Bets", "manage"], ["rec", "Recommended", "rec"], ["live", "The Games", "live"]];
+const DESK_NAV = [["find", "Build a bet", "find"], ["manage", "My Bets", "manage"], ["rec", "Parlay's Picks", "rec"], ["live", "The Games", "live"]];
 const DESK_HERE = { "/build": "find", "/recommended": "rec", "/history": "history", "/movement": "moves", "/bets": "manage", "/strategies": "bets" };
 
 function deskBoard() {

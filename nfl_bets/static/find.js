@@ -234,7 +234,7 @@ function fillFind(board, data) {
   const history = board.dataset.page === "history";
   const moves = board.dataset.page === "moves";
   const recPage = board.dataset.page === "rec" || history || moves;
-  heading.textContent = moves ? "Price Movement" : history ? "Recommended History" : recPage ? "Recommended" : "Build a bet";
+  heading.textContent = moves ? "Price Movement" : history ? "Recommended History" : recPage ? "Parlay's Picks" : "The Bets";
   board.classList.toggle("find-rec-page", recPage);
   board.classList.toggle("find-hist-page", history);
   board.classList.toggle("find-move-page", moves);
