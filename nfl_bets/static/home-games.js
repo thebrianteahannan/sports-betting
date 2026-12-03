@@ -665,9 +665,17 @@ function homeGamesLeft() {
 function homeGamesMe() {
   const name = window.memberName || "";
   const count = typeof saveList === "function" ? saveList().length : 0;
-  if (!name && !count) return null;
   const row = document.createElement("span");
   row.className = "desk-games-me";
+  const enter = document.createElement("button");
+  enter.type = "button";
+  enter.className = "desk-games-full";
+  enter.textContent = "Enter Full Site";
+  enter.addEventListener("click", () => {
+    window.asking = true;
+    if (window.goFull) goFull();
+  });
+  row.append(enter);
   if (count) {
     const mine = document.createElement("button");
     mine.type = "button";
