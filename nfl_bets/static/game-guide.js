@@ -247,13 +247,6 @@ function gameWait(match, token) {
   if (!match._gameWait) match._gameWait = new Set();
   if (match._gameWait.has(token)) return;
   match._gameWait.add(token);
-  match.classList.add("find-match-wait");
-  if (!match.querySelector(":scope > .game-wait")) {
-    const load = document.createElement("div");
-    load.className = "desk-big-load game-wait";
-    load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Pulling this game.</p>`;
-    match.append(load);
-  }
   setTimeout(() => gameWaitDone(match, token), 8000);
 }
 
