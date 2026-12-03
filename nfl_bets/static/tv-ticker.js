@@ -8,7 +8,8 @@ function tvTickAsks() {
   const pages = [];
   if (!window.memberState) pages.push("state");
   const books = window.booksHere ? booksHere() : [];
-  if (window.memberState && books.length && !books.some((book) => book.id === window.memberBook)) pages.push("askbook");
+  const mine = typeof memberBooks === "function" ? memberBooks() : (window.memberBook ? [window.memberBook] : []);
+  if (window.memberState && books.length && !mine.some((id) => books.some((book) => book.id === id))) pages.push("askbook");
   if (window.memberTeams === null) pages.push("teams");
   return pages;
 }
@@ -224,7 +225,7 @@ function tvTickBox() {
     const open = event.target.closest("[data-tick-open]");
     if (open && payload) { event.stopPropagation(); tvTickOpen(payload); return; }
     if (event.target.closest("[data-tick-state]")) { event.stopPropagation(); const code = (document.getElementById("tv-tick-state-pick") || {}).value; if (code && window.saveState) saveState(code); return; }
-    if (event.target.closest("[data-tick-book]")) { event.stopPropagation(); const book = (document.getElementById("tv-tick-book-pick") || {}).value; if (book && window.saveBook) saveBook(book); return; }
+    if (event.target.closest("[data-tick-book]")) { event.stopPropagation(); const picked = typeof bookChecks === "function" ? bookChecks(document.getElementById("tv-tick-book-pick")) : []; if (picked.length && window.saveBook) saveBook(picked); return; }
     if (event.target.closest("[data-tick-help]")) { event.stopPropagation(); tvTickHelpPoint(); return; }
     if (event.target.closest("[data-tick-start]")) { event.stopPropagation(); tvTickStartDesk(); return; }
     if (event.target.closest("[data-tick-teams]")) { event.stopPropagation(); if (typeof favTeamsOpen === "function") favTeamsOpen(() => {}); return; }
@@ -554,8 +555,8 @@ function tvTickAskPaint(slot, id) {
     if (window.fillStateSelect) fillStateSelect(slot.querySelector("select"));
   } else if (id === "askbook") {
     const place = window.stateName ? stateName() : "your state";
-    slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Which sportsbook?</p><p class="tv-how-say">Which sportsbook are you using in ${esc(place)}? These prices are FanDuel's. Another book's number is usually close, and sometimes the same.</p><select id="tv-tick-book-pick"></select><button type="button" class="tv-how-go" data-tick-book>That's my sportsbook</button></div>`;
-    if (window.fillBookSelect) fillBookSelect(slot.querySelector("select"));
+    slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Which sportsbooks?</p><p class="tv-how-say">Which sportsbooks are you using in ${esc(place)}? These prices are FanDuel's. We'll tell you when one of yours pays more.</p><div id="tv-tick-book-pick" class="book-picks"></div><button type="button" class="tv-how-go" data-tick-book>Those are my sportsbooks</button></div>`;
+    if (window.fillBookChecks) fillBookChecks(document.getElementById("tv-tick-book-pick"));
   } else if (id === "teams") {
     slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Who do you root for?</p><p class="tv-how-say">Pick your teams and I'll keep their picks ready.</p><button type="button" class="tv-how-go" data-tick-teams>Pick my teams</button><button type="button" class="tv-how-skip" data-tick-teams-skip>Skip</button></div>`;
   }

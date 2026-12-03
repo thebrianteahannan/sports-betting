@@ -1353,10 +1353,24 @@ function arbSaveSay(name, odds, fanduel) {
 const ARB_BOOKS = [["hardrockbet", "Hard Rock", "hardrock"], ["draftkings", "DraftKings", "draftkings"], ["betmgm", "BetMGM", "betmgm"], ["espnbet", "theScore", "thescore"]];
 let arbBook = "";
 
+function arbMineIds() {
+  const map = { hardrock: "hardrockbet", draftkings: "draftkings", betmgm: "betmgm", thescore: "espnbet" };
+  return (typeof memberBooks === "function" ? memberBooks() : []).map((id) => map[id]).filter(Boolean);
+}
+
 function arbBookNow() {
-  if (ARB_BOOKS.some((row) => row[0] === arbBook)) return arbBook;
-  const mine = ARB_BOOKS.find((row) => row[2] === window.memberBook);
-  return (mine || ARB_BOOKS[0])[0];
+  const ids = [...(arbMineIds().length ? ["yours"] : []), ...ARB_BOOKS.map((row) => row[0])];
+  if (ids.includes(arbBook)) return arbBook;
+  return ids[0];
+}
+
+function arbYours(picks) {
+  const ids = new Set(arbMineIds());
+  if (!ids.size) return [];
+  return (picks || []).map((pick) => {
+    const rows = arbBetter(pick).filter((row) => ids.has(row.id));
+    return rows.length ? { pick, book: rows[0], also: rows.slice(1) } : null;
+  }).filter(Boolean).sort((a, b) => b.book.points - a.book.points);
 }
 
 function arbBetter(pick) {
@@ -1439,26 +1453,29 @@ function startArbPage(board, picks) {
   arbBook = arbBookNow();
   const tabs = document.createElement("div");
   tabs.className = "desk-games-tabs arb-books";
-  ARB_BOOKS.forEach(([id, name]) => {
+  const tabRows = arbMineIds().length ? [["yours", "Yours"], ...ARB_BOOKS] : ARB_BOOKS;
+  tabRows.forEach(([id, name]) => {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `desk-games-tab${id === arbBook ? " on" : ""}`;
     tab.setAttribute("aria-pressed", String(id === arbBook));
-    tab.innerHTML = `${esc(name)} <i class="desk-tab-n">${arbBookRows(picks, id).length}</i>`;
+    const n = id === "yours" ? arbYours(picks).length : arbBookRows(picks, id).length;
+    tab.innerHTML = `${esc(name)} <i class="desk-tab-n">${n}</i>`;
     tab.addEventListener("click", () => { if (arbBook === id) return; arbBook = id; startPaint(1); });
     tabs.append(tab);
   });
   box.append(tabs);
-  const rows = arbBookRows(picks, arbBook);
-  const bookName = (ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book";
-  if (!rows.length) { note(`${bookName} has no better price on these.`); return [box]; }
-  rows.forEach(({ pick, book }) => {
+  const rows = arbBook === "yours" ? arbYours(picks) : arbBookRows(picks, arbBook);
+  const bookName = arbBook === "yours" ? "Your sportsbooks" : ((ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book");
+  if (!rows.length) { note(arbBook === "yours" ? "None of your sportsbooks has a better price on these." : `${bookName} has no better price on these.`); return [box]; }
+  rows.forEach(({ pick, book, also }) => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "desk-game desk-arb";
     const title = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || "");
     const save = arbSaveSay(book.name, book.odds, pick.odds);
-    card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-pay"><i class="px">${esc(book.name)} ${esc(arbMoney(book.odds))}</i><i class="pct">FanDuel ${esc(arbMoney(pick.odds))}</i></span><span class="desk-rec-read">${esc(save || `${book.name} is ${book.points.toFixed(1)} points better.`)} ${esc(pick.match || "")}</span>`;
+    const more = (also || []).map((row) => arbSaveSay(row.name, row.odds, pick.odds).replace(/\.$/, "")).filter(Boolean).map((line) => `${line} too.`).join(" ");
+    card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-pay"><i class="px">${esc(book.name)} ${esc(arbMoney(book.odds))}</i><i class="pct">FanDuel ${esc(arbMoney(pick.odds))}</i></span><span class="desk-rec-read">${esc(save || `${book.name} is ${book.points.toFixed(1)} points better.`)}${more ? ` ${esc(more)}` : ""} ${esc(pick.match || "")}</span>`;
     card.addEventListener("click", () => { if (typeof startCard === "function") startCard(board, pick, card); });
     box.append(card);
   });

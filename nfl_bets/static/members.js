@@ -115,7 +115,7 @@ function showMember(payload) {
   window.memberName = member.name || "";
   window.memberBorn = member.born || "";
   window.memberState = member.state || "";
-  window.memberBook = member.book || ""; window.memberSleeper = member.sleeper || ""; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; window.memberBank = member.bankroll === true; paintListed(); paintBank();
+  window.memberBook = member.book || ""; window.memberBookList = Array.isArray(member.books) && member.books.length ? member.books : (member.book ? [member.book] : []); window.memberSleeper = member.sleeper || ""; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; window.memberBank = member.bankroll === true; paintListed(); paintBank();
   if (typeof rosterHide === "function") rosterHide();
   window.fullAt = member.fullAt || "";
   if (window.applyMember) applyMember(window.memberState);
@@ -344,28 +344,32 @@ function birdAskState() {
 
 function birdAskBook() {
   const books = window.booksHere ? booksHere() : [];
-  if (!books.length || books.some((book) => book.id === window.memberBook)) return false;
+  const mine = typeof memberBooks === "function" ? memberBooks() : (window.memberBook ? [window.memberBook] : []);
+  if (!books.length || mine.some((id) => books.some((book) => book.id === id))) return false;
   window.asking = true;
   const place = window.stateName ? stateName() : "your state";
-  birdSay(`Which sportsbook are you using in ${place}? These prices are FanDuel's. Another book's number is usually close, and sometimes the same.`, []);
+  birdSay(`Which sportsbooks are you using in ${place}? These prices are FanDuel's. We'll tell you when one of yours pays more.`, []);
   const row = document.getElementById("bird-picks");
-  if (row && window.fillBookSelect) {
-    row.innerHTML = `<select id="bird-book"></select><button type="button" id="bird-book-go">That's my sportsbook</button>`;
-    fillBookSelect(document.getElementById("bird-book"));
-    document.getElementById("bird-book-go").addEventListener("click", () => saveBook(document.getElementById("bird-book").value));
+  if (row && window.fillBookChecks) {
+    row.innerHTML = `<div id="bird-book" class="book-picks"></div><button type="button" id="bird-book-go">Those are my sportsbooks</button>`;
+    fillBookChecks(document.getElementById("bird-book"));
+    document.getElementById("bird-book-go").addEventListener("click", () => saveBook(bookChecks(document.getElementById("bird-book"))));
   }
   return true;
 }
 
 async function saveBook(raw) {
-  const book = String(raw || "").trim().toLowerCase();
-  if (!book || (window.booksHere && !booksHere().some((item) => item.id === book))) return;
-  const response = await memberFetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book }) });
+  const open = new Set((window.booksHere ? booksHere() : []).map((book) => book.id));
+  const books = [...new Set((Array.isArray(raw) ? raw : [raw]).map((id) => String(id || "").trim().toLowerCase()).filter((id) => id && (!open.size || open.has(id))))];
+  if (!books.length) return;
+  const response = await memberFetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ books }) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) return;
-  window.memberBook = (payload.member && payload.member.book) || "";
-  if (window.fillBookSelect) fillBookSelect(document.getElementById("call-book"));
+  window.memberBook = (payload.member && payload.member.book) || books[0] || "";
+  window.memberBookList = (payload.member && payload.member.books) || books;
+  if (window.fillBookChecks) fillBookChecks(document.getElementById("call-book"));
   if (window.render) window.render();
+  if (typeof startPaint === "function" && document.querySelector(".find-start")) startPaint(1);
   const said = (document.getElementById("bird-line") || {}).textContent || "";
   if (said.startsWith("Which sportsbook")) birdGreet();
 }
@@ -675,7 +679,7 @@ async function saveListed(on) {
 document.getElementById("pane-profile").addEventListener("click", (event) => {
   if (event.target.closest("#member-out")) signOut();
   if (event.target.closest("#call-save")) saveCalledName(document.getElementById("call-name").value);
-  if (event.target.closest("#book-save")) saveBook(document.getElementById("call-book").value);
+  if (event.target.closest("#book-save")) saveBook(typeof bookChecks === "function" ? bookChecks(document.getElementById("call-book")) : []);
   if (event.target.closest("#profile-public")) saveListed(true);
   if (event.target.closest("#profile-private")) saveListed(false);
   if (event.target.closest("#profile-bank-on")) saveBank(true);

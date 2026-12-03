@@ -43,14 +43,42 @@ function stateName(code) {
   return (STATE_LAW[String(code || window.memberState || "").toUpperCase()] || {}).name || "your state";
 }
 
+function memberBooks() {
+  const raw = Array.isArray(window.memberBookList) && window.memberBookList.length ? window.memberBookList : (window.memberBook ? [window.memberBook] : []);
+  return [...new Set(raw.map((id) => String(id || "").trim().toLowerCase()).filter(Boolean))];
+}
+
+function usesBook(id) {
+  return memberBooks().includes(id);
+}
+
 function bookLink() {
-  const mine = BOOKS.find((book) => book.id === window.memberBook);
-  if (mine && booksHere().some((book) => book.id === mine.id)) return mine;
-  return booksHere()[0] || BOOKS[0];
+  const open = booksHere();
+  const mine = memberBooks().map((id) => BOOKS.find((book) => book.id === id)).find((book) => book && open.some((item) => item.id === book.id));
+  return mine || open[0] || BOOKS[0];
+}
+
+function fillBookChecks(node) {
+  if (!node) return;
+  const picked = new Set(memberBooks());
+  const open = booksHere();
+  node.replaceChildren(...open.map((book) => {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = book.id;
+    box.checked = picked.has(book.id);
+    label.append(box, document.createTextNode(book.name));
+    return label;
+  }));
+}
+
+function bookChecks(node) {
+  return node ? [...node.querySelectorAll("input:checked")].map((input) => input.value) : [];
 }
 
 function fillBookSelect(node) {
-  if (!node) return;
+  if (!node || node.tagName !== "SELECT") return;
   const picked = window.memberBook || "";
   const openIds = new Set(booksHere().map((book) => book.id));
   node.innerHTML = `<option value="">Choose your sportsbook</option>${BOOKS.map((book) => {
@@ -104,7 +132,7 @@ function applyMember(code) {
   ["member-state", "laws-state"].forEach((id) => fillStateSelect(document.getElementById(id), window.memberState));
   const callPick = document.getElementById("call-state-pick");
   if (callPick && window.saveState) paintStatePick(callPick, saveState, window.memberState);
-  fillBookSelect(document.getElementById("call-book"));
+  fillBookChecks(document.getElementById("call-book"));
   if (document.getElementById("pane-laws") && !document.getElementById("pane-laws").hidden) paintLaws();
 }
 
@@ -220,6 +248,9 @@ window.booksHere = booksHere;
 window.bookRoster = () => BOOKS.slice();
 window.bookLink = bookLink;
 window.fillBookSelect = fillBookSelect;
+window.fillBookChecks = fillBookChecks;
+window.bookChecks = bookChecks;
+window.usesBook = usesBook;
 window.stateName = stateName;
 fillStateSelect(document.getElementById("member-state"));
-fillBookSelect(document.getElementById("call-book"));
+fillBookChecks(document.getElementById("call-book"));

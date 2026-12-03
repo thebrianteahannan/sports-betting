@@ -428,6 +428,13 @@ function cleanBook(value) {
   return book;
 }
 
+function cleanBooks(value) {
+  const allowed = ["fanduel", "hardrock", "draftkings", "betmgm", "thescore"];
+  const books = [...new Set((Array.isArray(value) ? value : [value]).map((item) => String(item || "").trim().toLowerCase()).filter((item) => allowed.includes(item)))];
+  if (!books.length) throw new Error("Choose your sportsbooks.");
+  return books;
+}
+
 function cleanBorn(value) {
   const born = String(value || "").trim();
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(born);
@@ -470,7 +477,8 @@ function publicMember(user) {
     trialEndsAt: user.trialEndsAt || "",
     board: boardOpen(user),
     state: user.state || "",
-    book: user.book || "",
+    book: user.book || (Array.isArray(user.books) && user.books[0]) || "",
+    books: Array.isArray(user.books) && user.books.length ? user.books : (user.book ? [user.book] : []),
     sleeper: user.sleeper || "",
     hide: user.hide || {},
     teams: Array.isArray(user.teams) ? user.teams : null,
@@ -998,11 +1006,12 @@ async function onRequest(req, res) {
       if (url.pathname === "/api/book") {
         const user = await memberFrom(req);
         if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }
-        const book = body.hide || body.teams || body.league ? "" : cleanBook(body.book);
+        const settingBook = !(body.hide || body.teams || body.league);
+        const books = settingBook ? cleanBooks(body.books || body.book) : [];
         const data = await loadMembers();
         const row = data.users.find((item) => item.id === user.id);
         if (!row) throw new Error("That membership is not here.");
-        if (body.league) row.league = { pick: /^[A-Z]{2,5}$/.test(String(body.league.pick || "")) ? String(body.league.pick) : "", open: !!body.league.open }; else if (body.teams) row.teams = [...new Set((Array.isArray(body.teams) ? body.teams : []).map((team) => String(team || "").trim()).filter((team) => /^[A-Z]{2,4}\|[A-Za-z0-9 .'&-]{2,30}$/.test(team)))].slice(0, 40); else if (body.hide) row.hide = { defense: !!body.hide.defense, bench: !!body.hide.bench, empty: !!body.hide.empty, out: !!body.hide.out, stars: !!body.hide.stars, teams: Object.fromEntries(Object.entries(body.hide.teams && typeof body.hide.teams === "object" ? body.hide.teams : {}).filter(([name, one]) => /^[A-Za-z0-9 .'&-]{2,40}$/.test(name) && one && typeof one === "object").slice(0, 300).map(([name, one]) => [name, { defense: !!one.defense, bench: !!one.bench, empty: !!one.empty, out: !!one.out, stars: !!one.stars }])) }; else row.book = book;
+        if (body.league) row.league = { pick: /^[A-Z]{2,5}$/.test(String(body.league.pick || "")) ? String(body.league.pick) : "", open: !!body.league.open }; else if (body.teams) row.teams = [...new Set((Array.isArray(body.teams) ? body.teams : []).map((team) => String(team || "").trim()).filter((team) => /^[A-Z]{2,4}\|[A-Za-z0-9 .'&-]{2,30}$/.test(team)))].slice(0, 40); else if (body.hide) row.hide = { defense: !!body.hide.defense, bench: !!body.hide.bench, empty: !!body.hide.empty, out: !!body.hide.out, stars: !!body.hide.stars, teams: Object.fromEntries(Object.entries(body.hide.teams && typeof body.hide.teams === "object" ? body.hide.teams : {}).filter(([name, one]) => /^[A-Za-z0-9 .'&-]{2,40}$/.test(name) && one && typeof one === "object").slice(0, 300).map(([name, one]) => [name, { defense: !!one.defense, bench: !!one.bench, empty: !!one.empty, out: !!one.out, stars: !!one.stars }])) }; else { row.books = books; row.book = books[0] || ""; }
         await saveMembers(data);
         sendJson(res, { member: publicMember(row) });
         return;

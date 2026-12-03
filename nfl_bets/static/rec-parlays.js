@@ -390,7 +390,7 @@ function recParlayCard(board, row) {
   if (game) head.append(Object.assign(document.createElement("b"), { textContent: game }));
   const pay = document.createElement("p");
   pay.className = "rec-parlay-pay";
-  pay.innerHTML = `${price ? `<i class="px">${price}</i>` : ""}${need ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${styleHit}${window.memberBook === "hardrock" ? `<i class="px rock" hidden></i>` : ""}`;
+  pay.innerHTML = `${price ? `<i class="px">${price}</i>` : ""}${need ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${styleHit}${(typeof usesBook === "function" ? usesBook("hardrock") : window.memberBook === "hardrock") ? `<i class="px rock" hidden></i>` : ""}`;
   const why = document.createElement("p");
   why.className = "rec-parlay-why";
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";
@@ -406,7 +406,7 @@ function recParlayCard(board, row) {
     item.dataset.rock = `${leg.pick.match || ""}|${leg.pick.label || leg.pick.text || ""}|${leg.pick.market || ""}`;
     item.dataset.player = leg.who || "";
     item.append(Number(leg.pick.n) >= 5 ? `${title} ${shown}, hit ${leg.pick.hits} of ${leg.pick.n}` : `${title} ${shown}`);
-    if (window.memberBook === "hardrock") {
+    if (typeof usesBook === "function" ? usesBook("hardrock") : window.memberBook === "hardrock") {
       const rock = document.createElement("i");
       rock.className = "px rock";
       rock.hidden = true;
@@ -538,7 +538,7 @@ function recParlayRockSend() {
 }
 
 function recParlayRock(list) {
-  if (window.memberBook !== "hardrock" || !list) return;
+  if ((typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock") || !list) return;
   [...list.children].forEach((card) => recParlayRockCards.add(card));
   list.querySelectorAll(".rec-parlay-legs li").forEach((item) => {
     const parts = String(item.dataset.rock || "").split("|");

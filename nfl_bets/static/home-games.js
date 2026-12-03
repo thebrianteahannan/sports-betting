@@ -348,14 +348,20 @@ function homeRecLogo(pick) {
 }
 
 function homeBookSay(pick) {
-  const mine = window.memberBook || "";
-  const row = { draftkings: ["draftkings", "DraftKings"], betmgm: ["betmgm", "BetMGM"], thescore: ["espnbet", "theScore"], hardrock: ["hardrockbet", "Hard Rock"] }[mine];
-  if (!row || !pick || !pick.books) return "";
-  const odds = pick.books[row[0]];
-  if (!odds) return "";
-  const n = Number(odds);
-  const shown = Number.isFinite(n) && n > 0 ? `+${n}` : String(odds);
-  return `${row[1]} has this at ${shown}.`;
+  if (!pick || !pick.books) return "";
+  const map = { draftkings: ["draftkings", "DraftKings"], betmgm: ["betmgm", "BetMGM"], thescore: ["espnbet", "theScore"], hardrock: ["hardrockbet", "Hard Rock"] };
+  const mine = (typeof memberBooks === "function" ? memberBooks() : [window.memberBook]).filter((id) => map[id]);
+  const pay = (odds) => { const n = Number(odds); return Number.isFinite(n) && n ? Math.round((n < 0 ? 10000 / Math.abs(n) : n) * 100) / 100 : null; };
+  const base = pay(pick.odds);
+  if (base == null) return "";
+  const better = mine.map((id) => {
+    const extra = pay(pick.books[map[id][0]]);
+    if (extra == null || extra <= base + 0.004) return null;
+    const gap = Math.round((extra - base) * 100) / 100;
+    const money = Math.abs(gap - Math.round(gap)) < 0.005 ? String(Math.round(gap)) : gap.toFixed(2);
+    return { money: gap, say: `${map[id][1]} pays $${money} more on $100` };
+  }).filter(Boolean).sort((a, b) => b.money - a.money);
+  return better.length ? `${better.map((row) => row.say).join(". ")}.` : "";
 }
 
 function homeRecRow(pick, index, opts) {

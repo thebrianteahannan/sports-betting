@@ -496,7 +496,7 @@ function manageSaveSay(rock, fanduel) {
 }
 
 function manageRockBit(leg) {
-  if (!leg || window.memberBook !== "hardrock") return "";
+  if (!leg || (typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock")) return "";
   const key = manageRockKey(leg);
   if (!manageRockPrices.has(key)) {
     manageRockBatch.push(leg);
@@ -514,7 +514,7 @@ function manageRockBit(leg) {
 }
 
 function manageRockParlay(legs) {
-  if (window.memberBook !== "hardrock" || !Array.isArray(legs) || legs.length < 2) return "";
+  if ((typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock") || !Array.isArray(legs) || legs.length < 2) return "";
   const odds = [];
   for (const leg of legs) {
     const key = manageRockKey(leg);
