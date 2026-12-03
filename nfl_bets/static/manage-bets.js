@@ -313,6 +313,10 @@ function manageLegRead(leg) {
   if (/any\s*time\s*touchdown/i.test(prop)) prop = "Anytime TD";
   if (/^(moneyline|to win)$/i.test(leg.market) || /^(moneyline|to win)$/i.test(prop)) { prop = "to win"; who = who.replace(/\s+to win$/i, ""); }
   const game = typeof gameShort === "function" && leg.match ? gameShort(leg.match) : String(leg.match || "");
+  if (/^(over|under)$/i.test(who) && /^[\d.]+$/.test(prop)) {
+    prop = `${who} ${prop}${/total/i.test(leg.market || "") ? " total" : ""}`;
+    who = game || "";
+  }
   const when = leg.kickoff && typeof window.when === "function" ? `${window.when(leg.kickoff)} ET` : "";
   return {
     who,
@@ -472,6 +476,12 @@ function manageLegTeam(leg, who) {
   return known(who);
 }
 
+function manageMatchLogos(match) {
+  const sides = String(match || "").split(/\s+@\s+/);
+  if (sides.length !== 2 || typeof quickAddLogoImg !== "function") return "";
+  return sides.map((side) => quickAddLogoImg(side.trim())).join("");
+}
+
 function manageLegLogo(leg, who) {
   if (typeof homeLogosLoad === "function") homeLogosLoad();
   const team = manageLegTeam(leg, who);
@@ -486,10 +496,11 @@ function manageLegLine(leg, legs, own, stake) {
   const line = document.createElement("div");
   line.className = "find-chose";
   const said = document.createElement("span");
+  const gameName = bits.who && bits.who === bits.game;
   said.innerHTML = [
-    bits.who && `<i class="who">${manageLegLogo(leg, bits.who)}${esc(bits.who)}</i>`,
-    spot && `<i class="spot">${esc(spot)}</i>`,
-    bits.game && `<i class="game">${esc(bits.game)}</i>`,
+    bits.who && `<i class="who">${gameName ? manageMatchLogos(leg.match) : manageLegLogo(leg, bits.who)}${esc(bits.who)}</i>`,
+    !gameName && spot && `<i class="spot">${esc(spot)}</i>`,
+    bits.game && bits.game !== bits.who && `<i class="game">${esc(bits.game)}</i>`,
     bits.prop && `<i class="prop">${esc(bits.prop)}</i>`,
     bits.odds && `<i class="px">${esc(bits.odds)}</i>`,
     typeof manageRockBit === "function" ? manageRockBit(leg, stake) : "",
@@ -499,7 +510,7 @@ function manageLegLine(leg, legs, own, stake) {
   ].filter(Boolean).join("");
   line.append(said, managePriceCall(leg));
   const who = said.querySelector("i.who");
-  if (who && bits.who) {
+  if (who && bits.who && !gameName) {
     who.classList.add("manage-who");
     who.tabIndex = 0;
     who.setAttribute("role", "button");
