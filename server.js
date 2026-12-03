@@ -474,6 +474,7 @@ function publicMember(user) {
     born: user.born || "",
     fullAt: user.fullAt || "",
     listed: user.listed !== false,
+    bankroll: user.bankroll === true,
     mustChangePass: Boolean(user.mustChangePass),
   };
 }
@@ -922,6 +923,17 @@ async function onRequest(req, res) {
         const user = await memberFrom(req);
         if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
         sendJson(res, await pullLive(String(body.card || "")));
+        return;
+      }
+      if (url.pathname === "/api/bankroll") {
+        const user = await memberFrom(req);
+        if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }
+        const data = await loadMembers();
+        const row = data.users.find((item) => item.id === user.id);
+        if (!row) throw new Error("That membership is not here.");
+        row.bankroll = body.bankroll === true;
+        await saveMembers(data);
+        sendJson(res, { member: publicMember(row) });
         return;
       }
       if (url.pathname === "/api/listed") {

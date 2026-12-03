@@ -25,6 +25,7 @@
 .find-board .quick-add-team-card > .quick-add-team { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; color: #e7c15a; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .find-board .quick-add-team-picks { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .find-board .quick-add-lines { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.1rem; }
+.find-board .quick-add-more { width: auto; min-height: 0; margin: 0.15rem 0 0.4rem; padding: 0; border: 0; background: none; color: #3dff6e; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 :is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-line { display: block !important; width: 100% !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.7rem 0.85rem !important; border: 1px solid #2c3742 !important; border-radius: 10px !important; background: rgba(255, 255, 255, 0.04) !important; box-shadow: none !important; color: #f4f7fb !important; font-size: 0.95rem !important; font-weight: 600 !important; letter-spacing: 0 !important; line-height: 1.35 !important; text-align: left !important; text-transform: none !important; cursor: pointer; -webkit-appearance: none; appearance: none; }
 :is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-line:hover { border-color: #3dff6e !important; }
 :is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-line.on { border-color: #3dff6e !important; background: rgba(61, 255, 110, 0.1) !important; }
@@ -602,6 +603,7 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 .rec-parlay-pay { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; margin: 0; font-size: 14px; font-weight: 700; }
 .rec-parlay-pay i { font-style: normal; }
 .rec-parlay-pay .px, .rec-parlay-pay .pay { color: #3dff6e; }
+.rec-parlay-pay .px.rock, .rec-parlay-legs .px.rock { margin-left: 0.35rem; color: #e7c15a; font-style: normal; font-weight: 800; }
 .desk-rec-pay i.style-hit, .rec-parlay-pay i.style-hit { padding: 0 0.42rem; border: 1px solid #3dff6e; border-radius: 999px; color: #3dff6e; font-weight: 800; }
 .rec-parlay-pay .pct, .rec-parlay-pay .hit { color: #e7c15a; }
 .rec-parlay-why { margin: 0; color: #d5deea; font-size: 14px; font-weight: 650; line-height: 1.35; }

@@ -136,6 +136,27 @@ function manageReveal(row) {
   }
 }
 
+function manageFilterSay(list, shown) {
+  const line = document.createElement("p");
+  line.className = "manage-filter-say";
+  const when = { all: "Any day", live: "Live", today: "Today", week: "This week" }[manageWhen] || "Today";
+  const kind = { all: "All bets", locked: "Locked", open: "Still building" }[typeof manageFilter === "string" ? manageFilter : "all"] || "All bets";
+  const total = (list || []).length;
+  const n = (shown || []).length;
+  const count = !total ? "No bets saved" : n === total ? `${total} saved` : `${n} of ${total} saved`;
+  const text = document.createElement("span");
+  text.textContent = `${when}. ${kind}. ${count}.`;
+  line.append(text);
+  if (manageWhen !== "today" || (typeof manageFilter === "string" && manageFilter !== "all")) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.textContent = "Clear";
+    clear.addEventListener("click", () => { manageWhen = "today"; if (typeof manageFilter !== "undefined") manageFilter = "all"; if (typeof manageRefresh === "function") manageRefresh(); });
+    line.append(clear);
+  }
+  return line;
+}
+
 function manageFilters(box) {
   const chip = (parent, label, on, pick) => {
     const button = document.createElement("button");
@@ -552,6 +573,7 @@ function manageSwapShow() {
 function manageLockStake(row) {
   const saved = typeof saveRowStake === "function" ? saveRowStake(row) : Number(row.stake) || 0;
   if (row && row.stakeTyped) return saved;
+  if (window.memberBank !== true) return saved || 5;
   const kelly = typeof bankKelly === "function" ? bankKelly(row.legs || [], row) : null;
   return kelly && kelly.edge && kelly.bet > 0 ? kelly.bet : saved;
 }

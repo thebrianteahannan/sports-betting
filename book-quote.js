@@ -89,7 +89,9 @@ async function totals(map, sport) {
   url.searchParams.set("ended", "false");
   url.searchParams.set("limit", "30");
   url.searchParams.set("bookmakerID", "hardrockbet");
-  url.searchParams.set("oddID", "points-all-game-ou-over,points-all-game-ou-under");
+  const ids = ["points-all-game-ou-over", "points-all-game-ou-under"];
+  if (sport === "NFL") ids.push("points-home-game-sp-home", "points-away-game-sp-away", "touchdowns-PLAYER_ID-game-yn-yes", "passing_yards-PLAYER_ID-game-ou-over", "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over");
+  url.searchParams.set("oddID", ids.join(","));
   url.searchParams.set("includeAltLines", "true");
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) return;
@@ -100,16 +102,61 @@ async function totals(map, sport) {
     const home = teams.home && teams.home.names && teams.home.names.long;
     if (!away || !home) return;
     const match = `${away} @ ${home}`;
-    Object.values(event.odds || {}).forEach((odd) => {
-      const book = odd && odd.byBookmaker && odd.byBookmaker.hardrockbet;
-      if (!book) return;
-      const rows = [{ overUnder: book.overUnder, odds: book.odds }].concat(book.altLines || []);
-      rows.forEach((row) => { if (row && row.odds != null && row.overUnder != null) map.set(`${match}|${odd.oddID}|${Number(row.overUnder)}`, Number(String(row.odds).replace("+", ""))); });
-    });
+    Object.values(event.odds || {}).forEach((odd) => keepOdd(map, match, odd));
   });
 }
 
+function keepOdd(map, match, odd) {
+  const book = odd && odd.byBookmaker && odd.byBookmaker.hardrockbet;
+  const id = odd && odd.oddID;
+  if (!book || !id) return;
+  const num = (odds) => Number(String(odds).replace("+", ""));
+  if (/game-sp-/.test(id)) {
+    const side = /sp-home/.test(id) ? "home" : "away";
+    [{ spread: book.spread || book.bookSpread, odds: book.odds }].concat(book.altLines || []).forEach((row) => {
+      const line = Number(row && (row.spread != null ? row.spread : row.bookSpread));
+      if (row && row.odds != null && Number.isFinite(line)) map.set(`${match}|spread|${side}|${line}`, num(row.odds));
+    });
+    return;
+  }
+  if (/game-yn-yes/.test(id)) { if (book.odds != null) map.set(`${match}|${id}|yes`, num(book.odds)); return; }
+  [{ overUnder: book.overUnder, odds: book.odds }].concat(book.altLines || []).forEach((row) => {
+    if (row && row.odds != null && row.overUnder != null) map.set(`${match}|${id}|${Number(row.overUnder)}`, num(row.odds));
+  });
+}
+
+function spreadPrice(map, leg) {
+  const text = `${leg.label || ""} ${leg.market || ""}`;
+  if (!/\bspread\b/i.test(text) || !leg.match) return null;
+  const num = text.match(/([+-]\d+(?:\.\d+)?)/);
+  const line = num ? Number(num[1]) : NaN;
+  if (!Number.isFinite(line)) return null;
+  const [away, home] = String(leg.match).split(/\s+@\s+/);
+  const blob = fold(`${leg.player || ""} ${leg.label || ""}`);
+  const side = blob.includes(fold(home)) ? "home" : blob.includes(fold(away)) ? "away" : "";
+  const odds = side ? map.get(`${leg.match}|spread|${side}|${line}`) : null;
+  return Number.isFinite(odds) ? odds : null;
+}
+
+function anytimePrice(map, leg) {
+  const text = fold(`${leg.label || ""} ${leg.market || ""}`);
+  if (!/anytime|any time/.test(text) || !/touchdown|\btd\b/.test(text) || !leg.match) return null;
+  const tokens = tokensOf(leg);
+  if (tokens.length < 2) return null;
+  let odds = null;
+  map.forEach((price, id) => {
+    if (!id.startsWith(`${leg.match}|touchdowns-`) || !id.endsWith("|yes")) return;
+    const blob = id.toLowerCase().replace(/_/g, " ");
+    if (tokens.every((word) => blob.includes(word))) odds = price;
+  });
+  return Number.isFinite(odds) ? odds : null;
+}
+
 function priceOf(map, leg) {
+  const spread = spreadPrice(map, leg);
+  if (Number.isFinite(spread)) return spread;
+  const anytime = anytimePrice(map, leg);
+  if (Number.isFinite(anytime)) return anytime;
   const want = wantOf(leg);
   const stat = statOf(leg);
   if (!want || !stat || !leg.match) return null;
@@ -134,7 +181,7 @@ function priceOf(map, leg) {
 async function quoteLegs(legs) {
   const list = Array.isArray(legs) ? legs.slice(0, 24) : [];
   const map = await index();
-  const sports = [...new Set(list.filter((leg) => statOf(leg) === "total").map((leg) => leg.sport || "NBA"))];
+  const sports = [...new Set(list.map((leg) => leg.sport).filter((sport) => sport === "NBA" || sport === "NFL"))];
   await Promise.all(sports.map((sport) => totals(map, sport).catch(() => null)));
   return { prices: list.map((leg) => ({ key: keyOf(leg), odds: priceOf(map, leg) })) };
 }

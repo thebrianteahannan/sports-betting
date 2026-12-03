@@ -115,7 +115,7 @@ function showMember(payload) {
   window.memberName = member.name || "";
   window.memberBorn = member.born || "";
   window.memberState = member.state || "";
-  window.memberBook = member.book || ""; window.memberSleeper = member.sleeper || ""; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; paintListed();
+  window.memberBook = member.book || ""; window.memberSleeper = member.sleeper || ""; window.memberHide = member.hide || {}; window.memberTeams = Array.isArray(member.teams) ? member.teams : null; window.memberLeague = member.league || null; window.memberListed = member.listed !== false; window.memberBank = member.bankroll === true; paintListed(); paintBank();
   if (typeof rosterHide === "function") rosterHide();
   window.fullAt = member.fullAt || "";
   if (window.applyMember) applyMember(window.memberState);
@@ -637,6 +637,26 @@ document.getElementById("bird-guide").addEventListener("pointerdown", (event) =>
   const note = window.lawNote ? lawNote() : "";
   if (note && line === note) window.lawShut = window.memberState || "";
 });
+function paintBank() {
+  const onBtn = document.getElementById("profile-bank-on"), offBtn = document.getElementById("profile-bank-off"), slate = document.getElementById("profile-slate");
+  const on = window.memberBank === true;
+  if (onBtn && offBtn) {
+    onBtn.classList.toggle("on", on); offBtn.classList.toggle("on", !on);
+    onBtn.setAttribute("aria-pressed", String(on)); offBtn.setAttribute("aria-pressed", String(!on));
+  }
+  if (slate) slate.hidden = !on;
+}
+
+async function saveBank(on) {
+  const response = await memberFetch("/api/bankroll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bankroll: !!on }) });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) return;
+  window.memberBank = !!(payload.member && payload.member.bankroll);
+  paintBank();
+  if (window.memberBank && typeof slateProfile === "function") slateProfile();
+  if (typeof manageRefresh === "function" && document.querySelector(".manage-board")) manageRefresh();
+}
+
 function paintListed() {
   const pub = document.getElementById("profile-public"), priv = document.getElementById("profile-private"), on = window.memberListed !== false;
   if (!pub || !priv) return;
@@ -658,6 +678,8 @@ document.getElementById("pane-profile").addEventListener("click", (event) => {
   if (event.target.closest("#book-save")) saveBook(document.getElementById("call-book").value);
   if (event.target.closest("#profile-public")) saveListed(true);
   if (event.target.closest("#profile-private")) saveListed(false);
+  if (event.target.closest("#profile-bank-on")) saveBank(true);
+  if (event.target.closest("#profile-bank-off")) saveBank(false);
 });
 window.birdGreet = birdGreet;
 function noteTaste(kind, detail) {

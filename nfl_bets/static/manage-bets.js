@@ -687,14 +687,15 @@ function manageFill(board) {
   board.replaceChildren();
   const filters = document.createElement("div");
   filters.className = "manage-filters";
+  if (typeof manageFilterSay === "function") filters.append(manageFilterSay(list, shown));
   if (typeof manageFilters === "function") manageFilters(filters);
   const next = manageNextLine(shown);
   if (!next.hidden) filters.append(next);
   if (typeof bankBar === "function") {
     const bar = bankBar();
     const span = typeof manageWhen === "string" ? manageWhen : "";
-    if (!bar.hidden && (span === "today" || span === "week")) filters.append(manageBankFold(bar));
-    else if (!bar.hidden) board.append(bar);
+    if (window.memberBank === true && !bar.hidden && (span === "today" || span === "week")) filters.append(manageBankFold(bar));
+    else if (window.memberBank === true && !bar.hidden) board.append(bar);
   }
   board.append(filters);
   manageZoomApply(manageZoom, { quiet: true, board, filling: true });

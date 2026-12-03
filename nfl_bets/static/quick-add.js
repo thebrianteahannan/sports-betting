@@ -14,6 +14,7 @@ function quickAddReset(keep) {
   quickAdd.player = "";
   quickAdd.prop = "";
   quickAdd.value = "";
+  quickAdd.valuesMore = false;
   quickAdd.q = "";
   quickAdd.added = "";
 }
@@ -24,6 +25,7 @@ function quickAddPick(key, side) {
   quickAdd.player = key || "";
   quickAdd.prop = "";
   quickAdd.value = "";
+  quickAdd.valuesMore = false;
 }
 
 function quickAddPeople(board) {
@@ -598,6 +600,20 @@ function quickAddValues(person, sport, prop, gameKey) {
   return rows.sort((a, b) => Number(quickAddBetRec(b.bet)) - Number(quickAddBetRec(a.bet)) || a.num - b.num || Number(a.under) - Number(b.under) || Number(a.bet.odds) - Number(b.bet.odds));
 }
 
+function quickAddValueWindow(rows, selected) {
+  if (rows.length <= 5) return rows;
+  const ladder = rows.map((row, index) => ({ row, index })).sort((a, b) => a.row.num - b.row.num || Number(a.row.under) - Number(b.row.under));
+  const keep = new Set();
+  const mark = (at) => { for (let i = at - 2; i <= at + 2; i += 1) if (ladder[i]) keep.add(ladder[i].index); };
+  let hit = false;
+  ladder.forEach((item, at) => {
+    const key = typeof parlayKey === "function" ? parlayKey(item.row.bet) : "";
+    if (quickAddBetRec(item.row.bet) || (selected && key === selected)) { mark(at); hit = true; }
+  });
+  if (!hit) mark(Math.floor(ladder.length / 2));
+  return rows.filter((_, index) => keep.has(index));
+}
+
 function quickAddRecPick(bet) {
   if (!bet) return null;
   const stored = typeof scriptRecAll !== "undefined" ? scriptRecAll.get(`${bet.label}|${bet.market}`) : null;
@@ -1167,6 +1183,7 @@ function quickAddBox(board) {
   const chipFor = ([key, row]) => quickAddChip(row.label, quickAdd.prop === key, () => {
     quickAdd.prop = key;
     quickAdd.value = "";
+    quickAdd.valuesMore = false;
     quickAdd.added = "";
     paint();
   }, { rec: row.rec });
@@ -1210,11 +1227,27 @@ function quickAddBox(board) {
   } else {
     const lines = document.createElement("div");
     lines.className = "quick-add-lines";
-    values.forEach((row) => {
+    const shown = quickAdd.valuesMore ? values : quickAddValueWindow(values, quickAdd.value);
+    shown.forEach((row) => {
       const key = typeof parlayKey === "function" ? parlayKey(row.bet) : "";
       lines.append(quickAddLineButton(person, row.bet, quickAdd.value === key, () => { quickAdd.value = key; paint(); }));
     });
     valueStep.append(lines);
+    if (shown.length < values.length) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "quick-add-more";
+      more.textContent = "View all";
+      more.addEventListener("click", () => { quickAdd.valuesMore = true; paint(); });
+      valueStep.append(more);
+    } else if (quickAdd.valuesMore && values.length > 5) {
+      const less = document.createElement("button");
+      less.type = "button";
+      less.className = "quick-add-more";
+      less.textContent = "Show less";
+      less.addEventListener("click", () => { quickAdd.valuesMore = false; paint(); });
+      valueStep.append(less);
+    }
   }
   box.append(valueStep);
 

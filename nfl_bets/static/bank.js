@@ -343,6 +343,7 @@ function bankSettle(id, result) {
 }
 
 function bankFillStake() {
+  if (window.memberBank !== true) return;
   if (typeof parlayLeg === "undefined" || !parlayLeg.size) return;
   const open = window.parlayOpenId && typeof saveList === "function" && saveList().find((row) => row.id === window.parlayOpenId);
   if (window.parlayStakeTyped || (open && open.stakeTyped) || (open && open.locked)) return;
@@ -353,6 +354,7 @@ function bankFillStake() {
 
 function bankPaintTicket() {
   document.querySelectorAll(".find-tray .bank-kelly, .find-tray .bank-note").forEach((node) => node.remove());
+  if (window.memberBank !== true) return;
   if (typeof parlayLeg === "undefined" || !parlayLeg.size) return;
   const kelly = bankKelly([...parlayLeg.values()]);
   document.querySelectorAll(".find-tray .find-ticket").forEach((ticket) => {
@@ -457,7 +459,7 @@ function bankWatchRecords() {
 }
 
 function bankCard(card, row) {
-  if (!card || !row) return;
+  if (!card || !row || window.memberBank !== true) return;
   const legs = row.legs || [];
   legs.forEach(bankAskCard);
   const kelly = bankKelly(legs, row);

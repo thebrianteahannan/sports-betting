@@ -349,6 +349,7 @@ function recParlayCard(board, row) {
   const card = document.createElement("article");
   card.className = `rec-parlay-card m-${row.place}`;
   card.dataset.legs = String((row.legs || []).length);
+  card.dataset.sport = (row.legs[0] && (row.legs[0].pick.sport || (typeof homePickSport === "function" ? homePickSport(row.legs[0].pick) : ""))) || "";
   card.dataset.team = recParlayTeamRow(row) ? "1" : "";
   card.dataset.place = row.place || "";
   if (row.record) card.dataset.record = "1";
@@ -366,7 +367,6 @@ function recParlayCard(board, row) {
   const styleHit = styleShown == null ? "" : `<i class="style-hit" title="The hit rate filter uses this.">Hit ${styleShown}%</i>`;
   const price = Number.isFinite(row.price) ? (row.price > 0 ? `+${row.price}` : String(row.price)) : "";
   const need = Number(row.need) > 0 ? `${(row.need * 100).toFixed(1)}%` : "";
-  const ours = Number(row.ours) > 0 ? `${(row.ours * 100).toFixed(1)}%` : "";
   const cash = (row.score || row.record) && typeof findCash === "function" ? findCash(row.price) : "";
   const games = row.legs.map((leg) => String(leg.pick.match || ""));
   const named = [...new Set(games.filter(Boolean))];
@@ -380,7 +380,7 @@ function recParlayCard(board, row) {
   if (game) head.append(Object.assign(document.createElement("b"), { textContent: game }));
   const pay = document.createElement("p");
   pay.className = "rec-parlay-pay";
-  pay.innerHTML = `${styleHit}${price ? `<i class="px">${price}</i>` : ""}${need ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${ours ? `<i class="hit">We have it at ${ours}</i>` : ""}`;
+  pay.innerHTML = `${price ? `<i class="px">${price}</i>` : ""}${need ? `<i class="pct">${need}</i>` : ""}${cash ? `<i class="pay">$5 profits ${cash}</i>` : ""}${styleHit}${window.memberBook === "hardrock" ? `<i class="px rock" hidden></i>` : ""}`;
   const why = document.createElement("p");
   why.className = "rec-parlay-why";
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";
@@ -393,7 +393,15 @@ function recParlayCard(board, row) {
     const item = document.createElement("li");
     const shown = Number(leg.pick.odds) > 0 ? `+${leg.pick.odds}` : String(leg.pick.odds);
     const title = typeof homeRecTitle === "function" ? homeRecTitle(leg.pick) : `${leg.who} ${leg.pick.text || leg.pick.label || ""}`;
-    item.textContent = Number(leg.pick.n) >= 5 ? `${title} ${shown}, hit ${leg.pick.hits} of ${leg.pick.n}` : `${title} ${shown}`;
+    item.dataset.rock = `${leg.pick.match || ""}|${leg.pick.label || leg.pick.text || ""}|${leg.pick.market || ""}`;
+    item.dataset.player = leg.who || "";
+    item.append(Number(leg.pick.n) >= 5 ? `${title} ${shown}, hit ${leg.pick.hits} of ${leg.pick.n}` : `${title} ${shown}`);
+    if (window.memberBook === "hardrock") {
+      const rock = document.createElement("i");
+      rock.className = "px rock";
+      rock.hidden = true;
+      item.append(rock);
+    }
     list.append(item);
   });
   const go = document.createElement("button");
@@ -473,6 +481,66 @@ function recParlayTune(box) {
   if (typeof recDialSeat === "function") recDialSeat(counts);
 }
 
+const recParlayRockPrices = new Map();
+let recParlayRockTimer = 0;
+let recParlayRockBatch = [];
+const recParlayRockCards = new Set();
+
+function recParlayRockShown(odds) {
+  const n = Number(odds);
+  if (!Number.isFinite(n) || !n) return "";
+  return n > 0 ? `+${n}` : String(n);
+}
+
+function recParlayRockPaint() {
+  recParlayRockCards.forEach((card) => {
+    if (!card.isConnected) { recParlayRockCards.delete(card); return; }
+    const legs = [...card.querySelectorAll(".rec-parlay-legs li")];
+    const prices = legs.map((item) => recParlayRockPrices.get(item.dataset.rock || ""));
+    legs.forEach((item, index) => {
+      const bit = item.querySelector(".px.rock");
+      const shown = recParlayRockShown(prices[index]);
+      if (!bit) return;
+      bit.hidden = !shown;
+      bit.textContent = shown ? `Hard Rock ${shown}` : "";
+    });
+    const spot = card.querySelector(".rec-parlay-pay .px.rock");
+    const ready = prices.length && prices.every((odds) => Number.isFinite(Number(odds)) && Number(odds));
+    if (!spot) return;
+    const price = ready ? recParlayPrice(prices.map((odds) => ({ pick: { odds } }))) : null;
+    const shown = recParlayRockShown(price);
+    spot.hidden = !shown;
+    spot.textContent = shown ? `Hard Rock ${shown}` : "";
+  });
+}
+
+function recParlayRockSend() {
+  const legs = recParlayRockBatch.splice(0);
+  const fresh = legs.filter((leg) => !recParlayRockPrices.has(`${leg.match}|${leg.label}|${leg.market}`));
+  fresh.forEach((leg) => recParlayRockPrices.set(`${leg.match}|${leg.label}|${leg.market}`, null));
+  if (!fresh.length) { recParlayRockPaint(); return; }
+  const chunks = [];
+  for (let i = 0; i < fresh.length; i += 24) chunks.push(fresh.slice(i, i + 24));
+  Promise.all(chunks.map((chunk) => fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ list: "rock", legs: chunk }) }).then((res) => (res.ok ? res.json() : {})).catch(() => ({})))).then((parts) => {
+    parts.forEach((data) => (data.prices || []).forEach((row) => { if (row && row.key) recParlayRockPrices.set(row.key, row.odds || ""); }));
+    recParlayRockPaint();
+  });
+}
+
+function recParlayRock(list) {
+  if (window.memberBook !== "hardrock" || !list) return;
+  [...list.children].forEach((card) => recParlayRockCards.add(card));
+  list.querySelectorAll(".rec-parlay-legs li").forEach((item) => {
+    const parts = String(item.dataset.rock || "").split("|");
+    const match = parts[0] || "", label = parts[1] || "", market = parts.slice(2).join("|");
+    const card = item.closest(".rec-parlay-card");
+    const sport = (card && card.dataset.sport) || (/spread|touchdown|yards|reception/i.test(label) ? "NFL" : "");
+    recParlayRockBatch.push({ match, label, market, player: item.dataset.player || "", sport });
+  });
+  clearTimeout(recParlayRockTimer);
+  recParlayRockTimer = setTimeout(recParlayRockSend, 40);
+}
+
 function recParlayPaint(board, box) {
   box.querySelectorAll(":scope > .rec-parlay-list, :scope > .desk-games-note:not(.rec-dial-empty), :scope > .rec-parlay-empty").forEach((node) => node.remove());
   const made = recParlayBuild(board);
@@ -503,6 +571,7 @@ function recParlayPaint(board, box) {
     return;
   }
   box.append(list);
+  recParlayRock(list);
   const next = box.querySelector("button.rec-dial-next") || (typeof recDialNext === "function" ? recDialNext() : null);
   if (next) box.append(next);
   recParlayTune(box);
