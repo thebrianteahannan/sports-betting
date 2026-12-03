@@ -234,7 +234,7 @@ const LIVE_WHEN = [["done", "Finished Today"], ["live", "Live"], ["next", "Upcom
 const liveAsked = new URLSearchParams(location.search).get("span");
 const liveSaved = (() => { try { return localStorage.getItem("liveSpan") || ""; } catch (error) { return ""; } })();
 const liveSpanAlias = { past: "done", today: "", week: "week" };
-let liveLast = null, liveSpan = LIVE_WHEN.some(([id]) => id === (liveAsked || liveSaved)) ? (liveAsked || liveSaved) : (liveSpanAlias[liveAsked || liveSaved] || ""), liveSpanHeld = Boolean(liveSpan), liveSpanChosen = liveSpanHeld, liveFiltersOpen = false;
+let liveLast = null, liveSpan = LIVE_WHEN.some(([id]) => id === (liveAsked || liveSaved)) ? (liveAsked || liveSaved) : (liveSpanAlias[liveAsked || liveSaved] || ""), liveSpanHeld = Boolean(liveSpan), liveSpanChosen = liveSpanHeld, liveSpanPinned = false, liveFiltersOpen = false;
 if (liveAsked && !new URLSearchParams(location.search).get("game")) history.replaceState(null, "", location.pathname);
 const liveRecOpen = new Set(), liveHistOpen = new Set();
 document.addEventListener("toggle", (event) => { const key = event.target.dataset && event.target.dataset.hk; if (key) { if (event.target.open) liveHistOpen.add(key); else liveHistOpen.delete(key); } }, true);
@@ -408,6 +408,7 @@ function liveFiltersClear() {
   liveSpan = "";
   liveSpanHeld = false;
   liveSpanChosen = false;
+  liveSpanPinned = false;
   try {
     localStorage.removeItem("liveSpan");
     localStorage.setItem("liveLeagues", "[]");
@@ -502,6 +503,7 @@ function livePaint(data, quiet) {
   const live = liveOnlyId ? just(liveAll) : (mineBoard ? liveAll.filter(liveHasMine) : liveOnly(liveAll));
   const pgaLive = liveOnlyId ? just(pgaAll) : (mineBoard ? pgaAll.filter(liveHasMine) : liveOnly(pgaAll));
   const liveCount = live.length + pgaLive.length;
+  if (!liveSpanPinned && (liveAll.length + pgaAll.length)) { liveSpan = "live"; liveSpanHeld = true; }
   if (!liveOnlyId && liveSpan === "live" && !(liveAll.length + pgaAll.length)) {
     const fall = upcoming.length ? "next" : tomorrow.length ? "tomorrow" : later.length ? "week" : "";
     if (fall) liveSpan = fall;
@@ -866,6 +868,7 @@ document.getElementById("live").addEventListener("click", (event) => {
     liveSpan = span.dataset.week;
     liveSpanHeld = true;
     liveSpanChosen = true;
+    liveSpanPinned = true;
     try { localStorage.setItem("liveSpan", liveSpan); } catch (error) { console.log("[live] could not keep this week", error); }
     if (liveLast) livePaint(liveLast, true);
     return;

@@ -172,18 +172,34 @@ async function pullBoardNow(all) {
   return { at: now, live, next: next.slice(0, 8), ...(all ? { done } : {}) };
 }
 
-async function liveBoard(all, opts) {
-  const force = !!(opts && opts.refresh);
-  const mem = snapMem.value;
-  if (!force && mem && Date.now() - Number(mem.at) < 10 * 60000) return shapeSnap(mem, all);
-  const saved = force ? null : await Promise.race([
+function snapAge(board) {
+  return board && board.at ? Date.now() - Number(board.at) : Infinity;
+}
+
+function newerSnap(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  return Number(a.at) >= Number(b.at) ? a : b;
+}
+
+async function readSnapSoon() {
+  return Promise.race([
     readSnap().catch(() => null),
     new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
   ]);
-  if (saved && Date.now() - Number(saved.at) < 10 * 60000) return shapeSnap(saved, all);
+}
+
+async function liveBoard(all, opts) {
+  const force = !!(opts && opts.refresh);
+  const mem = snapMem.value;
+  if (!force && snapAge(mem) < 15000) return shapeSnap(mem, all);
+  const saved = force ? null : await readSnapSoon();
+  const best = newerSnap(saved, mem);
+  if (!force && snapAge(best) < 10 * 60000) return shapeSnap(best, all);
   const board = await pullBoard(all);
+  if (!(board.live || []).length && (best && (best.live || []).length) && snapAge(best) < 2 * 60000) return shapeSnap(best, all);
   if (sawGames(board)) writeSnap(board).catch(() => {});
-  else if (saved && Date.now() - Number(saved.at) < 10 * 60000) return shapeSnap(saved, all);
+  else if (snapAge(best) < 10 * 60000) return shapeSnap(best, all);
   return board;
 }
 
