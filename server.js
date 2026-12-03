@@ -782,6 +782,13 @@ async function onRequest(req, res) {
       sendJson(res, await require("./live-recs").recTop(120, url.searchParams.get("when")).catch(() => ({ picks: [] })));
       return;
     }
+    if (req.method === "POST" && url.pathname === "/api/book-check") {
+      const who = await memberFrom(req);
+      if (who && refuseBoard(res, who)) return;
+      await require("./live-recs").fairTick(true).catch((error) => console.error("fair price failed:", error));
+      sendJson(res, { ok: true });
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/lazy-pick") {
       const who = await memberFrom(req);
       // Guests can roll the bored / Feeling lazy die; signed-in trial-over still blocked.

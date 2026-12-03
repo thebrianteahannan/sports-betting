@@ -54,33 +54,33 @@ function keepBets(bets) {
     bags.push({ even, list: list.slice(0, 32) });
   });
   let picked = bags.flatMap((bag) => bag.list);
-  while (mains.length + picked.length > mains.length + 160) {
-    let worst = null;
-    bags.forEach((bag) => {
-      const last = bag.list[bag.list.length - 1];
-      if (!last || last === bag.even) return;
-      const far = Math.abs(lineOf(last) - lineOf(bag.even));
-      if (!worst || far > worst.far) worst = { bag, far };
-    });
-    if (!worst) break;
-    worst.bag.list.pop();
+  if (picked.length > 160) {
+    const extra = [];
+    bags.forEach((bag) => bag.list.forEach((bet) => { if (bet !== bag.even) extra.push({ bet, far: Math.abs(lineOf(bet) - lineOf(bag.even)) }); }));
+    extra.sort((a, b) => b.far - a.far);
+    const drop = new Set(extra.slice(0, picked.length - 160).map((row) => row.bet));
+    bags.forEach((bag) => { bag.list = bag.list.filter((bet) => !drop.has(bet)); });
     picked = bags.flatMap((bag) => bag.list);
   }
   return mains.concat(picked);
 }
 
-function bookOf(pools) {
+async function bookOf(pools) {
   const people = new Map();
   const skip = /\b(and|or|the|each|half|to|record|score|in|a|an|both|teams)\b/i;
+  const pause = () => new Promise((resolve) => setImmediate(resolve));
   function put(key, name, kind, bet) {
     if (!key || !name || !bet || !Number.isFinite(Number(bet.odds)) || Number(bet.odds) === 0) return;
-    const row = people.get(key) || { key, name, kind, bets: [] };
+    const row = people.get(key) || { key, name, kind, bets: [], seen: new Set() };
     const id = `${bet.label}|${bet.odds}|${bet.match}`;
-    if (row.bets.some((item) => `${item.label}|${item.odds}|${item.match}` === id)) return;
+    if (row.seen.has(id)) return;
+    row.seen.add(id);
     row.bets.push({ label: String(bet.label), odds: Number(bet.odds), market: String(bet.market || ""), match: String(bet.match || ""), sport: String(bet.sport || ""), kickoff: String(bet.kickoff || "") });
     people.set(key, row);
   }
-  (pools || []).forEach(([game, legs]) => {
+  const list = pools || [];
+  for (let gi = 0; gi < list.length; gi += 1) {
+    const [game, legs] = list[gi];
     const away = String(game.awayName || (game.match || "").split(" @ ")[0] || "").trim();
     const home = String(game.homeName || (game.match || "").split(" @ ")[1] || "").trim();
     const teams = [away, home].filter(Boolean).map((name) => ({ key: `team:${name.toLowerCase()}`, name }));
@@ -109,22 +109,26 @@ function bookOf(pools) {
       const line = over && Number((String(over.runner || over.label || "").match(/(\d+(?:\.\d+)?)/) || [])[1]);
       if (over && under && Number.isFinite(line)) teams.forEach((team) => { put(team.key, team.name, "team", { ...where, label: `Over ${line}`, odds: over.odds, market: "Total" }); put(team.key, team.name, "team", { ...where, label: `Under ${line}`, odds: under.odds, market: "Total" }); });
     }
-    (legs || []).forEach((leg) => {
+    let stepped = 0;
+    for (const leg of legs || []) {
       const market = String(leg.market || "").trim();
       // Alternate totals were copied onto both teams (~90 lines each) and froze Build a bet.
-      if (/^alternate total\b/i.test(market)) return;
+      if (/^alternate total\b/i.test(market)) continue;
       const blob = `${leg.runner || ""} ${leg.label || ""} ${market}`;
       const team = teams.find((item) => { const name = item.name.toLowerCase(); const nick = name.split(/\s+/).pop().replace(/[^a-z]/g, ""); return blob.toLowerCase().includes(name) || (nick.length > 3 && blob.toLowerCase().includes(nick)); });
       const bet = { ...where, label: String(leg.label || leg.runner || ""), odds: leg.odds, market };
-      if (team) { put(team.key, team.name, "team", bet); return; }
-      if (/\bto\b/i.test(`${leg.runner || ""} ${leg.label || ""}`)) return;
+      if (team) { put(team.key, team.name, "team", bet); continue; }
+      if (/\bto\b/i.test(`${leg.runner || ""} ${leg.label || ""}`)) continue;
       const key = who(leg).replace(/\s+to\b.*$/, "").trim();
       const words = key.split(" ").filter(Boolean);
       const shown = String(leg.runner || leg.label || "").split(/\d/)[0].replace(/\s+(over|under)\b.*$/i, "").replace(/\s+to\b.*$/i, "").replace(/[\s\-–—:]+$/, "").trim();
-      if (words.length < 2 || words.length > 3 || skip.test(key) || /^(over|under)\b/i.test(key) || /[()]/.test(shown)) return;
+      if (words.length < 2 || words.length > 3 || skip.test(key) || /^(over|under)\b/i.test(key) || /[()]/.test(shown)) continue;
       put(key, shown || key, "player", bet);
-    });
-  });
+      stepped += 1;
+      if (stepped % 800 === 0) await pause();
+    }
+    if (gi % 2 === 1) await pause();
+  }
   const rows = [...people.values()].map((row) => {
     row.bets = keepBets(row.bets);
     return row;
@@ -186,7 +190,7 @@ async function nameBook(games, offerLegs, span) {
     }));
     pools.push(...chunk);
   }
-  const book = bookOf(pools);
+  const book = await bookOf(pools);
   book.checked = open.length;
   bookCache.set(key, { at: now, book });
   return book;

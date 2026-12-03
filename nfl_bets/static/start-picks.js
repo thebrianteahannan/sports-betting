@@ -1360,12 +1360,54 @@ function startArbHits(picks) {
   }).filter(Boolean).sort((a, b) => b.better[0].points - a.better[0].points);
 }
 
+function arbChecked(picks) {
+  const times = (picks || []).map((pick) => Number(pick && pick.booksAt)).filter((n) => n > 0);
+  if (!times.length) return "";
+  const at = Math.min(...times);
+  const day = new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const clock = new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  if (day === today) return `${clock} ET`;
+  const when = new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" });
+  return `${when}, ${clock} ET`;
+}
+
+function arbRefresh(button) {
+  if (arbRefresh.busy) return;
+  arbRefresh.busy = true;
+  button.disabled = true;
+  button.textContent = "Checking prices.";
+  fetch("/api/book-check", { method: "POST", credentials: "same-origin" }).then((res) => {
+    if (!res.ok) throw new Error("check");
+    if (typeof homeRecs !== "undefined" && homeRecs) homeRecs.at = 0;
+    if (typeof homeRecsLoad === "function") homeRecsLoad(typeof startNeedsWeek === "function" && startNeedsWeek() ? "week" : "auto");
+  }).catch(() => {
+    if (button.isConnected) { button.disabled = false; button.textContent = "Check prices"; }
+  }).finally(() => { arbRefresh.busy = false; });
+}
+
+function arbCheckRow(picks) {
+  const row = document.createElement("p");
+  row.className = "desk-games-note arb-check";
+  const at = arbChecked(picks);
+  if (at) row.append(Object.assign(document.createElement("span"), { textContent: `Checked at ${at}.` }));
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "desk-games-link";
+  button.textContent = arbRefresh.busy ? "Checking prices." : "Check prices";
+  button.disabled = !!arbRefresh.busy;
+  button.addEventListener("click", () => arbRefresh(button));
+  row.append(button);
+  return row;
+}
+
 function startArbPage(board, picks) {
   const box = document.createElement("div");
   box.className = "find-start-recs";
   const note = (text) => box.append(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: text }));
   if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length) || (typeof tagStackPayReady === "function" && !tagStackPayReady())) return [startBigLoad()];
   const hits = startArbHits(picks);
+  box.append(arbCheckRow(picks));
   if (!((homeRecs && homeRecs.picks) || []).some((pick) => pick && pick.books)) { note("The other books are still loading."); return [box]; }
   if (!hits.length) { note("No other book has a better price on these."); return [box]; }
   hits.forEach(({ pick, better }) => {
