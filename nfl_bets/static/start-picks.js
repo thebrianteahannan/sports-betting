@@ -1447,6 +1447,7 @@ function startArbPage(board, picks) {
   const note = (text) => box.append(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: text }));
   if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length) || (typeof tagStackPayReady === "function" && !tagStackPayReady())) return [startBigLoad()];
   const hits = startArbHits(picks);
+  if (typeof bonusHedgeCard === "function") box.append(bonusHedgeCard());
   box.append(arbCheckRow(picks));
   if (!((homeRecs && homeRecs.picks) || []).some((pick) => pick && pick.books)) { note("The other books are still loading."); return [box]; }
   if (!hits.length) { note("No other book has a better price on these."); return [box]; }

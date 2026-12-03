@@ -125,6 +125,47 @@ function weatherPop(period) {
   return Number.isFinite(value) ? value : null;
 }
 
+function weatherGlyph(name) {
+  const path = {
+    snow: `<path d="M12 2.5v19M4.8 7.2l14.4 9.6M19.2 7.2L4.8 16.8"/><path d="M12 6.2l-1.7 2.2M12 6.2l1.7 2.2M12 17.8l-1.7-2.2M12 17.8l1.7-2.2M7.2 9.2l2.4.2M16.8 9.2l-2.4.2M7.2 14.8l2.4-.2M16.8 14.8l-2.4-.2"/>`,
+    rain: `<path d="M8 14.5a4 4 0 0 1 .4-8 3.3 3.3 0 0 1 6.3 1.1A3 3 0 0 1 16.6 14.5z"/><path d="M9 16.8v2.6M12 16.8v2.6M15 16.8v2.6"/>`,
+    cloud: `<path d="M8 16a4 4 0 0 1 .4-8 3.3 3.3 0 0 1 6.3 1.1A3 3 0 0 1 16.6 16z"/>`,
+    sun: `<circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>`,
+    wind: `<path d="M4 8.5h9.2a2 2 0 1 0-1.4-3.4M4 12.5h12a2 2 0 1 1-1.4 3.4M4 16.5h6"/>`,
+    drop: `<path d="M12 3.2s4.6 5.4 4.6 8.6a4.6 4.6 0 0 1-9.2 0C7.4 8.6 12 3.2 12 3.2z"/>`,
+    storm: `<path d="M8 13.2a3.6 3.6 0 0 1 .4-7.2 3 3 0 0 1 5.7 1A2.7 2.7 0 0 1 16.2 13z"/><path d="M12.6 13.2l-2.2 3.2h2.2L10.2 20"/>`,
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${path[name] || path.cloud}</svg>`;
+}
+
+function weatherIco(name) {
+  const hold = document.createElement("span");
+  hold.className = "news-sky-ico";
+  hold.innerHTML = weatherGlyph(name);
+  return hold;
+}
+
+function weatherIcon(short, kind) {
+  const line = String(short || "");
+  if (/thunder|tstorm/i.test(line)) return "storm";
+  if (kind === "snow" || /snow|flurr|sleet|wintry|blizzard/i.test(line)) return "snow";
+  if (kind === "rain" || /rain|drizzle|shower/i.test(line)) return "rain";
+  if (/sun|clear|fair/i.test(line)) return "sun";
+  return "cloud";
+}
+
+function weatherCaption(hour) {
+  if (hour.word === "Snow" || hour.word === "Rain") return hour.word;
+  if (hour.kind && (hour.word === "Chance" || hour.word === "Slight")) return `${hour.word} ${hour.kind}`;
+  if (/cloud/i.test(hour.short)) return "Cloudy";
+  if (/sun|clear|fair/i.test(hour.short)) return "Clear";
+  return hour.word === "Dry" ? "Dry" : (hour.word || "");
+}
+
+function weatherWhen(aim, tz) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(aim));
+}
+
 function weatherWord(kind, pop) {
   if (kind === "snow" && pop >= 60) return "Snow";
   if (kind === "rain" && pop >= 60) return "Rain";
@@ -207,28 +248,41 @@ function weatherBoard(host, hours, kick, known) {
   const board = weatherEl("div", "news-sky-hours");
   hours.forEach((hour) => {
     const on = known && Math.abs(hour.start - kick) < 45 * 60 * 1000;
+    const face = weatherFace(new Date(hour.start).toISOString(), host.dataset.tz, false);
     const col = weatherEl("div", `news-sky-hour${hour.bucket ? ` is-${hour.bucket}` : ""}${on ? " is-kick" : ""}`);
-    col.title = hour.short;
-    col.append(weatherEl("b", "", weatherFace(new Date(hour.start).toISOString(), host.dataset.tz, false)));
-    col.append(weatherEl("span", "", hour.word));
-    col.append(weatherEl("span", "", `${hour.temp}°`));
-    col.append(weatherEl("span", "", hour.wind || "—"));
-    col.append(weatherEl("span", "", hour.pop == null ? "—" : `${hour.pop}%`));
+    col.title = [on ? "Kickoff hour." : "", hour.short, hour.wind].filter(Boolean).join(" ");
+    col.append(weatherEl("b", "", face));
+    if (on) col.append(weatherEl("b", "news-sky-kickmark", "Kick"));
+    col.append(weatherIco(weatherIcon(hour.short, hour.kind)));
+    col.append(weatherEl("span", "news-sky-cap", weatherCaption(hour)));
+    col.append(weatherEl("span", "news-sky-temp", `${hour.temp}°`));
+    const pop = weatherEl("span", "news-sky-pop");
+    pop.append(weatherIco("drop"), document.createTextNode(hour.pop == null ? "—" : `${hour.pop}%`));
+    col.append(pop);
+    const wind = weatherEl("span", "news-sky-wind");
+    wind.append(weatherIco("wind"), document.createTextNode(hour.mph ? `${hour.mph} mph` : "Calm"));
+    col.append(wind);
     board.append(col);
   });
   host.append(board);
-  host.append(weatherEl("p", "news-sky-source", known ? "Gold outline is the kickoff hour. Blue is snow or rain on that hour. The percent is the chance of precipitation." : "Kickoff time is not on the card, so this is Sunday afternoon at the stadium."));
 }
 
-function weatherTiles(host, periods) {
+function weatherTiles(host, periods, aim, known) {
   const board = weatherEl("div", "news-sky-periods");
   periods.forEach((period) => {
     const kind = weatherKind(period.shortForecast);
     const pop = weatherPop(period);
-    const tile = weatherEl("div", `news-sky-period${kind ? ` is-${kind}` : ""}`);
+    const start = Date.parse(period.startTime);
+    const end = Date.parse(period.endTime || "") || start + 12 * 3600000;
+    const on = known && start <= aim && end > aim;
+    const tile = weatherEl("div", `news-sky-period${kind ? ` is-${kind}` : ""}${on ? " is-kick" : ""}`);
     tile.append(weatherEl("b", "", period.name));
-    tile.append(weatherEl("span", "", `${period.temperature}°`));
-    tile.append(weatherEl("span", "", pop == null ? "—" : `${pop}%`));
+    if (on) tile.append(weatherEl("b", "news-sky-kickmark", "Game"));
+    tile.append(weatherIco(weatherIcon(period.shortForecast, kind)));
+    tile.append(weatherEl("span", "news-sky-temp", `${period.temperature}°`));
+    const chance = weatherEl("span", "news-sky-pop");
+    chance.append(weatherIco("drop"), document.createTextNode(pop == null ? "—" : `${pop}%`));
+    tile.append(chance);
     tile.append(weatherEl("i", "", period.shortForecast || ""));
     board.append(tile);
   });
@@ -265,9 +319,13 @@ function weatherPaint(host, yard, pack, item, roof) {
   const reads = (item && item.read) || [];
   host.replaceChildren(weatherEl("p", "", weatherWatchLine(saved)));
   host.append(weatherEl("p", "news-sky-place", `${yard[0]}, ${yard[1]}`));
+  const kickoff = weatherEl("p", "news-sky-kick");
+  kickoff.append(weatherEl("b", "", "Kickoff"));
+  kickoff.append(document.createTextNode(known ? weatherWhen(aim, tz) : "Time is not on the card. This is Sunday afternoon."));
+  host.append(kickoff);
   if (roof) host.append(weatherEl("p", "", `${roof} These readings are outside the building. If they shut the roof, this weather is not the bet.`));
   host.append(weatherEl("p", "news-sky-source", "National Weather Service forecast for this address."));
-  if (periods.length) weatherTiles(host, periods);
+  if (periods.length) weatherTiles(host, periods, aim, known);
   if (shown.length && reached) weatherBoard(host, shown, aim, known);
   else host.append(weatherEl("p", "", "The hour-by-hour forecast does not reach kickoff yet. It opens about six days out. The monitor stays on this game, and that is when the kickoff hour becomes a bet."));
   if (hit && hit.detailedForecast) host.append(weatherEl("p", "", `${hit.name}, for this address: ${hit.detailedForecast}`));
