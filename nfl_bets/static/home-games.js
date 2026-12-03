@@ -337,6 +337,17 @@ function homeRecLogo(pick) {
   return { side, logo, dark: logo.replace("/500/", "/500-dark/") };
 }
 
+function homeBookSay(pick) {
+  const mine = window.memberBook || "";
+  const row = { draftkings: ["draftkings", "DraftKings"], betmgm: ["betmgm", "BetMGM"], thescore: ["espnbet", "theScore"], hardrock: ["hardrockbet", "Hard Rock"] }[mine];
+  if (!row || !pick || !pick.books) return "";
+  const odds = pick.books[row[0]];
+  if (!odds) return "";
+  const n = Number(odds);
+  const shown = Number.isFinite(n) && n > 0 ? `+${n}` : String(odds);
+  return `${row[1]} has this at ${shown}.`;
+}
+
 function homeRecRow(pick, index, opts) {
   const stay = !!(opts && opts.stay);
   const card = document.createElement("button");
@@ -391,7 +402,7 @@ function homeRecRow(pick, index, opts) {
   const stackHtml = stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "";
   const style = typeof edgeStyleSay === "function" ? edgeStyleSay(pick) : null;
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, pick.read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
+  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, pick.read, `Hit in ${pick.hits} of his last ${pick.n}.`, homeBookSay(pick)].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const news = event.target.closest(".k-news");

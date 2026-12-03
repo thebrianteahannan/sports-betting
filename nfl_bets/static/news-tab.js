@@ -8,6 +8,7 @@ function newsVerb(status) {
   if (status === "questionable") return "is questionable";
   if (status === "limited") return "is limited";
   if (status === "returning") return "is expected to play";
+  if (status === "claimed") return "was claimed off waivers";
   if (status === "waived") return "is being waived";
   if (status === "offreport") return "is off the injury report";
   if (status === "report") return "is on the injury report";

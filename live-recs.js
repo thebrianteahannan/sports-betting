@@ -108,7 +108,7 @@ function recRecord(match, kickoff, story) {
     seen.add(id); return true;
   }).map((pick) => {
     const old = prior.get(`${pick.label}|${pick.market}`);
-    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
+    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), books: old && old.books ? old.books : null, closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
   });
   if (!picks.length) return;
   stampFair(bets, picks);
@@ -122,12 +122,12 @@ function stampFair(bets, picks) {
   [bets, bets && bets.stars].filter(Boolean).forEach((set) => (set.picks || []).forEach((pick) => {
     const kept = byId.get(`${pick.label}|${pick.market}`);
     if (!kept) return;
-    ["postedOdds", "fair", "fairBooks", "fairEx", "closeOdds", "closeFair"].forEach((key) => { if (kept[key] != null) pick[key] = kept[key]; });
+    ["postedOdds", "fair", "fairBooks", "fairEx", "books", "closeOdds", "closeFair"].forEach((key) => { if (kept[key] != null) pick[key] = kept[key]; });
   }));
 }
 
 function fairFields(pick) {
-  return { postedOdds: pick.postedOdds != null ? pick.postedOdds : null, fair: pick.fair != null ? pick.fair : null, fairBooks: pick.fairBooks != null ? pick.fairBooks : null, fairEx: !!pick.fairEx, closeOdds: pick.closeOdds != null ? pick.closeOdds : null, closeFair: pick.closeFair != null ? pick.closeFair : null };
+  return { postedOdds: pick.postedOdds != null ? pick.postedOdds : null, fair: pick.fair != null ? pick.fair : null, fairBooks: pick.fairBooks != null ? pick.fairBooks : null, fairEx: !!pick.fairEx, books: pick.books || null, closeOdds: pick.closeOdds != null ? pick.closeOdds : null, closeFair: pick.closeFair != null ? pick.closeFair : null };
 }
 
 function recOpen(book) {
@@ -151,7 +151,8 @@ async function recWarm(board) {
     await pull();
     const near = (game) => Date.parse(game.kickoff) - now < 12 * 3600000;
     const games = ((board && board.games) || []).filter((game) => /^(NBA|NFL|NHL)$/.test(game.sport) && Date.parse(game.kickoff) > now && Date.parse(game.kickoff) - now < 14 * 24 * 3600000);
-    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    const bare = (kept) => kept && (kept.picks || []).some((pick) => pick.who && !pick.team);
+    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || bare(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
     if (!todo.length) return;
     const choose = require("./choose-api").chooseBet;
     const [today, week] = await Promise.all([
@@ -425,11 +426,13 @@ async function fairTick() {
   await fillModel(rows);
   if (!rows.length) return;
   const ledger = await fair.readLedger(kv, now);
-  if (ledger.used >= fair.DAY_CAP) return;
-  const due = new Set(rows.filter((item) => fair.need(ledger.games[`${item.row.match}|${item.row.kickoff}`], item.row.kickoff, now)).map((item) => item.sport));
+  const bareBooks = (item) => (item.row.picks || []).some((pick) => !pick.books);
+  const filling = rows.some(bareBooks);
+  if (ledger.used >= fair.DAY_CAP && !filling) return;
+  const due = new Set(rows.filter((item) => bareBooks(item) || fair.need(ledger.games[`${item.row.match}|${item.row.kickoff}`], item.row.kickoff, now)).map((item) => item.sport));
   if (!due.size) return;
   for (const sport of due) {
-    if (ledger.used >= fair.DAY_CAP) break;
+    if (ledger.used >= fair.DAY_CAP && !filling) break;
     let events = [];
     try { events = await fair.fetchLeague(sport); } catch (error) { console.error("fair price failed:", sport, error); continue; }
     try { require("./price-archive").board(events, sport, now); } catch (error) { console.error("price archive books failed:", error.message); }
@@ -437,7 +440,7 @@ async function fairTick() {
     for (const item of rows.filter((row) => row.sport === sport)) {
       const event = events.find((row) => fair.sameGame(item.row.match, row));
       const slot = ledger.games[`${item.row.match}|${item.row.kickoff}`] || { kickoff: item.row.kickoff };
-      const mode = fair.need(slot, item.row.kickoff, now);
+      const mode = fair.need(slot, item.row.kickoff, now) || (bareBooks(item) ? "books" : "");
       if (!event || !mode) { ledger.games[`${item.row.match}|${item.row.kickoff}`] = slot; continue; }
       const logged = new Set();
       const proved = [];
@@ -446,6 +449,8 @@ async function fairTick() {
         if (pick.postedOdds == null && Number.isFinite(Number(pick.odds))) pick.postedOdds = Number(pick.odds);
         const priced = fair.fairPrice(pick, event, sport);
         if (!priced) return;
+        if (priced.books && Object.keys(priced.books).length) pick.books = priced.books;
+        if (!(Number(priced.fair) > 0)) return;
         pick.fair = priced.fair;
         pick.fairBooks = priced.fairBooks;
         pick.fairEx = true;
@@ -454,15 +459,17 @@ async function fairTick() {
         if (logged.has(id)) return;
         logged.add(id);
         proved.push(pick);
-        console.log(`[fair] ${pick.label} ${priced.names.join(",")} ${(priced.fair * 100).toFixed(1)}%`);
+        console.log(`[fair] ${pick.label} ${priced.names.join(",")} ${(priced.fair * 100).toFixed(1)}% ${Object.entries(priced.books || {}).map(([book, odds]) => `${book} ${odds}`).join(" ")}`);
       };
       (item.row.picks || []).forEach(apply);
       const bets = item.row.story && item.row.story.bets;
       [bets, bets && bets.stars].filter(Boolean).forEach((set) => (set.picks || []).forEach(apply));
-      await Promise.all(proved.map((pick) => require("./edge-prove").note(pick, item.row.match, item.row.kickoff, closing ? "close" : mode).catch((error) => console.error("edge prove failed:", error))));
-      slot.first = slot.first || Date.now();
-      slot.ex = slot.ex || Date.now();
-      if (closing) slot.close = Date.now();
+      if (mode !== "books") await Promise.all(proved.map((pick) => require("./edge-prove").note(pick, item.row.match, item.row.kickoff, closing ? "close" : mode).catch((error) => console.error("edge prove failed:", error))));
+      if (mode !== "books") {
+        slot.first = slot.first || Date.now();
+        slot.ex = slot.ex || Date.now();
+        if (closing) slot.close = Date.now();
+      }
       ledger.games[`${item.row.match}|${item.row.kickoff}`] = slot;
       item.row.at = Date.now();
       save(`${item.row.match}|${item.row.kickoff}`);

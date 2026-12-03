@@ -1,6 +1,8 @@
 /** Juice-free price from the free nine-book feed. No key means the desk stays on FanDuel. */
 
 const BOOKS = ["fanduel", "draftkings", "betmgm", "caesars", "espnbet", "bovada", "unibet", "pointsbet", "williamhill"];
+const ASK = BOOKS.concat(["hardrockbet"]);
+const SHOW = ["draftkings", "betmgm", "espnbet", "hardrockbet"];
 const OUTSIDE = BOOKS.filter((book) => book !== "fanduel");
 const LEDGER = "bets/market-fair/ledger";
 const DAY_CAP = 80;
@@ -85,7 +87,13 @@ function fairPrice(pick, event, sport) {
   const rows = Object.values(odds);
   const overs = rows.filter((odd) => odd && odd.sideID === "over" && odd.betTypeID === "ou" && odd.periodID === "game" && odd.statID === stat && whoMatch(pick, odd));
   const byBook = new Map();
+  const posted = {};
   overs.forEach((over) => {
+    if (over.byBookmaker) SHOW.forEach((book) => {
+      if (posted[book]) return;
+      const left = sideAt(over.byBookmaker[book], want);
+      if (left && left.odds) posted[book] = String(left.odds);
+    });
     const under = rows.find((odd) => odd && (odd.oddID === over.opposingOddID || (odd.sideID === "under" && odd.statID === stat && odd.playerID === over.playerID && odd.periodID === "game")));
     if (!under || !under.byBookmaker || !over.byBookmaker) return;
     OUTSIDE.forEach((book) => {
@@ -97,10 +105,11 @@ function fairPrice(pick, event, sport) {
       if (o > 0 && u > 0) byBook.set(book, o / (o + u));
     });
   });
-  if (byBook.size < 2) return null;
+  const have = byBook.size >= 2;
+  if (!have && !Object.keys(posted).length) return null;
   const values = [...byBook.values()];
-  const fair = Math.round((values.reduce((sum, n) => sum + n, 0) / values.length) * 10000) / 10000;
-  return { fair, fairBooks: byBook.size, names: [...byBook.keys()], fairEx: true };
+  const fair = have ? Math.round((values.reduce((sum, n) => sum + n, 0) / values.length) * 10000) / 10000 : null;
+  return { fair, fairBooks: byBook.size, names: [...byBook.keys()], fairEx: have, books: posted };
 }
 
 function dayKey(now) {
@@ -140,7 +149,7 @@ async function fetchLeague(league) {
   url.searchParams.set("oddsAvailable", "true");
   url.searchParams.set("ended", "false");
   url.searchParams.set("limit", "20");
-  url.searchParams.set("bookmakerID", BOOKS.join(","));
+  url.searchParams.set("bookmakerID", ASK.join(","));
   url.searchParams.set("oddID", odds);
   url.searchParams.set("includeOpposingOdds", "true");
   url.searchParams.set("includeAltLines", "true");

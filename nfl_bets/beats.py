@@ -27,6 +27,7 @@ _FEEDS = {
 }
 _STATUS = (
     (re.compile(r"\b(off the injury report|not on the injury report|removed from the injury report)\b", re.I), "offreport"),
+    (re.compile(r"\bclaim(?:s|ed|ing)?\b(?=[^.]{0,48}\bwaivers?\b)", re.I), "claimed"),
     (re.compile(r"\b(parting ways|waived|on waivers|waivers|released|fresh start|was cut)\b", re.I), "waived"),
     (re.compile(r"\b(on IR|injured reserve|placed on IR)\b", re.I), "out"),
     (re.compile(r"\b(ruled out|will not play|won't play|will not suit|not expected to play|scratched|out tonight|out for the|is out|listed out|remains out|inactive)\b", re.I), "out"),
@@ -304,6 +305,9 @@ def _notes(text: str, nick: str) -> list[tuple[str, str]]:
         if start < last:
             continue
         if status == "weather" and not re.search(r"\b(forecast|snow|gusts?|mph|weather)\b", text or "", re.I):
+            last = end
+            continue
+        if status == "waived" and re.search(r"\bclaim(?:s|ed|ing)?\b[^.]{0,48}$", (text or "")[:end], re.I):
             last = end
             continue
         player = "Weather" if status == "weather" else _player_near(text, start, end, nick, last)

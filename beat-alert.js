@@ -129,7 +129,7 @@ function say(row, own, mates, ml, spread, total) {
   if (!bits.length) return "";
   const when = clock(row.published);
   const who = row.voice ? `${row.voice}${when ? `, ${when}` : ""}: ` : (row.source && !/google news/i.test(row.source) ? `${String(row.source).split(" - ")[0]}${when ? `, ${when}` : ""}: ` : "");
-  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : row.status === "waived" ? "is being waived" : row.status === "offreport" ? "is off the injury report" : row.status === "report" ? "is on the injury report" : row.status === "snaps" ? "is on a count" : "";
+  const verb = row.status === "out" ? "is out" : row.status === "doubtful" ? "is doubtful" : row.status === "questionable" ? "is questionable" : row.status === "limited" ? "is limited" : row.status === "returning" ? "is expected to play" : row.status === "claimed" ? "was claimed off waivers" : row.status === "waived" ? "is being waived" : row.status === "offreport" ? "is off the injury report" : row.status === "report" ? "is on the injury report" : row.status === "snaps" ? "is on a count" : "";
   if (!verb) {
     if (!bits.length || !row.title) return "";
     return `${who}${row.title} ${bits.join(" ")}`;
@@ -334,6 +334,7 @@ function betNames(book, player) {
   return [...seen];
 }
 function story(row, book, people, also) {
+  if (row && row.status === "waived" && /\bclaim(?:s|ed|ing)?\b[^.]{0,48}\bwaivers?\b/i.test(row.title || "")) row.status = "claimed";
   const hit = book ? one(row, book, people) : null;
   const club = row.nick || lastName(row.team);
   const job = jobOf(hit && hit.pos, row.sport);
@@ -355,13 +356,12 @@ function story(row, book, people, also) {
   const writers = watched(row.sport, row.team, club);
   const said = [row, ...(also || [])].filter((item) => item && (item.source || item.voice || item.title));
   const credits = said.map((item) => `${outlet(item) || "The note"}${clock(item.published) ? `, ${clock(item.published)}` : ""}`).join(". ");
-  const writerLine = said.some((item) => item.voice) ? "" : " No writer name on the note.";
   const beatLine = writers.length ? ` The ${club} beat we watch is ${writers.join(" and ")}.` : "";
-  if (credits) read.push(`${credits}.${writerLine}${beatLine}`.replace("..", "."));
+  if (credits) read.push(`${credits}.${beatLine}`.replace("..", "."));
   const season = /\bthis (?:season|year)\b/i.test(row.title || "");
-  const idle = row.status === "waived" && ownLook.kind === "none" && row.depth !== 1;
+  const idle = (row.status === "waived" || row.status === "claimed") && ownLook.kind === "none" && row.depth !== 1;
   if (row.status === "returning") read.push(season ? `${row.player} is expected back sometime this season. Not this week, and not the next game.` : `The note says ${row.player} is expected to play. This file has no earlier status on him.`);
-  if (idle) read.push(row.depth > 1 ? `${row.player} is ${["", "", "second", "third", "fourth", "fifth", "sixth"][row.depth] || "down the chart"} at ${job || "his spot"}. The books have no prop on him, so parting ways does not take a starting snap.` : `The books have no prop on ${row.player}. They were not pricing him to play, so parting ways does not change this game.`);
+  if (idle) read.push(row.status === "claimed" ? `${row.player} was claimed off waivers. He is ${["", "", "second", "third", "fourth", "fifth", "sixth"][row.depth] || "down the chart"} at ${job || "his spot"}. The books have no prop on him.` : row.depth > 1 ? `${row.player} is ${["", "", "second", "third", "fourth", "fifth", "sixth"][row.depth] || "down the chart"} at ${job || "his spot"}. The books have no prop on him, so parting ways does not take a starting snap.` : `The books have no prop on ${row.player}. They were not pricing him to play, so parting ways does not change this game.`);
   if (row.status === "role") {
     const mine = betNames(book, row.player);
     const ahead = betNames(book, row.ahead);

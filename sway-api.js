@@ -288,9 +288,10 @@ async function careerPack(sport, name) {
 }
 
 function playedOn(day) {
-  if (!/^\d{4}-\d{2}-\d{2}/.test(String(day || ""))) return null;
-  const [year, month, date] = String(day).slice(0, 10).split("-").map(Number);
-  return { at: Date.UTC(year, month - 1, date), label: new Date(year, month - 1, date).toLocaleDateString("en-US", { month: "short", day: "numeric" }) };
+  const at = Date.parse(day);
+  if (!Number.isFinite(at) || at > Date.now()) return null;
+  const label = new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return label ? { at, label } : null;
 }
 
 async function lastOut(sport, name) {
@@ -299,7 +300,7 @@ async function lastOut(sport, name) {
   if (!path || !who || /^weather$/i.test(who)) return "";
   let pack = null;
   try { pack = await playerLog(path[0], path, who); } catch (err) { return ""; }
-  const when = playedOn(pack && pack.rows && pack.rows[0] && pack.rows[0].date);
+  const when = ((pack && pack.rows) || []).map((row) => playedOn(row && row.date)).find(Boolean);
   if (!when) return "No game on his log. He was not lined up for this game.";
   const week = /football/i.test(path[0]) ? 14 : 8;
   const lined = (Date.now() - when.at) / 86400000 > week ? "He was not lined up for this game." : "He was lined up for this game.";

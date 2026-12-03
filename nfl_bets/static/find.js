@@ -253,6 +253,16 @@ function fillFind(board, data) {
   const list = document.createElement("div");
   list.className = "find-list";
   board.people = people;
+  board.reloadPeople = (next) => {
+    const rows = unpackFind(next);
+    people.splice(0, people.length, ...rows);
+    people.games = null;
+    board.boardReady = true;
+    board.querySelectorAll(".find-games").forEach((node) => { node.games = null; });
+    if (board.paintSlate) board.paintSlate(board.querySelector(".find-games.find-on") || board.querySelector(".find-games"));
+    const weekBox = board.querySelector(".find-week");
+    if (weekBox) weekBox.games = people.games && people.games.week;
+  };
   const today = document.createElement("details"); const week = document.createElement("details"); const span = document.createElement("div"); span.className = "find-span"; const games = document.createElement("button"); games.type = "button"; games.className = "find-games-go"; games.textContent = "The Games"; games.addEventListener("click", () => { window.location.href = "/live"; }); const pickHead = document.createElement("p"); pickHead.className = "find-span-head"; pickHead.textContent = "Or pick a game."; span.append(pickHead, today, week);
   const jumpGo = document.createElement("button");
   jumpGo.type = "button";
@@ -308,7 +318,7 @@ function fillFind(board, data) {
     const bySport = new Map();
     rows.forEach((game) => { const sport = game.sport || "Other"; if (!bySport.has(sport)) bySport.set(sport, []); bySport.get(sport).push(game); });
     const head = document.createElement("summary");
-    head.textContent = `${box.dataset.span === "today" ? "Today" : "This week"}, ${rows.length} ${rows.length === 1 ? "game" : "games"}`;
+    head.textContent = !people.length && !board.boardReady ? "Looking up the games." : `${box.dataset.span === "today" ? "Today" : "This week"}, ${rows.length} ${rows.length === 1 ? "game" : "games"}`;
     box.replaceChildren(head); box.hidden = rows.length === 0;
     const usa = ["NFL", "NBA", "MLB", "NHL", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
     [...bySport.entries()].sort((a, b) => ((usa.indexOf(a[0]) + 1) || 99) - ((usa.indexOf(b[0]) + 1) || 99) || a[0].localeCompare(b[0])).forEach(([sport, games]) => {
