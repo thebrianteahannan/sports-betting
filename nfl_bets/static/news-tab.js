@@ -245,12 +245,17 @@ function newsPage() {
   ticker.append(track);
   const note = document.createElement("p");
   note.className = "desk-games-note";
-  note.textContent = "Looking up the beat notes.";
+  note.hidden = true;
+  const load = document.createElement("div");
+  load.className = "desk-big-load";
+  load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Pulling the beat notes.</p>`;
   const list = document.createElement("div");
   list.className = "news-list";
-  box.append(leagues, ticker, note, list);
+  ticker.hidden = true;
+  box.append(leagues, ticker, load, note, list);
   const paint = (data) => {
     if (!box.isConnected) return;
+    if (load.isConnected) load.remove();
     const items = (data && data.news) || [];
     if (!items.length) {
       ticker.hidden = true;

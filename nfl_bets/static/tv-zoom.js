@@ -122,6 +122,8 @@ function hangNews(items) {
   track.replaceChildren();
   fresh.forEach((item) => track.append(chip(item)));
   fresh.forEach((item) => track.append(chip(item)));
+  const letters = [...track.querySelectorAll(".news-ticker-item")].slice(0, fresh.length).reduce((sum, node) => sum + node.textContent.length, 0);
+  track.style.animationDuration = `${Math.max(90, Math.round(letters / 4))}s`;
   list.replaceChildren();
   fresh.slice(0, 3).forEach((item) => {
     const row = document.createElement("button");

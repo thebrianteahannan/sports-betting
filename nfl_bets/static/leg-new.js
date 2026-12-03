@@ -128,7 +128,7 @@ function legNewClose() {
 
 function manageTurnRows() {
   const list = typeof saveList === "function" ? saveList() : [];
-  return list.filter((item) => !item.locked && (typeof manageShown === "function" ? manageShown(item) : true));
+  return list.filter((item) => typeof manageShown === "function" ? manageShown(item) : true);
 }
 
 function manageTurnGather(rows) {
@@ -334,9 +334,10 @@ function manageTurnMount() {
         menu.append(split);
       }
       if (combining) {
-        const done = manageShiftButton("Make the parlay", () => manageTurnMake());
+        const legs = plan ? plan.legs.length : 0;
+        const done = manageShiftButton(plan && plan.over ? "8 legs is the max" : ready ? `One parlay, ${legs} legs` : "Make the parlay", () => manageTurnMake());
         done.disabled = !ready;
-        done.title = plan && plan.over ? "A parlay holds 8 legs." : ready ? "" : "Pick the bets to group.";
+        done.title = ready ? "Every selected ticket goes into this one." : "Pick the parlays.";
         menu.append(done);
       }
       wrap.append(menu);

@@ -653,14 +653,14 @@ function manageCard(row, n) {
   });
   card.addEventListener("click", (event) => {
     if (event.target.closest("button, a, input, form, .manage-who, .find-tray-swap, .manage-card-zoom, .manage-odds, .manage-price-chart, .manage-add, .manage-stake-menu")) return;
-    if (window.manageCombining && !row.locked && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
+    if (window.manageCombining && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
     openBet();
   });
   card.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     if (event.target !== card) return;
     event.preventDefault();
-    if (window.manageCombining && !row.locked && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
+    if (window.manageCombining && typeof manageCombineFlip === "function") { manageCombineFlip(row.id); return; }
     openBet();
   });
   return card;

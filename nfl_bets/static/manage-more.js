@@ -349,7 +349,7 @@ function manageStatOn(leg, label) {
     [/\bshots?\b/, "shots/game"],
     [/\bpoints?\b|\bpts\b/, "pts/game"],
   ];
-  return rules.some(([re, hit]) => re.test(text) && name === hit);
+  return rules.some(([re, hit]) => re.test(text) && (name === hit || name.endsWith(` ${hit}`)));
 }
 
 const MANAGE_STAT_GAME = {
@@ -405,9 +405,38 @@ function manageStatLine(kind, label, stats, leg, games) {
   return line;
 }
 
+const manageTeamCards = new Map();
+const manageTeamWait = new Set();
+let manageTeamRefresh = false;
+
+function manageTeamBet(leg) {
+  const blob = `${(leg && leg.market) || ""} ${(leg && leg.label) || ""}`;
+  const who = String((leg && leg.player) || "").trim();
+  if (who && !/^(over|under)$/i.test(who)) return false;
+  return /@/.test(String((leg && leg.match) || "")) && /\b(total|spread|moneyline|money line|over|under)\b/i.test(blob);
+}
+
+function manageTeamAsk(leg) {
+  const key = `${leg.sport || ""}|${leg.match || ""}|${leg.label || ""}`;
+  if (manageTeamCards.has(key) || manageTeamWait.has(key)) return;
+  manageTeamWait.add(key);
+  fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ list: "teams", match: leg.match, sport: leg.sport || "", label: leg.label || "", market: leg.market || "" }) })
+    .then((res) => (res.ok ? res.json() : {}))
+    .then((data) => { manageTeamCards.set(key, data || {}); })
+    .catch(() => { manageTeamCards.set(key, {}); })
+    .finally(() => {
+      manageTeamWait.delete(key);
+      if (manageTeamWait.size || manageTeamRefresh || typeof manageRefresh !== "function") return;
+      manageTeamRefresh = true;
+      manageRefresh();
+      manageTeamRefresh = false;
+    });
+}
+
 function manageLegNote(leg) {
-  if (typeof bankAskCard === "function") bankAskCard(leg);
-  const card = typeof bankCardOf === "function" ? bankCardOf(leg) : null;
+  if (manageTeamBet(leg)) manageTeamAsk(leg);
+  else if (typeof bankAskCard === "function") bankAskCard(leg);
+  const card = manageTeamBet(leg) ? manageTeamCards.get(`${leg.sport || ""}|${leg.match || ""}|${leg.label || ""}`) : (typeof bankCardOf === "function" ? bankCardOf(leg) : null);
   if (!card || (!card.line && !(card.stats || []).length)) return null;
   const row = document.createElement("p");
   row.className = "manage-leg-note";
