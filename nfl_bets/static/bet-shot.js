@@ -267,17 +267,17 @@ function shotWait(board, file, go) {
   if (label) label.textContent = "Reading…";
   const steps = [[0, "Looking at your screenshot"], [3, "Reading each leg and price"], [9, "Long slips take a few more seconds"], [18, "Almost there"]];
   const start = Date.now();
-  const tick = () => {
-    const sec = Math.floor((Date.now() - start) / 1000);
-    text.textContent = steps.filter(([at]) => sec >= at).pop()[1];
-    time.textContent = `${sec}s`;
-    bar.style.width = `${Math.round(92 * (1 - Math.exp(-sec / 8)))}%`;
-  };
-  tick();
-  const timer = setInterval(tick, 500);
   const found = document.createElement("div");
   found.className = "find-shot-found";
   card.append(found);
+  const show = () => {
+    const sec = Math.floor((Date.now() - start) / 1000);
+    if (!found.children.length) text.textContent = steps.filter(([at]) => sec >= at).pop()[1];
+    time.textContent = `${sec}s`;
+    bar.style.width = `${Math.round(92 * (1 - Math.exp(-sec / 8)))}%`;
+  };
+  show();
+  const timer = setInterval(show, 500);
   return {
     signal: stop.signal,
     say(line) { text.textContent = line; },
@@ -557,17 +557,21 @@ async function shotRead(board, file) {
     const legs = shotSeen(wait);
     if (legs.length) {
       const slipped = { legs, bets: [{ legs }] };
-      const row = { legs, found: [], drafts: [], loose: legs.map((leg) => shotLoose(shotNorm(leg))).filter(Boolean), missed: [], stake: shotStakeOf(legs, "") };
-      const held = await shotAskSaved(board, row, slipped, wait, go);
+      const hit = shotMatch(board.people || [], legs);
+      const stake = shotStakeOf(legs, "");
+      const held = await shotAskSaved(board, { ...hit, stake }, slipped, wait, go);
       if (held === "lock") return;
-      if (held === "new" && row.loose.length) {
+      const n = hit.found.length + hit.drafts.length + hit.loose.length;
+      if (n) {
         window.parlayOpenId = "";
-        window.parlayStake = row.stake;
+        window.parlayStake = stake;
         if (typeof saveDetach === "function") saveDetach();
-        if (typeof trayStackDo === "function") trayStackDo(`Read ${row.loose.length} legs from the screenshot.`, () => shotLoad([], [], "Pasted bet", row.loose));
-        else shotLoad([], [], "Pasted bet", row.loose);
+        const place = () => shotLoad(hit.found, hit.drafts, "Pasted bet", hit.loose);
+        if (typeof trayStackDo === "function") trayStackDo(`Read ${n} ${n === 1 ? "leg" : "legs"} from the screenshot.`, place);
+        else place();
         if (typeof saveNow === "function") saveNow();
         if (typeof paintParlay === "function") paintParlay();
+        if (legs.some((leg) => !String(leg.odds || "").trim())) shotNote(board, "The legs are on the bet. The prices were not on the read.");
         return;
       }
     }

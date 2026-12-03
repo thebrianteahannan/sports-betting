@@ -481,11 +481,14 @@ async function readGeminiStream(image, mime, ask, onText) {
 }
 
 async function readShotStream(image, mime, ask, onLeg) {
-  const watch = watchLegs(onLeg);
+  const found = [];
+  const watch = watchLegs((leg, index) => { found[index] = leg; if (onLeg) onLeg(leg, index); });
   try {
     if (onMac()) return await readLocal(image, ask, watch);
     return await readGeminiStream(image, mime, ask, watch);
   } catch (err) {
+    const legs = found.filter((leg) => leg && (leg.player || leg.market));
+    if (legs.length) return { book: "", odds: "", stake: "", payout: "", kind: "", legs };
     const read = await readShot(image, mime, ask);
     (read.legs || []).forEach((leg, index) => { if (onLeg) onLeg(leg, index); });
     return read;
