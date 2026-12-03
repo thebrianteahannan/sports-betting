@@ -276,6 +276,7 @@
 :is(.rec-board, #choice-result) .find-start[data-rec-hit="60"] :is(button.desk-rec, .rec-parlay-card):not([data-style-hit="70"]):not([data-style-hit="60"]) { display: none !important; }
 :is(.rec-board, #choice-result) .find-start button.desk-arb { grid-template-areas: "name" "pay" "read" !important; grid-template-columns: 1fr !important; }
 .find-start .arb-check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.7rem; }
+.find-start .desk-games-tabs.arb-books { width: 100%; max-width: 100%; margin: 0.15rem 0 0.7rem; }
 .find-start .desk-big-load, .find-match > .game-wait { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; height: calc(100dvh - 14.5rem); min-height: 24rem; margin: 0.2rem 0 0; overflow: hidden; text-align: center; background: #07131a; }
 .find-match.find-match-wait > :not(.game-wait), #desk.tv-full #desk-glass .find-match.find-match-wait > :not(.game-wait) { display: none !important; }
 .find-match > .game-wait { grid-column: 1 / -1; }

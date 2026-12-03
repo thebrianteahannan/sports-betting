@@ -502,10 +502,7 @@ function startRecUp(pick) {
 }
 
 function startRecPool(games, opts) {
-  if (startOnRecPage() && typeof tagStackPayReady === "function" && !tagStackPayReady()) {
-    if (typeof tagStackPayLoad === "function") tagStackPayLoad();
-    return { status: "loading", picks: [], league: "" };
-  }
+  if (startOnRecPage() && typeof tagStackPayReady === "function" && !tagStackPayReady() && typeof tagStackPayLoad === "function") tagStackPayLoad();
   if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length)) return { status: "loading", picks: [], league: "" };
   if (!(homeRecs.picks || []).length) return { status: (homeRecs.want || "auto") !== "week" ? "tonight" : "empty", picks: [], league: "" };
   const league = opts && Object.prototype.hasOwnProperty.call(opts, "league")
@@ -1339,18 +1336,47 @@ function arbMoney(odds) {
   return n > 0 ? `+${n}` : String(n);
 }
 
+function arbPay(odds) {
+  const n = Number(String(odds == null ? "" : odds).replace(/^\+/, ""));
+  if (!Number.isFinite(n) || !n) return null;
+  return Math.round((n < 0 ? 10000 / Math.abs(n) : n) * 100) / 100;
+}
+
+function arbSaveSay(name, odds, fanduel) {
+  const extra = arbPay(odds), base = arbPay(fanduel);
+  if (extra == null || base == null || extra <= base + 0.004) return "";
+  const gap = Math.round((extra - base) * 100) / 100;
+  const money = Math.abs(gap - Math.round(gap)) < 0.005 ? String(Math.round(gap)) : gap.toFixed(2);
+  return `${name} pays $${money} more on $100.`;
+}
+
+const ARB_BOOKS = [["hardrockbet", "Hard Rock", "hardrock"], ["draftkings", "DraftKings", "draftkings"], ["betmgm", "BetMGM", "betmgm"], ["espnbet", "theScore", "thescore"]];
+let arbBook = "";
+
+function arbBookNow() {
+  if (ARB_BOOKS.some((row) => row[0] === arbBook)) return arbBook;
+  const mine = ARB_BOOKS.find((row) => row[2] === window.memberBook);
+  return (mine || ARB_BOOKS[0])[0];
+}
+
 function arbBetter(pick) {
   const mine = arbImplied(pick && pick.odds);
   const books = pick && pick.books;
   if (!(mine > 0) || !books) return [];
-  const names = { draftkings: "DraftKings", betmgm: "BetMGM", espnbet: "theScore", hardrockbet: "Hard Rock" };
-  return Object.entries(names).map(([id, name]) => {
+  return ARB_BOOKS.map(([id, name]) => {
     const theirs = arbImplied(books[id]);
     if (!(theirs > 0)) return null;
     const points = Math.round((mine - theirs) * 1000) / 10;
     if (points < 0.5 || points > 12) return null;
-    return { name, odds: books[id], points };
+    return { id, name, odds: books[id], points };
   }).filter(Boolean).sort((a, b) => b.points - a.points);
+}
+
+function arbBookRows(picks, id) {
+  return (picks || []).map((pick) => {
+    const book = arbBetter(pick).find((row) => row.id === id);
+    return book ? { pick, book } : null;
+  }).filter(Boolean).sort((a, b) => b.book.points - a.book.points);
 }
 
 function startArbHits(picks) {
@@ -1410,14 +1436,29 @@ function startArbPage(board, picks) {
   box.append(arbCheckRow(picks));
   if (!((homeRecs && homeRecs.picks) || []).some((pick) => pick && pick.books)) { note("The other books are still loading."); return [box]; }
   if (!hits.length) { note("No other book has a better price on these."); return [box]; }
-  hits.forEach(({ pick, better }) => {
+  arbBook = arbBookNow();
+  const tabs = document.createElement("div");
+  tabs.className = "desk-games-tabs arb-books";
+  ARB_BOOKS.forEach(([id, name]) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = `desk-games-tab${id === arbBook ? " on" : ""}`;
+    tab.setAttribute("aria-pressed", String(id === arbBook));
+    tab.innerHTML = `${esc(name)} <i class="desk-tab-n">${arbBookRows(picks, id).length}</i>`;
+    tab.addEventListener("click", () => { if (arbBook === id) return; arbBook = id; startPaint(1); });
+    tabs.append(tab);
+  });
+  box.append(tabs);
+  const rows = arbBookRows(picks, arbBook);
+  const bookName = (ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book";
+  if (!rows.length) { note(`${bookName} has no better price on these.`); return [box]; }
+  rows.forEach(({ pick, book }) => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "desk-game desk-arb";
-    const best = better[0];
     const title = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || "");
-    const also = better.slice(1).map((row) => `${row.name} ${arbMoney(row.odds)}`).join(". ");
-    card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-pay"><i class="px">${esc(best.name)} ${esc(arbMoney(best.odds))}</i><i class="pct">FanDuel ${esc(arbMoney(pick.odds))}</i></span><span class="desk-rec-read">${esc(`${best.name} is ${best.points.toFixed(1)} points better.`)}${also ? ` ${esc(also)}.` : ""} ${esc(pick.match || "")}</span>`;
+    const save = arbSaveSay(book.name, book.odds, pick.odds);
+    card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-pay"><i class="px">${esc(book.name)} ${esc(arbMoney(book.odds))}</i><i class="pct">FanDuel ${esc(arbMoney(pick.odds))}</i></span><span class="desk-rec-read">${esc(save || `${book.name} is ${book.points.toFixed(1)} points better.`)} ${esc(pick.match || "")}</span>`;
     card.addEventListener("click", () => { if (typeof startCard === "function") startCard(board, pick, card); });
     box.append(card);
   });
@@ -1488,7 +1529,7 @@ function startPaint(again) {
     ? [["stats", "Hit Rates", null], ["golden", "Golden", goldenN], ["close", "The close", null]]
     : [
       ["rec", "Players", typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function" ? picks.filter((pick) => recStyleBand(pick) >= recHitFloor).length : (typeof recDialCountOf === "function" ? recDialCountOf(picks).all : picks.length)],
-      ["parlays", "Parlays", typeof recParlayCount === "function" ? recParlayCount(board) : null],
+      ["parlays", "Parlays", tabNow === "parlays" && typeof recParlayCount === "function" ? recParlayCount(board) : null],
       ["arb", "Arbitrage", startArbHits(all).length],
     ];
   tabList.forEach(([id, label, count]) => {
@@ -1577,6 +1618,15 @@ function startPaint(again) {
               : startGoldenList();
   box.append(row, ...body);
   spot.after(box);
+  if (!history && tabNow !== "parlays" && typeof recParlayCount === "function") {
+    const parlayTab = [...tabs.children].find((node) => node.textContent === "Parlays");
+    setTimeout(() => {
+      if (!parlayTab || !parlayTab.isConnected) return;
+      const n = recParlayCount(board);
+      parlayTab.innerHTML = `Parlays <i class="desk-tab-n">${n}</i>`;
+      parlayTab.setAttribute("aria-label", `Parlays ${n}`);
+    }, 0);
+  }
   const shownTab = tabs.querySelector(".desk-games-tab.on");
   if (shownTab) {
     const placeTab = () => { tabs.scrollLeft = Math.max(0, shownTab.offsetLeft + shownTab.offsetWidth - tabs.clientWidth + 8); };

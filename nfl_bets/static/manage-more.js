@@ -482,6 +482,19 @@ function manageRockChance(odds) {
   return n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100);
 }
 
+function manageSaveSay(rock, fanduel) {
+  const pay = (odds) => {
+    const n = Number(String(odds == null ? "" : odds).replace(/^\+/, ""));
+    if (!Number.isFinite(n) || !n) return null;
+    return Math.round((n < 0 ? 10000 / Math.abs(n) : n) * 100) / 100;
+  };
+  const rockPay = pay(rock), bookPay = pay(fanduel);
+  if (rockPay == null || bookPay == null || Math.abs(rockPay - bookPay) < 0.005) return "";
+  const gap = Math.round(Math.abs(rockPay - bookPay) * 100) / 100;
+  const money = Math.abs(gap - Math.round(gap)) < 0.005 ? String(Math.round(gap)) : gap.toFixed(2);
+  return rockPay > bookPay ? `$${money} more on $100` : `FanDuel pays $${money} more on $100`;
+}
+
 function manageRockBit(leg) {
   if (!leg || window.memberBook !== "hardrock") return "";
   const key = manageRockKey(leg);
@@ -496,7 +509,8 @@ function manageRockBit(leg) {
   const ours = manageRockChance(odds);
   const book = manageRockChance(leg.odds);
   const far = ours != null && book != null && Math.abs(ours - book) >= 0.03;
-  return `<i class="px rock${far ? " rock-gap" : ""}">Hard Rock ${esc(shown)}</i>`;
+  const save = manageSaveSay(odds, leg.odds);
+  return `<i class="px rock${far ? " rock-gap" : ""}">Hard Rock ${esc(shown)}${save ? `, ${esc(save)}` : ""}</i>`;
 }
 
 function manageRockParlay(legs) {

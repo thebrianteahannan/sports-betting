@@ -51,22 +51,27 @@ function plain(html) {
 async function feed(query) {
   const key = fold(query);
   const hit = NEWS.get(key);
-  if (hit && Date.now() - hit.at < 20 * 60 * 1000) return hit.rows;
-  const response = await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss`, {
-    headers: { "User-Agent": "Mozilla/5.0" },
-    signal: AbortSignal.timeout(6000),
-  });
-  if (!response.ok) return [];
-  const xml = await response.text();
-  const rows = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 8).map((match) => {
-    const grab = (tag) => {
-      const found = match[1].match(new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`));
-      return found ? plain(found[1]) : "";
-    };
-    return { title: grab("title"), description: grab("description"), date: grab("pubDate") };
-  }).filter((item) => item.title);
-  NEWS.set(key, { at: Date.now(), rows });
-  return rows;
+  if (hit && hit.rows && Date.now() - hit.at < 20 * 60 * 1000) return hit.rows;
+  if (hit && hit.wait) return hit.wait;
+  const wait = (async () => {
+    const response = await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=rss`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return [];
+    const xml = await response.text();
+    const rows = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 8).map((match) => {
+      const grab = (tag) => {
+        const found = match[1].match(new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`));
+        return found ? plain(found[1]) : "";
+      };
+      return { title: grab("title"), description: grab("description"), date: grab("pubDate") };
+    }).filter((item) => item.title);
+    NEWS.set(key, { at: Date.now(), rows });
+    return rows;
+  })().catch(() => []);
+  NEWS.set(key, { wait });
+  return wait;
 }
 
 async function notes(name, match) {
@@ -158,15 +163,19 @@ async function keepBest(ranked) {
   if (!list.length) return [];
   const cut = Math.max(1, Math.ceil(list.length * 0.25));
   const best = list.slice(0, cut);
-  const outRows = await outs();
-  const reads = await mapPool(best, 4, async (pick) => {
-    const items = await notes(who(pick), pick.match).catch(() => []);
-    return judge(pick, items, outRows);
-  });
-  return best.map((pick, index) => {
-    const row = reads[index] || { keep: true, read: `${first(who(pick))} stayed in the best quarter. The notes did not come back.` };
-    return row.keep ? { ...pick, read: row.read } : null;
-  }).filter(Boolean);
+  const run = (async () => {
+    const outRows = await outs();
+    const reads = await mapPool(best, 4, async (pick) => {
+      const items = await notes(who(pick), pick.match).catch(() => []);
+      return judge(pick, items, outRows);
+    });
+    return best.map((pick, index) => {
+      const row = reads[index] || { keep: true, read: `${first(who(pick))} stayed in the best quarter. The notes did not come back.` };
+      return row.keep ? { ...pick, read: row.read } : null;
+    }).filter(Boolean);
+  })();
+  const quick = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
+  return quick || best.map((pick) => ({ ...pick }));
 }
 
 module.exports = { keepBest };

@@ -432,7 +432,8 @@
 .manage-card[data-manage-zoom="6"] .manage-leg-note { display: flex; }
 .manage-board .find-chose > span { display: flex; flex: 1; align-items: baseline; flex-wrap: wrap; gap: 0.1rem 0.5rem; min-width: 0; font-weight: 600; }
 .manage-board .find-chose i { font-style: normal; }
-.manage-board .find-chose i.who { order: 1; color: #f4f7fb; font-weight: 700; white-space: nowrap; }
+.manage-board .find-chose i.who { order: 1; display: inline-flex; align-items: center; gap: 0.35rem; color: #f4f7fb; font-weight: 700; white-space: nowrap; }
+.manage-board .find-chose i.who .desk-team-logo { width: 18px; height: 18px; margin: 0; object-fit: contain; flex: none; }
 .manage-board .find-chose i.who.manage-who { cursor: pointer; }
 .manage-board .find-chose i.who.manage-who:hover { text-decoration: underline; text-underline-offset: 2px; }
 .manage-board .find-chose i.spot { margin-left: -0.15rem; color: #7f8c99; font-size: 0.72em; font-weight: 500; white-space: nowrap; }

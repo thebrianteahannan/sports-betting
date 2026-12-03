@@ -488,9 +488,9 @@ async function build(stored) {
   return { lines: lines.slice(0, 12), news };
 }
 async function rows(stored) {
-  if (!stored && Date.now() - cache.at < 60000 && cache.news && cache.news.length) return { rows: cache.rows, news: cache.news };
-  const built = await build(stored).catch((error) => ({ lines: [], news: [], error: String((error && error.message) || error) }));
-  if ((built.news || []).length) cache = { at: Date.now(), rows: built.lines || [], news: built.news };
-  return { rows: built.lines || [], news: built.news || [], error: built.error || "" };
+  if (Date.now() - cache.at < 120000 && cache.news && cache.news.length) return { rows: cache.rows, news: cache.news };
+  const run = build(stored).then((built) => { if ((built.news || []).length) cache = { at: Date.now(), rows: built.lines || [], news: built.news }; return built; }).catch((error) => ({ lines: [], news: [], error: String((error && error.message) || error) }));
+  const built = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve(null), 1500))]);
+  return built ? { rows: built.lines || [], news: built.news || [], error: built.error || "" } : { rows: [], news: [] };
 }
 module.exports = { rows, say, one, family };

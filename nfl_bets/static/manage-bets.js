@@ -447,6 +447,38 @@ function managePriceCall(leg) {
   return line;
 }
 
+function manageLegTeam(leg, who) {
+  const sides = String((leg && leg.match) || "").split(/\s+@\s+/).map((side) => side.trim()).filter(Boolean);
+  const known = (name) => {
+    const want = String(name || "").trim();
+    if (!want) return "";
+    const side = sides.find((item) => item.toLowerCase() === want.toLowerCase() || item.toLowerCase().endsWith(` ${want.toLowerCase()}`));
+    if (side) return side;
+    return typeof homeLogoSrc === "function" && homeLogoSrc(want) ? want : "";
+  };
+  const pick = managePickOf(leg);
+  const fromPick = pick && known(pick.team);
+  if (fromPick) return fromPick;
+  if (who && typeof plainName === "function" && typeof clubOf !== "undefined") {
+    const side = clubOf.get(plainName(who).replace(/ (jr|sr|ii|iii|iv|v)$/i, ""));
+    if (side) return side;
+  }
+  if (who && typeof saveList === "function") {
+    const fold = (text) => String(text || "").toLowerCase();
+    const hit = saveList().flatMap((row) => row.picks || []).find((person) => person && fold(person.name) === fold(who) && person.team);
+    const side = hit && known(hit.team);
+    if (side) return side;
+  }
+  return known(who);
+}
+
+function manageLegLogo(leg, who) {
+  if (typeof homeLogosLoad === "function") homeLogosLoad();
+  const team = manageLegTeam(leg, who);
+  if (team && typeof quickAddLogoImg === "function") return quickAddLogoImg(team);
+  return "";
+}
+
 function manageLegLine(leg, legs, own) {
   const bits = manageLegRead(leg);
   const pick = managePickOf(leg);
@@ -455,7 +487,7 @@ function manageLegLine(leg, legs, own) {
   line.className = "find-chose";
   const said = document.createElement("span");
   said.innerHTML = [
-    bits.who && `<i class="who">${esc(bits.who)}</i>`,
+    bits.who && `<i class="who">${manageLegLogo(leg, bits.who)}${esc(bits.who)}</i>`,
     spot && `<i class="spot">${esc(spot)}</i>`,
     bits.game && `<i class="game">${esc(bits.game)}</i>`,
     bits.prop && `<i class="prop">${esc(bits.prop)}</i>`,

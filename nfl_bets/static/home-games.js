@@ -65,7 +65,7 @@ function homeLaterLoad() {
   if (homeLater.loading || Date.now() - homeLater.at < 60 * 1000 || typeof loadFind !== "function") return;
   homeLater.loading = true;
   const day = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), next = day(Date.now() + 24 * 60 * 60 * 1000);
-  const week = Date.now() - homeLater.weekAt < 5 * 60 * 1000 ? Promise.resolve(null) : loadFind("week").then((data) => loadedGames(Array.isArray(data && data.people) ? data.people : [], "week"));
+  const week = typeof startNeedsWeek === "function" && startNeedsWeek() && Date.now() - homeLater.weekAt >= 5 * 60 * 1000 ? loadFind("week").then((data) => loadedGames(Array.isArray(data && data.people) ? data.people : [], "week")) : Promise.resolve(null);
   Promise.all([fetch("/api/live?all=1", { credentials: "same-origin" }).then((reply) => (reply.ok ? reply.json() : null)), week]).then(([live, games]) => {
     homeLater.live = (live && live.live) || [];
     homeLater.done = (live && live.done) || [];
