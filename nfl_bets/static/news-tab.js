@@ -17,6 +17,12 @@ function newsVerb(status) {
   return "";
 }
 
+function newsReal(item) {
+  if (!item || item.status !== "returning") return true;
+  const title = String(item.title || "");
+  return !(/\bget(?:ting)? back on track\b/i.test(title) && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(title));
+}
+
 function newsLive(item) {
   const at = Date.parse(item && item.published || "");
   if (!Number.isFinite(at)) return false;
@@ -65,7 +71,7 @@ function newsLoad(fresh) {
   if (!fresh && window.beatNewsWait) return window.beatNewsWait;
   const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
     window.beatRows = (data && data.rows) || [];
-    window.beatNews = ((data && data.news) || []).filter(newsLive);
+    window.beatNews = ((data && data.news) || []).filter((item) => newsLive(item) && newsReal(item));
     newsAt = Date.now();
     return { news: window.beatNews, rows: window.beatRows };
   }).catch(() => ({ news: window.beatNews || [], rows: window.beatRows || [] }));

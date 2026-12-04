@@ -434,7 +434,7 @@ function story(row, book, people, also) {
 async function build(stored) {
   let books = [];
   try { const priceLog = require("./price-log"); await priceLog.prime(); books = priceLog.logged(); } catch (error) { books = []; }
-  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")));
+  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")) && !(row.status === "returning" && /\bget(?:ting)? back on track\b/i.test(row.title || "") && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(row.title || "")));
   const who = (() => { try { return require("./who-api"); } catch (error) { return {}; } })();
   const roster = new Map();
   const teams = [];

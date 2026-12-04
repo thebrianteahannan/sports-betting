@@ -680,10 +680,41 @@ function saveStacksSync() {
   if (panel) spot.replaceWith(panel); else spot.remove();
 }
 
+async function saveFillOdds() {
+  if (saveFillOdds.busy || saveFillOdds.done) return;
+  const list = saveList();
+  const legs = [];
+  list.forEach((row) => (row.legs || []).forEach((leg) => { if (leg && leg.label && !Number(leg.odds)) legs.push(leg); }));
+  if (!legs.length) return;
+  saveFillOdds.busy = true;
+  try {
+    const response = await fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "slip", legs }) });
+    if (!response.ok) { saveFillOdds.done = true; return; }
+    const data = await response.json();
+    const by = new Map(((data && data.legs) || []).filter((leg) => Number(leg.odds)).map((leg) => [String(leg.label || "").toLowerCase(), leg]));
+    let changed = false;
+    list.forEach((row) => (row.legs || []).forEach((leg) => {
+      const hit = by.get(String(leg.label || "").toLowerCase());
+      if (!hit || Number(leg.odds)) return;
+      leg.odds = Number(hit.odds);
+      if (hit.match) leg.match = hit.match;
+      if (hit.kickoff) leg.kickoff = hit.kickoff;
+      if (hit.sport) leg.sport = hit.sport;
+      changed = true;
+    }));
+    saveFillOdds.done = true;
+    if (changed) { saveStore(list); if (typeof paintParlay === "function") paintParlay(); }
+  } catch (error) {
+    saveFillOdds.busy = false;
+    console.log("[parlay-save] could not price a pasted leg", error);
+  }
+}
+
 if (typeof paintParlay === "function") {
   const paintParlayBase = paintParlay;
   paintParlay = function () {
     paintParlayBase.apply(this, arguments);
+    saveFillOdds();
     const sig = saveSig([...parlayLeg.values()]), open = saveList().find((row) => row.id === window.parlayOpenId);
     if (window.parlayOpenId && open && !parlayLeg.size) {
       saveStore(saveList().filter((row) => row.id !== window.parlayOpenId));

@@ -38,7 +38,12 @@ function liveLogoFill(box) {
     });
   };
   if (liveLogoMap) { apply(liveLogoMap); return; }
-  fetch("/api/logos").then((res) => res.json()).then((logos) => { liveLogoMap = logos && !logos.error ? logos : {}; apply(liveLogoMap); }).catch(() => {});
+  fetch("/api/logos").then((res) => res.json()).then((logos) => {
+    const map = logos && !logos.error ? logos : {};
+    if (!Object.keys(map).some((key) => map[key])) return;
+    liveLogoMap = map;
+    apply(liveLogoMap);
+  }).catch(() => {});
 }
 
 function liveSide(team, lead, key) {

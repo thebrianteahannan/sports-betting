@@ -41,7 +41,7 @@ _STATUS = (
     (re.compile(r"\b(will start|getting the start|named the starter|will be the starter|proceeding as if)\b", re.I), "role"),
     (re.compile(r"\b(?:coach|coordinator|staff)\b.{0,50}\b(?:said|says|expects|plans)\b", re.I), "role"),
     (re.compile(r"\bfavor(?:s|ed|ing)?\b", re.I), "role"),
-    (re.compile(r"\b(will play|expected to play|is active|cleared to play|will return|available tonight|is available|activated|activate|get back|getting back)\b", re.I), "returning"),
+    (re.compile(r"\b(will play|expected to play|is active|cleared to play|will return|available tonight|is available|activated|activate|(?:get|getting) back(?!\s+on\s+track))\b", re.I), "returning"),
     (re.compile(r"\b(wind|rain|rainy|snow|gusts?|\d+\s*mph)\b", re.I), "weather"),
     (re.compile(r"\b(signing|signs with|elevated|promoted|practice squad)\b", re.I), "news"),
 )

@@ -473,6 +473,39 @@ async function shotAskSaved(board, row, data, wait, go) {
   return (await ask) === "new" ? "new" : "lock";
 }
 
+async function shotPeople(board) {
+  let people = (board && board.people) || [];
+  if (people.length || typeof loadFind !== "function") return people;
+  const today = await loadFind("today").catch(() => null);
+  people = (today && today.people) || [];
+  if (!people.length) {
+    const week = await loadFind("week").catch(() => null);
+    people = (week && week.people) || [];
+  }
+  if (people.length && board) board.people = people;
+  return people;
+}
+
+async function shotPriceFill(matched) {
+  const loose = (matched || []).flatMap((row) => row.loose || []).filter((bet) => bet && bet.label && !shotOdds(bet.odds));
+  if (!loose.length) return;
+  let got = [];
+  try {
+    const response = await fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "slip", legs: loose }) });
+    const data = await response.json();
+    got = (data && data.legs) || [];
+  } catch (error) { return; }
+  const by = new Map(got.filter((leg) => shotOdds(leg.odds)).map((leg) => [String(leg.label || "").toLowerCase(), leg]));
+  (matched || []).forEach((row) => (row.loose || []).forEach((bet) => {
+    const hit = by.get(String(bet.label || "").toLowerCase());
+    if (!hit) return;
+    bet.odds = Number(hit.odds);
+    if (hit.match) bet.match = hit.match;
+    if (hit.kickoff) bet.kickoff = hit.kickoff;
+    if (hit.sport) bet.sport = hit.sport;
+  }));
+}
+
 async function shotRead(board, file) {
   const go = board.querySelector(".find-shot");
   if (!file || (go && go.disabled)) return;
@@ -495,7 +528,7 @@ async function shotRead(board, file) {
       throw new Error("I could not read a bet on that screenshot.");
     }
     const tickets = shotTickets(data);
-    const people = board.people || [];
+    const people = await shotPeople(board);
     shotWant.clear();
     let matched = tickets.map((bet) => ({ stake: shotStakeOf(bet.legs, data.stake), ...shotMatch(people, bet.legs) })).filter((row) => row.found.length || row.drafts.length || (row.loose || []).length);
     let asked = "miss";
@@ -510,6 +543,7 @@ async function shotRead(board, file) {
     const legsTotal = matched.reduce((sum, row) => sum + row.found.length + row.drafts.length + (row.loose || []).length, 0);
     if (asked !== "new" && matched.length === 1) asked = await shotAskSaved(board, matched[0], data, wait, go);
     if (asked === "lock") return;
+    await shotPriceFill(matched);
     wait.step(matched.length > 1 ? `Found ${matched.length} bets. Saving them in My bets` : `Found ${legsTotal} ${legsTotal === 1 ? "leg" : "legs"}. Building your parlay`);
     await new Promise((done) => setTimeout(done, 350)); if (wait.signal.aborted) return;
     if (parlayLeg.size && typeof saveSig === "function" && typeof saveHeld !== "undefined" && saveSig([...parlayLeg.values()]) !== saveHeld && typeof saveNow === "function") saveNow();
@@ -563,6 +597,7 @@ async function shotRead(board, file) {
       if (held === "lock") return;
       const n = hit.found.length + hit.drafts.length + hit.loose.length;
       if (n) {
+        await shotPriceFill([hit]);
         window.parlayOpenId = "";
         window.parlayStake = stake;
         if (typeof saveDetach === "function") saveDetach();
@@ -571,7 +606,7 @@ async function shotRead(board, file) {
         else place();
         if (typeof saveNow === "function") saveNow();
         if (typeof paintParlay === "function") paintParlay();
-        if (legs.some((leg) => !String(leg.odds || "").trim())) shotNote(board, "The legs are on the bet. The prices were not on the read.");
+        if ((hit.loose || []).some((leg) => !shotOdds(leg.odds))) shotNote(board, "The legs are on the bet. The prices were not on the read.");
         return;
       }
     }

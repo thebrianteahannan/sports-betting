@@ -96,17 +96,26 @@ function manageLegKick(leg) {
   return "";
 }
 
+function manageIsLive(row) {
+  const legs = (row && row.legs) || [], tray = typeof trayLive !== "undefined" && trayLive.games ? trayLive.games.filter((game) => game && !game.final) : [];
+  if (typeof liveMine === "function" && tray.some((game) => liveMine(game, legs).length)) return true;
+  return (typeof startGamesFor === "function" ? startGamesFor("live") : []).some((game) => legs.some((leg) => typeof whenSame === "function" && whenSame(game, leg)));
+}
+
+function manageStillAhead(leg) {
+  const kick = Date.parse(manageLegKick(leg) || "");
+  const part = manageEtParts(kick);
+  const now = manageEtParts();
+  return Number.isFinite(kick) && kick > Date.now() && !!(part && now && part.key === now.key);
+}
+
 function manageWhenOk(row) {
   if (manageWhen === "all") return true;
-  if (manageWhen === "live") {
-    const legs = (row && row.legs) || [], tray = typeof trayLive !== "undefined" && trayLive.games ? trayLive.games.filter((game) => game && !game.final) : [];
-    if (typeof liveMine === "function" && tray.some((game) => liveMine(game, legs).length)) return true;
-    return (typeof startGamesFor === "function" ? startGamesFor("live") : []).some((game) => legs.some((leg) => typeof whenSame === "function" && whenSame(game, leg)));
-  }
+  if (manageWhen === "live") return manageIsLive(row);
   const now = manageEtParts();
   const days = (row.legs || []).map((leg) => manageEtParts(manageLegKick(leg))).filter(Boolean).map((part) => part.key);
   if (!now || !days.length) return false;
-  if (manageWhen === "today") return days.includes(now.key);
+  if (manageWhen === "today") return !manageIsLive(row) && (row.legs || []).some(manageStillAhead);
   const left = { Sun: 0, Mon: 6, Tue: 5, Wed: 4, Thu: 3, Fri: 2, Sat: 1 }[now.weekday] || 0;
   const end = manageEtParts(Date.parse(`${now.key}T16:00:00Z`) + left * 86400000);
   return !!end && days.some((key) => key > now.key && key <= end.key);
