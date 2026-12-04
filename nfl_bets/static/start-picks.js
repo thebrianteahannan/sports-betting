@@ -496,9 +496,9 @@ function startOnRecPage() {
 }
 
 function startRecUp(pick) {
-  if (typeof tagStackPays !== "function") return true;
-  if (tagStackPays(pick)) return true;
-  return typeof edgeStyleMatch === "function" && !!edgeStyleMatch(pick);
+  if (typeof tagStackSay !== "function") return true;
+  const say = tagStackSay(pick);
+  return !(say && say.cash < -0.004);
 }
 
 function startRecPool(games, opts) {
@@ -520,6 +520,7 @@ function startRecPool(games, opts) {
     if (!plain && league && typeof homePickSport === "function" && homePickSport(pick) !== league) return;
     if (!plain && !startGameOk(pick.match)) return;
     if (!plain && !startKindOk(pick)) return;
+    if (!plain && !startRecUp(pick)) return;
     if (!plain && startFavOnly && !startFavGame(pick.match)) return;
     seen.add(key);
     picks.push(pick);
