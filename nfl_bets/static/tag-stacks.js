@@ -237,7 +237,10 @@ function tagStackSay(pick) {
   const money = typeof startMoney === "function" ? startMoney(cash) : `${cash < 0 ? "-" : cash > 0 ? "+" : ""}$${Math.abs(cash).toFixed(2)}`;
   const bets = `${row.all.n} bet${row.all.n === 1 ? "" : "s"}`;
   const where = sport && !row.name.endsWith(` - ${sport}`) ? ` in the ${sport}` : "";
-  return { name: row.name, cash, tone, text: `${row.name}${where} is ${money} all time on ${bets}, $5 on each` };
+  const hit = Math.round((100 * row.all.won) / row.all.n);
+  const need = row.all.need ? Math.round((100 * row.all.need) / row.all.n) : null;
+  const rate = need == null ? `They hit ${hit}%.` : `They hit ${hit}%. The price needs ${need}%.`;
+  return { name: row.name, cash, tone, text: `${row.name}${where} is ${money} all time on ${bets}, $5 on each. ${rate}` };
 }
 
 function recordListHtml(title, rows) {

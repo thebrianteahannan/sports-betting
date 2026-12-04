@@ -285,18 +285,50 @@ function robin(games) {
   return [stack("One side from each game, the price closer to -110", bets)];
 }
 
-function correlated(loaded) {
-  const picked = [];
+let clubCodes = null;
+function clubCode(team) {
+  if (!clubCodes) {
+    clubCodes = new Map();
+    try {
+      const text = require("fs").readFileSync(require("path").join(__dirname, "nfl_bets", "teams.py"), "utf8");
+      for (const hit of text.matchAll(/"([^"]+)": \("([A-Z]+)"/g)) clubCodes.set(hit[1], hit[2]);
+    } catch (error) { clubCodes = new Map(); }
+  }
+  return clubCodes.get(String(team || "")) || "";
+}
+
+async function correlated(loaded) {
+  const who = require("./who-api");
+  const jobs = [];
   loaded.forEach(([game, legs]) => {
-    const receiving = legs.filter((leg) => full(leg, "Receiving Yds"));
-    legs.filter((leg) => full(leg, "Passing Yds")).forEach((quarter) => receiving.forEach((catchLeg) => {
-      picked.push([Math.abs(quarter.odds + 110) + Math.abs(catchLeg.odds + 110), stack(match(game), [
-        bet("Single", "Passing yards", say(quarter), quarter.odds, 5, "The throws. $5.", match(game)),
-        bet("Single", "Receiving yards", say(catchLeg), catchLeg.odds, 5, "The catches on those throws. Same game, so the card's multiplied price treats them as two games. $5.", match(game)),
-      ])]);
-    }));
+    if (String(game.sport || "").toUpperCase() !== "NFL") return;
+    [game.awayName, game.homeName].forEach((team) => {
+      const code = clubCode(team);
+      if (code) jobs.push([game, legs, code]);
+    });
   });
-  return ranked(picked);
+  const crews = await Promise.all(jobs.map(async (job) => {
+    try { return [job, await who.depthCrew(job[2])]; } catch (error) { return [job, null]; }
+  }));
+  const picked = [];
+  crews.forEach(([[game, legs], crew]) => {
+    if (!crew || !crew.qb) return;
+    const pass = legs.find((leg) => full(leg, "Passing Yds") && who.nameHit(leg.runner, crew.qb));
+    const wr = pass && (crew.receivers || []).map((name) => legs.find((leg) => full(leg, "Receiving Yds") && who.nameHit(leg.runner, name))).find(Boolean);
+    if (!pass || !wr) return;
+    const last = (name) => String(name || "").split(" ").filter((word) => word && !/^(jr|sr|ii|iii|iv|v)$/i.test(word)).pop() || "";
+    const qb = last(crew.qb);
+    const catcher = last((crew.receivers || []).find((name) => who.nameHit(wr.runner, name)) || "");
+    picked.push([Math.abs(pass.odds + 110) + Math.abs(wr.odds + 110), {
+      game: match(game),
+      link: `${qb}'s throws are ${catcher}'s yards. They cash together more often than this price says.`,
+      bets: [
+        bet("Single", "Passing yards", say(pass), pass.odds, 5, "The throws. $5.", match(game)),
+        bet("Single", "Receiving yards", say(wr), wr.odds, 5, "The catches on those throws. $5.", match(game)),
+      ],
+    }]);
+  });
+  return ranked(picked).slice(0, 8);
 }
 
 function sideTotal(games) {
@@ -380,6 +412,7 @@ async function findStacks(board) {
   await seedLogs(loaded);
   const logs = await teamLoad(games);
   const yardage = (options) => build(games, loaded, logs, options);
+  const linked = await correlated(loaded);
   const found = {
     "Prop ladder": ladders(loaded),
     "Overlapping under": unders(loaded),
@@ -389,7 +422,7 @@ async function findStacks(board) {
     "Buying the hook": hooks(loaded),
     Dutching: dutch(loaded),
     "Round robin": robin(games),
-    "Correlated stack": correlated(loaded),
+    "Correlated stack": linked,
     "Side and the total": sideTotal(games),
     "Player and the total": playerTotal(loaded),
     "First touchdown and anytime": score(loaded),
@@ -411,6 +444,7 @@ async function findStacks(board) {
   await tally(found, games);
   let near = {};
   try { near = await require("./stack-close").closeCalls(games, loaded, logs, found); } catch (error) { console.error("close calls failed:", error); }
+  (found["Correlated stack"] || []).forEach((row) => { if (row.link) row.read = row.link; });
   const value = { found: Object.fromEntries(Object.entries(found).filter(([, value]) => value.length)), notes: NOTES, near };
   stackFound = { at: Date.now(), key: stackKey, value };
   return value;

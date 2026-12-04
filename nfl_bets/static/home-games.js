@@ -393,17 +393,13 @@ function homeRecRow(pick, index, opts) {
   const hits = Number(pick.hits), games = Number(pick.n);
   const recordShown = games > 0 && Number.isFinite(hits) ? Math.round((100 * hits) / games) : null;
   const record = recordShown == null ? "" : `${recordShown}%`;
-  const styleRead = typeof recStyleRead === "function" ? recStyleRead(pick) : null;
-  const stylePct = styleRead ? Math.round(styleRead.hit * 100) : null;
-  const styleTip = styleRead ? `${styleRead.name} has hit ${stylePct}% of ${styleRead.n}. The hit rate filter uses this.` : "";
-  const styleHit = stylePct == null ? "" : `<i class="style-hit" title="${esc(styleTip)}" data-tip="${esc(styleTip)}">Hit ${stylePct}%</i>`;
   const claim = typeof edgeClaim === "function" ? edgeClaim(pick, odds) : null;
   const clear = claim ? claim.clear : null;
   const clearText = clear == null ? "" : clear > 0.05 ? `${clear.toFixed(1)} better than the books` : clear < -0.05 ? `${Math.abs(clear).toFixed(1)} short of the books` : "Even with the books";
   const edgeTip = typeof PRICE_EDGE_TIP === "string" ? PRICE_EDGE_TIP : "FanDuel needs at least 3 points fewer hits than the other books, with FanDuel left out and the juice removed.";
   const edgeTag = claim && claim.clear >= 3 ? `<i class="desk-rec-edge" title="${esc(edgeTip)}" data-tip="${esc(edgeTip)}">Edge</i>` : "";
   const clearTip = clear == null || !claim || claim.fair == null ? "" : `The other books, with FanDuel left out and the juice removed, put it at ${(claim.fair * 100).toFixed(1)}% across ${claim.books} books. ${price} breaks even at ${pct}.`;
-  const pay = [styleHit, record && `<i class="hit">${esc(record)}</i>`, clearText && `<i class="clear ${clear > 0 ? "up" : clear < 0 ? "down" : ""}"${clearTip ? ` title="${esc(clearTip)}"` : ""}>${esc(clearText)}</i>`, `<i class="px">${esc(price)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, cash && `<i class="pay">${esc(`$5 profits ${cash}`)}</i>`, star].filter(Boolean).join("");
+  const pay = [record && `<i class="hit">${esc(record)}</i>`, clearText && `<i class="clear ${clear > 0 ? "up" : clear < 0 ? "down" : ""}"${clearTip ? ` title="${esc(clearTip)}"` : ""}>${esc(clearText)}</i>`, `<i class="px">${esc(price)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, cash && `<i class="pay">${esc(`$5 profits ${cash}`)}</i>`, star].filter(Boolean).join("");
   const goldenTip = "Golden Ticket: −120 to +120, and it has hit 60% or more.";
   const silverTip = "Silver Ticket: −150 to +150, and it has hit 55% or more.";
   const bronzeTip = "Bronze Ticket: −200 to +200, and it has hit 50% or more.";

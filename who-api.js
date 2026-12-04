@@ -371,6 +371,14 @@ async function depthRank(code, player) {
   return spot ? spot.rank : 0;
 }
 
+async function depthCrew(code) {
+  const lists = depthLists(await depthChart(code));
+  const first = (key) => ((lists.find((row) => row.key === key) || {}).names || [])[0] || "";
+  const lead = first("wr1") || first("wr");
+  const next = first("wr2");
+  return { qb: first("qb"), receivers: [lead, next].filter((name, at, all) => name && all.indexOf(name) === at) };
+}
+
 async function depthSpot(code, player) {
   if (!player) return null;
   const lists = depthLists(await depthChart(code));
@@ -383,4 +391,4 @@ async function depthSpot(code, player) {
   return best;
 }
 
-module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot };
+module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot, depthCrew, nameHit };

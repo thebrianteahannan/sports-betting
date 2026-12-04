@@ -167,14 +167,16 @@ function recParlayStackRow(name, stack, tier) {
       pick: { label: bet.label, odds: bet.odds, market: bet.market || "", match: bet.game || stack.game || "", hits: recorded ? hits : null, n: recorded ? n : null, text: bet.label },
     };
   });
+  const linked = name === "Correlated stack";
   const scored = tier === "pick" ? recParlayScore(legs) : null;
-  if (tier === "pick" && !(scored && scored.score)) return null;
+  if (tier === "pick" && !linked && !(scored && scored.score)) return null;
   const price = recParlayPrice(legs);
-  const row = scored || { price, need: recParlayChance(price), ours: null, gap: 0, score: null, place: "known", legs };
+  const row = scored && scored.score ? scored : { price, need: recParlayChance(price), ours: null, gap: 0, score: null, place: "known", legs };
   row.strategy = name;
   row.no = no;
-  row.read = stack.read || "";
-  row.known = tier === "edge";
+  row.read = stack.read || stack.link || "";
+  row.known = tier === "edge" || linked;
+  if (linked && !row.score) row.place = "known";
   if (row.known) row.place = "known";
   return row;
 }
@@ -199,7 +201,7 @@ function recParlayStrategies(data) {
       if (typeof startFavOnly !== "undefined" && startFavOnly && typeof startFavGame === "function" && names.length && !names.some(startFavGame)) return false;
       return names.length && names.every((match) => recParlayLegOn({ pick: { match, kickoff: stack.kickoff || "" } }));
     });
-    const fits = tier === "edge" ? live : live.filter((stack) => stack.beats);
+    const fits = tier === "edge" || name === "Correlated stack" ? live : live.filter((stack) => stack.beats);
     fits.map((stack) => recParlayStackRow(name, stack, tier)).filter(Boolean).forEach((row) => rows.push(row));
   });
   return rows;
@@ -391,7 +393,7 @@ function recParlayCard(board, row) {
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";
   const gap = Number(row.gap), gapSay = gap ? `${Math.abs(gap).toFixed(1)} points ${gap > 0 ? "over" : "short of"} FanDuel's ${need}.` : "";
   const read = row.record ? row.read : row.place === "known" ? knownSay : gapSay;
-  const lead = tag ? "" : (row.known ? "Known edge" : row.strategy ? "Strategy" : "Parlay");
+  const lead = tag ? "" : (row.strategy === "Correlated stack" ? "Strategy" : row.known ? "Known edge" : row.strategy ? "Strategy" : "Parlay");
   const legs = row.legs.map((leg) => {
     const shown = Number(leg.pick.odds) > 0 ? `+${leg.pick.odds}` : String(leg.pick.odds);
     const label = typeof homeRecTitle === "function" ? homeRecTitle(leg.pick) : `${leg.who} ${leg.pick.text || leg.pick.label || ""}`;
