@@ -182,7 +182,8 @@ function tween(target) {
 function mount(name) {
   const glass = document.getElementById("desk-glass-in");
   const hold = document.getElementById("desk-hold");
-  const ids = PANES[name] || PANES.today;
+  const ids = PANES[name];
+  if (!ids) return;
   [...glass.children].forEach((node) => hold.append(node));
   ids.forEach((id) => {
     const node = document.getElementById(id);
@@ -301,7 +302,7 @@ function showGateScene() {
 
 function deskFrame(name) {
   const desk = document.getElementById("desk");
-  if (!desk || (document.body.classList.contains("needs-member") && name !== "help")) return;
+  if (!PANES[name] || !desk || (document.body.classList.contains("needs-member") && name !== "help")) return;
   warp();
   mount(name);
   paintNote();

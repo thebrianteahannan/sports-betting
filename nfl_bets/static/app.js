@@ -365,8 +365,9 @@ function renderArchive(tickets) {
 }
 
 function showTab(name) {
+  const titles = { today: "Today", week: "Week", build: "Build a bet", open: "Our Bets", history: "History", profile: "Profile", how: "How we pick", help: "Gambling" };
+  if (!titles[name]) return;
   state.tab = name;
-  const titles = { today: "Today", week: "Week", build: "Build a bet", open: "Our Bets", history: "History", profile: "Profile", how: "How we pick", laws: "State rules", help: "Gambling" };
   $("page-title").textContent = titles[name] || titles.today;
   document.body.classList.add("day-board");
   ["today", "week", "build", "open", "history", "profile", "how", "help"].forEach((id) => {

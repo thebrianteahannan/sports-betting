@@ -1564,7 +1564,7 @@ function startPaint(again) {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `desk-games-tab${tabNow === id ? " on" : ""}`;
-    tab.dataset.tab = id;
+    tab.dataset.start = id;
     tab.setAttribute("aria-pressed", String(tabNow === id));
     const shown = startTabShown(id, count == null ? NaN : count, tabLoading);
     tab.innerHTML = `${esc(label)} <i class="desk-tab-n">${esc(shown)}</i>`;
@@ -1589,7 +1589,7 @@ function startPaint(again) {
     newsTab.setAttribute("aria-pressed", String(tabNow === "news"));
     const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : NaN;
     const newsShown = startTabShown("news", newsN, false);
-    newsTab.dataset.tab = "news";
+    newsTab.dataset.start = "news";
     newsTab.innerHTML = `News <i class="desk-tab-n">${esc(newsShown)}</i>`;
     if (newsShown !== "") newsTab.setAttribute("aria-label", `News ${newsShown}`);
     newsTab.addEventListener("click", () => { startTab = "news"; startPaint(1); });
@@ -1645,7 +1645,7 @@ function startPaint(again) {
   box.append(row, ...body);
   spot.after(box);
   if (!history && tabNow !== "parlays" && typeof recParlayCount === "function") {
-    const parlayTab = tabs.querySelector('[data-tab="parlays"]');
+    const parlayTab = tabs.querySelector('[data-start="parlays"]');
     setTimeout(() => {
       if (!parlayTab || !parlayTab.isConnected) return;
       const n = recParlayCount(board);
