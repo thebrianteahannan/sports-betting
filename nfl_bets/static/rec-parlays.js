@@ -393,6 +393,9 @@ function recParlayCard(board, row) {
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";
   const gap = Number(row.gap), gapSay = gap ? `${Math.abs(gap).toFixed(1)} points ${gap > 0 ? "over" : "short of"} FanDuel's ${need}.` : "";
   const read = row.record ? row.read : row.place === "known" ? knownSay : gapSay;
+  const bookSay = row.strategy && typeof strategyRecordSay === "function" ? strategyRecordSay(row.strategy) : null;
+  const stackHtml = bookSay ? `<span class="desk-rec-stack ${bookSay.tone}">${esc(bookSay.text)}</span>` : "";
+  const readText = bookSay && read === bookSay.text ? "" : read;
   const lead = tag ? "" : (row.strategy === "Correlated stack" ? "Strategy" : row.known ? "Known edge" : row.strategy ? "Strategy" : "Parlay");
   const legs = row.legs.map((leg) => {
     const shown = Number(leg.pick.odds) > 0 ? `+${leg.pick.odds}` : String(leg.pick.odds);
@@ -401,7 +404,7 @@ function recParlayCard(board, row) {
     const rockBit = rock ? `<i class="px rock" hidden></i>` : "";
     return `<li data-rock="${esc(`${leg.pick.match || ""}|${leg.pick.label || leg.pick.text || ""}|${leg.pick.market || ""}`)}" data-player="${esc(leg.who || "")}">${esc(line)}${rockBit}</li>`;
   }).join("");
-  card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay rec-parlay-pay">${styleHit}${price ? `<i class="px">${esc(price)}</i>` : ""}${need ? `<i class="pct">${esc(need)}</i>` : ""}${cash ? `<i class="pay">$5 profits ${esc(cash)}</i>` : ""}${rock}</span><span class="desk-rec-how">${esc(lead)}${tag ? `<i class="${tag}">${esc(ticket)}</i>` : ""}</span><span class="desk-rec-legs">${esc(game || `${row.legs.length} legs`)}</span><span class="desk-rec-read">${esc(read)}</span><ul class="rec-parlay-legs">${legs}</ul>`;
+  card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay rec-parlay-pay">${styleHit}${price ? `<i class="px">${esc(price)}</i>` : ""}${need ? `<i class="pct">${esc(need)}</i>` : ""}${cash ? `<i class="pay">$5 profits ${esc(cash)}</i>` : ""}${rock}</span><span class="desk-rec-how">${esc(lead)}${tag ? `<i class="${tag}">${esc(ticket)}</i>` : ""}${stackHtml}</span><span class="desk-rec-legs">${esc(game || `${row.legs.length} legs`)}</span><span class="desk-rec-read">${esc(readText)}</span><ul class="rec-parlay-legs">${legs}</ul>`;
   const go = card.querySelector(".desk-rec-bet");
   go.addEventListener("click", (event) => {
     event.preventDefault();

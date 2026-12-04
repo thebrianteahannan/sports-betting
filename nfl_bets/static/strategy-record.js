@@ -160,6 +160,25 @@ function strategyLivePart(name) {
   return "";
 }
 
+let strategyRecordCache = { archive: null, map: null };
+
+function strategyRecordMap() {
+  const archive = window.state && state.board && state.board.archive;
+  if (!archive) return new Map();
+  if (strategyRecordCache.archive === archive && strategyRecordCache.map) return strategyRecordCache.map;
+  const map = new Map(strategyRecordRows(archive).map((book) => [book.name, book]));
+  strategyRecordCache = { archive, map };
+  return map;
+}
+
+function strategyRecordSay(name) {
+  const book = strategyRecordMap().get(String(name || ""));
+  if (!book || !book.all || !book.all.n) return null;
+  const cash = book.all.cash;
+  const tone = cash > 0.004 ? "up" : cash < -0.004 ? "down" : "flat";
+  return { tone, text: strategyLiveSay(book) };
+}
+
 function strategyLiveSay(book) {
   const hit = Math.round((100 * book.all.won) / book.all.n);
   const need = Math.round((100 * book.all.need) / book.all.n);
@@ -231,6 +250,7 @@ function strategyLiveKey() {
   return strategyLiveCards.map((card) => `${card.name}|${card.american}|${(card.legs || []).length}`).join("~");
 }
 
+window.strategyRecordSay = strategyRecordSay;
 window.strategyRecordHtml = strategyRecordHtml;
 window.strategyRecordRows = strategyRecordRows;
 window.strategyLiveRows = strategyLiveRows;

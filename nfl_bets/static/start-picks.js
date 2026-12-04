@@ -1,6 +1,7 @@
 /** Build a bet keeps Quick add. Recommended lives on the Recommended page. Strategies sit on the admin profile. */
 
 let startTab = "rec", startBack = null, startUndo = null, startRandomAt = null, startGolden = null, startMetals = null;
+const startTabCounts = {};
 let startFavOnly = false;
 let startHistTab = "stats";
 let startPickGames = new Set();
@@ -1483,6 +1484,12 @@ function startLandSpan() {
   startSpanLanded = next;
 }
 
+function startTabShown(id, count, loading) {
+  const ready = typeof count === "number" && Number.isFinite(count) && !(loading && count === 0);
+  if (ready) startTabCounts[id] = count;
+  return Object.prototype.hasOwnProperty.call(startTabCounts, id) ? String(startTabCounts[id]) : "";
+}
+
 function startPaint(again) {
   const wasOpen = !!document.querySelector(".find-start.find-start-open");
   const inlineTd = document.querySelector("#desk-glass-in .find-start .find-list.find-td-board");
@@ -1537,6 +1544,7 @@ function startPaint(again) {
   const tabs = document.createElement("span");
   tabs.className = "desk-games-tabs";
   const { recs, games, picks, all } = startRecs(board, box);
+  const tabLoading = (typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) || !homeRecs || !!homeRecs.loading;
   if (board.dataset.page === "rec" && tabNow === "parlays" && typeof recDialSeat === "function" && typeof recParlayBuild === "function" && typeof recParlayDialCounts === "function") {
     const rows = (recParlayBuild(board).rows || []).filter((row) => typeof recParlayFit !== "function" || recParlayFit(row));
     recDialSeat(recParlayDialCounts(rows));
@@ -1556,12 +1564,11 @@ function startPaint(again) {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `desk-games-tab${tabNow === id ? " on" : ""}`;
+    tab.dataset.tab = id;
     tab.setAttribute("aria-pressed", String(tabNow === id));
-    if (count == null) tab.textContent = label;
-    else {
-      tab.innerHTML = `${label} <i class="desk-tab-n">${count}</i>`;
-      tab.setAttribute("aria-label", `${label} ${count}`);
-    }
+    const shown = startTabShown(id, count == null ? NaN : count, tabLoading);
+    tab.innerHTML = `${esc(label)} <i class="desk-tab-n">${esc(shown)}</i>`;
+    if (shown !== "") tab.setAttribute("aria-label", `${label} ${shown}`);
     tab.addEventListener("click", () => {
       if (history) startHistTab = id;
       else { startTab = id; if (id === "rec" && typeof homeGamesTab !== "undefined") homeGamesTab = id; }
@@ -1580,12 +1587,11 @@ function startPaint(again) {
     newsTab.type = "button";
     newsTab.className = `desk-games-tab${tabNow === "news" ? " on" : ""}`;
     newsTab.setAttribute("aria-pressed", String(tabNow === "news"));
-    const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : null;
-    if (newsN == null) newsTab.textContent = "News";
-    else {
-      newsTab.innerHTML = `News <i class="desk-tab-n">${newsN}</i>`;
-      newsTab.setAttribute("aria-label", `News ${newsN}`);
-    }
+    const newsN = Array.isArray(window.beatNews) ? window.beatNews.length : NaN;
+    const newsShown = startTabShown("news", newsN, false);
+    newsTab.dataset.tab = "news";
+    newsTab.innerHTML = `News <i class="desk-tab-n">${esc(newsShown)}</i>`;
+    if (newsShown !== "") newsTab.setAttribute("aria-label", `News ${newsShown}`);
     newsTab.addEventListener("click", () => { startTab = "news"; startPaint(1); });
     tabs.append(newsTab);
     const moveTab = document.createElement("button");
@@ -1639,12 +1645,14 @@ function startPaint(again) {
   box.append(row, ...body);
   spot.after(box);
   if (!history && tabNow !== "parlays" && typeof recParlayCount === "function") {
-    const parlayTab = [...tabs.children].find((node) => node.textContent === "Parlays");
+    const parlayTab = tabs.querySelector('[data-tab="parlays"]');
     setTimeout(() => {
       if (!parlayTab || !parlayTab.isConnected) return;
       const n = recParlayCount(board);
-      parlayTab.innerHTML = `Parlays <i class="desk-tab-n">${n}</i>`;
-      parlayTab.setAttribute("aria-label", `Parlays ${n}`);
+      const shown = startTabShown("parlays", n, false);
+      const badge = parlayTab.querySelector(".desk-tab-n");
+      if (badge) badge.textContent = shown;
+      if (shown !== "") parlayTab.setAttribute("aria-label", `Parlays ${shown}`);
     }, 0);
   }
   const shownTab = tabs.querySelector(".desk-games-tab.on");

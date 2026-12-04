@@ -124,7 +124,8 @@
 .find-start-random > select option { background: #07090e; color: #f4f7fb; }
 :is(.rec-board, #choice-result) .find-start button.desk-games-tab { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.3rem 0.65rem !important; border: 0 !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important; color: #9fb3c8 !important; font-size: 14px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; }
 :is(.rec-board, #choice-result) .find-start button.desk-games-tab.on { background: #e7c15a !important; color: #07090e !important; }
-:is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab > i.desk-tab-n { margin-left: 0.28rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #e7c15a; font-size: 12px; font-style: normal; font-weight: 800; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; vertical-align: 0.05em; }
+:is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab > i.desk-tab-n { display: inline-block; min-width: 1.7rem; box-sizing: border-box; margin-left: 0.28rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #e7c15a; font-size: 12px; font-style: normal; font-weight: 800; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-align: center; vertical-align: 0.05em; }
+:is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab > i.desk-tab-n:empty { visibility: hidden; }
 :is(.find-board .find-start, #profile-admin .admin-history) button.desk-games-tab.on > i.desk-tab-n { background: rgba(7, 9, 14, 0.18); color: #07090e; }
 #profile-admin .admin-history { margin: 0 0 1.4rem; max-width: 34rem; }
 #admin-sell { display: flex; flex-direction: column; gap: 0.65rem; max-width: 36rem; }
