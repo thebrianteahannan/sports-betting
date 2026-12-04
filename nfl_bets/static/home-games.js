@@ -129,6 +129,7 @@ function startSpanBar() {
     chip.addEventListener("click", () => {
       if (startSpan === id) return;
       startSpan = id;
+      if (typeof startSpanLanded !== "undefined") startSpanLanded = "";
       try { localStorage.setItem("startSpan", id); } catch (error) {}
       homeRecs = null;
       if (startNeedsWeek()) startWeekLoad(() => { if (typeof startShow === "function") startShow(); else if (typeof startPaint === "function") startPaint(1); });

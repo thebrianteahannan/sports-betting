@@ -843,7 +843,7 @@ function startFiltersClear(box) {
 
 function startFilterChanged() {
   const league = typeof homeLeague === "string" ? homeLeague : "";
-  return !!(league || startPickGames.size || startKinds.size || startSpan !== "next" || (typeof recHitFloor === "number" && recHitFloor > 0) || (startTab === "parlays" && ((typeof recParlaySize === "number" && recParlaySize) || window.recParlayTeams)));
+  return !!(league || startPickGames.size || startKinds.size || (startSpan !== "next" && startSpan !== startSpanLanded) || (typeof recHitFloor === "number" && recHitFloor > 0) || (startTab === "parlays" && ((typeof recParlaySize === "number" && recParlaySize) || window.recParlayTeams)));
 }
 
 function startFilterSay(games, box) {
@@ -1468,6 +1468,20 @@ function startArbPage(board, picks) {
   return [box];
 }
 
+let startSpanLanded = "";
+
+function startLandSpan() {
+  if (startSpan !== "next" || typeof homeRecs === "undefined" || !homeRecs || typeof whenBucket !== "function") return;
+  const picks = homeRecs.picks || [];
+  if (!picks.length) return;
+  if (picks.some((pick) => whenBucket(Date.parse(pick.kickoff || ""), pick.match) === "next")) return;
+  const have = new Set(picks.map((pick) => whenBucket(Date.parse(pick.kickoff || ""), pick.match)));
+  const next = ["live", "tomorrow", "week", "done"].find((id) => have.has(id));
+  if (!next) return;
+  startSpan = next;
+  startSpanLanded = next;
+}
+
 function startPaint(again) {
   const wasOpen = !!document.querySelector(".find-start.find-start-open");
   const inlineTd = document.querySelector("#desk-glass-in .find-start .find-list.find-td-board");
@@ -1487,6 +1501,7 @@ function startPaint(again) {
   const history = board.dataset.page === "history";
   const panel = board.dataset.page === "rec" || history;
   if (window.startMoveTab && panel && !history) { startTab = "moves"; window.startMoveTab = false; }
+  if (panel && !history && startTab === "rec") startLandSpan();
   if (typeof startNeedsWeek === "function" && startNeedsWeek()) startWeekLoad();
   homeRecsLoad(typeof startNeedsWeek === "function" && startNeedsWeek() ? "week" : "auto"); homeLogosLoad(); homeLeagueSync();
   const box = document.createElement("div");
