@@ -121,6 +121,21 @@ function manageWhenOk(row) {
   return !!end && days.some((key) => key > now.key && key <= end.key);
 }
 
+function manageLand(list) {
+  if (manageWhen !== "today" || (typeof manageFilter === "string" && manageFilter !== "all")) return;
+  if ((list || []).some((row) => manageShown(row))) return;
+  manageWhen = "live";
+  const live = (list || []).some((row) => manageShown(row));
+  if (live) {
+    if (typeof homeLaterLoad === "function") homeLaterLoad();
+    if (typeof trayLiveLoad === "function") trayLiveLoad();
+    return;
+  }
+  manageWhen = "today";
+  if (typeof homeLaterLoad === "function") homeLaterLoad();
+  if (typeof trayLiveLoad === "function") trayLiveLoad();
+}
+
 function manageShown(row) {
   if (typeof manageFilter !== "undefined" && manageFilter === "locked" && !(row && row.locked)) return false;
   if (typeof manageFilter !== "undefined" && manageFilter === "open" && row && row.locked) return false;

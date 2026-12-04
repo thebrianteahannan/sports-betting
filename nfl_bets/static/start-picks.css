@@ -474,7 +474,7 @@ i.bet-kind.k-news { color: #e7c15a; background: transparent; border-color: #e7c1
 .news-sky-hour.is-chance > .news-sky-ico, .news-sky-hour.is-chance .news-sky-cap { color: #ffc56b; }
 .news-sky-hour.is-kick, .news-sky-period.is-kick { border-color: #ffc56b; box-shadow: inset 0 0 0 1px #ffc56b; }
 .bonus-hedge { display: flex; flex-direction: column; gap: 0.5rem; margin: 0 0 0.75rem; padding: 0.75rem; border: 1px solid rgba(255, 197, 107, 0.55); border-radius: 12px; background: #041018; }
-.bonus-hedge h3 { margin: 0; color: #ffc56b; font-size: 16px; font-weight: 800; }
+.bonus-hedge summary { color: #ffc56b; font-size: 16px; font-weight: 800; cursor: pointer; }
 .bonus-hedge p { margin: 0; color: #f4f7fb; font-size: 14px; font-weight: 700; line-height: 1.35; }
 .bonus-hedge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
 .bonus-hedge label { display: flex; flex-direction: column; gap: 0.2rem; color: #9fb3c8; font-size: 12px; font-weight: 700; }

@@ -1353,24 +1353,10 @@ function arbSaveSay(name, odds, fanduel) {
 const ARB_BOOKS = [["hardrockbet", "Hard Rock", "hardrock"], ["draftkings", "DraftKings", "draftkings"], ["betmgm", "BetMGM", "betmgm"], ["espnbet", "theScore", "thescore"]];
 let arbBook = "";
 
-function arbMineIds() {
-  const map = { hardrock: "hardrockbet", draftkings: "draftkings", betmgm: "betmgm", thescore: "espnbet" };
-  return (typeof memberBooks === "function" ? memberBooks() : []).map((id) => map[id]).filter(Boolean);
-}
-
 function arbBookNow() {
-  const ids = [...(arbMineIds().length ? ["yours"] : []), ...ARB_BOOKS.map((row) => row[0])];
+  const ids = ARB_BOOKS.map((row) => row[0]);
   if (ids.includes(arbBook)) return arbBook;
   return ids[0];
-}
-
-function arbYours(picks) {
-  const ids = new Set(arbMineIds());
-  if (!ids.size) return [];
-  return (picks || []).map((pick) => {
-    const rows = arbBetter(pick).filter((row) => ids.has(row.id));
-    return rows.length ? { pick, book: rows[0], also: rows.slice(1) } : null;
-  }).filter(Boolean).sort((a, b) => b.book.points - a.book.points);
 }
 
 function arbBetter(pick) {
@@ -1454,21 +1440,20 @@ function startArbPage(board, picks) {
   arbBook = arbBookNow();
   const tabs = document.createElement("div");
   tabs.className = "desk-games-tabs arb-books";
-  const tabRows = arbMineIds().length ? [["yours", "Yours"], ...ARB_BOOKS] : ARB_BOOKS;
-  tabRows.forEach(([id, name]) => {
+  ARB_BOOKS.forEach(([id, name]) => {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `desk-games-tab${id === arbBook ? " on" : ""}`;
     tab.setAttribute("aria-pressed", String(id === arbBook));
-    const n = id === "yours" ? arbYours(picks).length : arbBookRows(picks, id).length;
+    const n = arbBookRows(picks, id).length;
     tab.innerHTML = `${esc(name)} <i class="desk-tab-n">${n}</i>`;
     tab.addEventListener("click", () => { if (arbBook === id) return; arbBook = id; startPaint(1); });
     tabs.append(tab);
   });
   box.append(tabs);
-  const rows = arbBook === "yours" ? arbYours(picks) : arbBookRows(picks, arbBook);
-  const bookName = arbBook === "yours" ? "Your sportsbooks" : ((ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book");
-  if (!rows.length) { note(arbBook === "yours" ? "None of your sportsbooks has a better price on these." : `${bookName} has no better price on these.`); return [box]; }
+  const rows = arbBookRows(picks, arbBook);
+  const bookName = (ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book";
+  if (!rows.length) { note(`${bookName} has no better price on these.`); return [box]; }
   rows.forEach(({ pick, book, also }) => {
     const card = document.createElement("button");
     card.type = "button";

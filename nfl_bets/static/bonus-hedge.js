@@ -36,7 +36,7 @@ function bonusHedgeCard() {
   const card = document.createElement("form");
   card.className = "bonus-hedge";
   card.addEventListener("submit", (event) => event.preventDefault());
-  card.innerHTML = `<h3>Bonus bet</h3><p>A bonus bet does not pay your stake back. Bet the bonus at one book. Cover the other side with your own money.</p><div class="bonus-hedge-grid"><label>Bonus $<input name="stake" inputmode="decimal" value="100" autocomplete="off"></label><label>Book with the bonus<input name="book" placeholder="Hard Rock" autocomplete="off"></label><label>Bonus odds<input name="bonus" inputmode="text" placeholder="+300" autocomplete="off"></label><label>Hedge odds<input name="hedge" inputmode="text" placeholder="-280" autocomplete="off"></label><label>Other book<input name="other" placeholder="FanDuel" autocomplete="off"></label></div><p class="bonus-hedge-out"></p>`;
+  card.innerHTML = `<details><summary>Bonus bet tool</summary><p>A bonus bet does not pay your stake back. Bet the bonus at one book. Cover the other side with your own money.</p><div class="bonus-hedge-grid"><label>Bonus $<input name="stake" inputmode="decimal" value="100" autocomplete="off"></label><label>Book with the bonus<input name="book" placeholder="Hard Rock" autocomplete="off"></label><label>Bonus odds<input name="bonus" inputmode="text" placeholder="+300" autocomplete="off"></label><label>Hedge odds<input name="hedge" inputmode="text" placeholder="-280" autocomplete="off"></label><label>Other book<input name="other" placeholder="FanDuel" autocomplete="off"></label></div><p class="bonus-hedge-out"></p></details>`;
   const out = card.querySelector(".bonus-hedge-out");
   const paint = () => {
     const stake = Number(String(card.stake.value || "").replace(/[^0-9.]/g, ""));

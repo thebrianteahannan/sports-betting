@@ -726,6 +726,7 @@ function manageFill(board) {
   if (kept) { const hits = page.querySelector(":scope > .find-hits:not(.find-tray)"); if (kept.dataset.from === "search" && hits) hits.after(kept); else page.append(kept); }
   const list = typeof saveList === "function" ? saveList() : [];
   if (typeof manageClubs === "function") manageClubs(list);
+  if (typeof manageLand === "function") manageLand(list);
   const shown = list.filter((item) => typeof manageShown === "function" ? manageShown(item) : true);
   board.classList.add("manage-board");
   board.replaceChildren();
