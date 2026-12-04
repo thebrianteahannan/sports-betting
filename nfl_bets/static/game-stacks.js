@@ -15,7 +15,8 @@ function gameStackData(fresh) {
       if (window.gameStackJob && window.gameStackJob.promise === promise) window.gameStackJob.bad = true;
       return {};
     });
-  window.gameStackJob = { at: Date.now(), promise, bad: false };
+  window.gameStackJob = { at: Date.now(), promise, bad: false, done: false };
+  promise.then(() => { if (window.gameStackJob && window.gameStackJob.promise === promise) window.gameStackJob.done = true; });
   return promise;
 }
 

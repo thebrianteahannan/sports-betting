@@ -367,9 +367,13 @@ function score(loaded) {
   return ranked(picked);
 }
 
+let stackFound = { at: 0, key: "", value: null };
+
 async function findStacks(board) {
   const now = Date.now();
   const games = (Array.isArray((board || {}).games) ? board.games : []).filter((game) => game && typeof game === "object" && Date.parse(String(game.kickoff || "")) > now);
+  const stackKey = games.map((game) => `${game.id || ""}|${game.kickoff || ""}`).join("~");
+  if (stackFound.value && stackFound.key === stackKey && now - stackFound.at < 3 * 60 * 1000) return stackFound.value;
   const loaded = (await pool(games, 6, async (game) => {
     try { return [game, (await gameLegs(String(game.id || ""))).filter((leg) => Number.isInteger(leg.odds))]; } catch (error) { return [game, []]; }
   })).filter(([, legs]) => legs.length);
@@ -407,7 +411,9 @@ async function findStacks(board) {
   await tally(found, games);
   let near = {};
   try { near = await require("./stack-close").closeCalls(games, loaded, logs, found); } catch (error) { console.error("close calls failed:", error); }
-  return { found: Object.fromEntries(Object.entries(found).filter(([, value]) => value.length)), notes: NOTES, near };
+  const value = { found: Object.fromEntries(Object.entries(found).filter(([, value]) => value.length)), notes: NOTES, near };
+  stackFound = { at: Date.now(), key: stackKey, value };
+  return value;
 }
 
 module.exports = { findStacks, kit: { bet, say, lineOf, grouped, cover, coverProfit, signedPair, num, int, totalWord, runner } };

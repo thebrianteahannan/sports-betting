@@ -1502,6 +1502,7 @@ function startPaint(again) {
   const panel = board.dataset.page === "rec" || history;
   if (window.startMoveTab && panel && !history) { startTab = "moves"; window.startMoveTab = false; }
   if (panel && !history && startTab === "rec") startLandSpan();
+  if (panel && !history && typeof gameStackData === "function") gameStackData();
   if (typeof startNeedsWeek === "function" && startNeedsWeek()) startWeekLoad();
   homeRecsLoad(typeof startNeedsWeek === "function" && startNeedsWeek() ? "week" : "auto"); homeLogosLoad(); homeLeagueSync();
   const box = document.createElement("div");

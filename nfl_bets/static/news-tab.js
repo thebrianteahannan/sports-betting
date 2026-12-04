@@ -348,16 +348,21 @@ function newsPage() {
       } else note.hidden = true;
       track.style.animationDuration = `${Math.max(28, (rolling / 2) * 7)}s`;
     };
-    if (sports.length > 1 && !leagues.childElementCount) {
-      ["", ...sports].forEach((sport) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "desk-games-league";
-        button.dataset.league = sport;
-        button.textContent = sport || "All";
-        button.addEventListener("click", () => apply(sport));
-        leagues.append(button);
-      });
+    const want = sports.length > 1 ? ["", ...sports].join("|") : "";
+    if (leagues.dataset.sports !== want) {
+      leagues.dataset.sports = want;
+      leagues.replaceChildren();
+      if (want) {
+        ["", ...sports].forEach((sport) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "desk-games-league";
+          button.dataset.league = sport;
+          button.textContent = sport || "All";
+          button.addEventListener("click", () => apply(sport));
+          leagues.append(button);
+        });
+      }
     }
     apply(sports.includes(newsLeague) ? newsLeague : pick);
     const row = box.closest(".find-start") && box.closest(".find-start").querySelector(".find-start-row");

@@ -107,6 +107,7 @@ async function readKey(key) {
 function newsKeep(news, games) {
   const now = Date.now();
   const span = { NFL: 4, NBA: 3, NHL: 3, MLB: 4, WNBA: 3 };
+  const hold = 36 * 3600000;
   const tail = (name) => String(name || "").toLowerCase().trim().split(/\s+/).pop();
   const kickOf = (match) => {
     const exact = (games || []).find((game) => game && game.match === match);
@@ -124,9 +125,10 @@ function newsKeep(news, games) {
   (news || []).forEach((item) => {
     if (!item || !item.published) return;
     const kick = kickOf(item.match);
-    if (!Number.isFinite(kick) || now > kick + (span[item.sport] || 3) * 3600000) return;
     const age = now - Date.parse(item.published);
     if (!Number.isFinite(age) || age < 0) return;
+    const onBoard = Number.isFinite(kick) && now <= kick + (span[item.sport] || 3) * 3600000;
+    if (!onBoard && age > hold) return;
     const key = String(item.title || item.player || "").trim().toLowerCase();
     if (!key || seen.has(key)) return;
     seen.add(key);

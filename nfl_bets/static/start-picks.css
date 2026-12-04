@@ -569,6 +569,7 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-go { grid-area: bet; display: inline-flex; flex-wrap: wrap; justify-self: end; align-self: start; gap: 0.35rem; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-bet { padding: 0.2rem 0.8rem; border: 1px solid #3dff6e; border-radius: 999px; background: #3dff6e; color: #04140c; font-size: 13px; font-weight: 800; white-space: nowrap; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-bet:hover { background: #6bff92; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec-bet.on { background: transparent; color: #3dff6e; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-info { padding: 0.2rem 0.8rem; border: 1px solid rgba(159, 179, 200, 0.55); border-radius: 999px; background: transparent; color: #c9d6e3; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-info:hover,
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-info[aria-expanded="true"] { border-color: #e7c15a; color: #e7c15a; }
@@ -619,21 +620,17 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 #start-random .start-random-again:hover { background: rgba(61, 255, 110, 0.12); }
 #start-random .start-random-add { border: 0; background: #3dff6e; color: #04140c; }
 #start-random .start-random-add:hover { background: #6bff92; }
-.rec-parlay { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.35rem; }
-:is(.rec-board, #choice-result, #desk-games) .rec-parlay-sizes > button.on { background: #3dff6e !important; color: #04140c !important; }
-.rec-parlay-note { margin: 0; color: #9fb3c8; font-size: 13px; font-weight: 650; }
-.rec-parlay-list { display: flex; flex-direction: column; gap: 0.7rem; }
+.rec-parlay { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.35rem; }
+.rec-parlay-list { display: flex; flex-direction: column; gap: 0; }
 .rec-parlay[data-legs="2"] .rec-parlay-card:not([data-legs="2"]),
 .rec-parlay[data-legs="3"] .rec-parlay-card:not([data-legs="3"]),
 .rec-parlay[data-legs="4"] .rec-parlay-card:not([data-legs="4"]),
 .rec-parlay[data-legs="5"] .rec-parlay-card:not([data-legs="5"]),
 .rec-parlay:not([data-teams="1"]) .rec-parlay-card[data-team="1"] { display: none !important; }
-.rec-parlay-card { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 0.9rem; border: 1px solid #2a3a48; border-radius: 12px; background: #071018; content-visibility: auto; contain-intrinsic-size: auto 220px; }
-.rec-parlay-card.m-golden { border-color: #e7c15a; }
-.rec-parlay-card.m-silver { border-color: #d5deea; }
-.rec-parlay-card.m-bronze { border-color: #d0894f; }
-.rec-parlay-card.m-edge, .rec-parlay-card.m-close { border-color: #2a3a48; }
-.rec-parlay-card.m-known { border-color: #3dff6e; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec.rec-parlay-card { grid-template-areas: "name bet" "pay pay" "how legs" "read read" "plist plist"; width: 100%; text-align: left; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec.rec-parlay-card .rec-parlay-legs { grid-area: plist; margin: 0; padding: 0; list-style: none; color: #d5deea; font-size: 13px; font-weight: 650; line-height: 1.45; }
+#desk.tv-full #desk-glass .desk-rec.rec-parlay-card .rec-parlay-legs li { font-size: 13px; font-weight: 650; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec-pay .px.rock { color: #e7c15a; }
 .rec-parlay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; margin: 0; }
 .rec-parlay-head > b { color: #f4f7fb; font-size: 15px; }
 .rec-parlay-head > span { color: #9fb3c8; font-size: 13px; font-weight: 700; }

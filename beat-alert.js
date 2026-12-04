@@ -434,7 +434,7 @@ function story(row, book, people, also) {
 async function build(stored) {
   let books = [];
   try { const priceLog = require("./price-log"); await priceLog.prime(); books = priceLog.logged(); } catch (error) { books = []; }
-  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")) && !(row.status === "returning" && /\bget(?:ting)? back on track\b/i.test(row.title || "") && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(row.title || "")));
+  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !/\b(package|ranking)\b/i.test(String(row.player || "")) && !/\b(shows out|singled out)\b/i.test(row.title || "") && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")) && !(row.status === "returning" && /\bget(?:ting)? back on track\b/i.test(row.title || "") && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(row.title || "")));
   const who = (() => { try { return require("./who-api"); } catch (error) { return {}; } })();
   const roster = new Map();
   const teams = [];
@@ -475,17 +475,19 @@ async function build(stored) {
     } catch (error) {
       return { player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status, published: row.published, source: row.source || "", title: row.title || "", read: [], props: [], line: "", bets: [], old: false };
     }
-  }).sort((a, b) => (a.old === b.old ? 0 : a.old ? 1 : -1) || Date.parse(b.published || 0) - Date.parse(a.published || 0)).slice(0, 40);
+  }).sort((a, b) => (a.old === b.old ? 0 : a.old ? 1 : -1) || Date.parse(b.published || 0) - Date.parse(a.published || 0));
+  const fresh = Date.now() - 36 * 3600000, picked = news.slice(0, 40), have = new Set(picked);
+  news.forEach((item) => { if (have.has(item) || !item.sport || item.sport === "NFL" || Date.parse(item.published || 0) < fresh || picked.filter((row) => row.sport === item.sport).length >= 12) return; have.add(item); picked.push(item); });
   const lines = [];
   const seen = new Set();
-  news.forEach((item) => {
+  picked.forEach((item) => {
     if (!item.line || !(item.bets || []).length) return;
     const key = `${item.match}\n${item.line}`;
     if (seen.has(key)) return;
     seen.add(key);
     lines.push({ match: item.match, line: item.line, bets: item.bets });
   });
-  return { lines: lines.slice(0, 12), news };
+  return { lines: lines.slice(0, 12), news: picked };
 }
 async function rows(stored) {
   if (Date.now() - cache.at < 120000 && cache.news && cache.news.length) return { rows: cache.rows, news: cache.news };
