@@ -223,7 +223,8 @@ function recDialEmptySay() {
 function recDialEmptyText(node) {
   const box = node && node.closest(".rec-parlay");
   const n = Number(box && box.dataset.legs);
-  if (!n) return recDialEmptySay();
+  if (!box) return recDialEmptySay();
+  if (!n) return recDial <= 0 ? "There is no parlay ticket right now." : "There are no parlays on this list right now.";
   const word = `${n}-leg`;
   if (recDial <= 0) return `There is no ${word} ticket parlay right now.`;
   return `There are no ${word} recommended parlays right now.`;

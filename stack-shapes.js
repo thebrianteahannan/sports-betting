@@ -399,13 +399,16 @@ function score(loaded) {
   return ranked(picked);
 }
 
-let stackFound = { at: 0, key: "", value: null };
+const stackSaved = new Map();
 
-async function findStacks(board) {
+async function findStacks(board, only) {
   const now = Date.now();
-  const games = (Array.isArray((board || {}).games) ? board.games : []).filter((game) => game && typeof game === "object" && Date.parse(String(game.kickoff || "")) > now);
-  const stackKey = games.map((game) => `${game.id || ""}|${game.kickoff || ""}`).join("~");
-  if (stackFound.value && stackFound.key === stackKey && now - stackFound.at < 3 * 60 * 1000) return stackFound.value;
+  const want = new Set((Array.isArray(only) ? only : []).map((id) => String(id || "")).filter(Boolean));
+  let games = (Array.isArray((board || {}).games) ? board.games : []).filter((game) => game && typeof game === "object" && Date.parse(String(game.kickoff || "")) > now);
+  if (want.size) games = games.filter((game) => want.has(String(game.id || "")) || want.has(String(game.match || "")));
+  const stackKey = `${want.size ? "part" : "all"}:${games.map((game) => `${game.id || ""}|${game.kickoff || ""}`).join("~")}`;
+  const saved = stackSaved.get(stackKey);
+  if (saved && now - saved.at < 3 * 60 * 1000) return saved.value;
   const loaded = (await pool(games, 6, async (game) => {
     try { return [game, (await gameLegs(String(game.id || ""))).filter((leg) => Number.isInteger(leg.odds))]; } catch (error) { return [game, []]; }
   })).filter(([, legs]) => legs.length);
@@ -443,10 +446,12 @@ async function findStacks(board) {
   };
   await tally(found, games);
   let near = {};
-  try { near = await require("./stack-close").closeCalls(games, loaded, logs, found); } catch (error) { console.error("close calls failed:", error); }
+  if (!want.size) {
+    try { near = await require("./stack-close").closeCalls(games, loaded, logs, found); } catch (error) { console.error("close calls failed:", error); }
+  }
   (found["Correlated stack"] || []).forEach((row) => { if (row.link) row.read = row.link; });
   const value = { found: Object.fromEntries(Object.entries(found).filter(([, value]) => value.length)), notes: NOTES, near };
-  stackFound = { at: Date.now(), key: stackKey, value };
+  stackSaved.set(stackKey, { at: Date.now(), value });
   return value;
 }
 

@@ -483,6 +483,7 @@ function startTdInline(board) {
 
 function startDialCommit() {
   // Dial already filtered the list with CSS while dragging — do not rebuild the board (that made the thumb choppy).
+  if (startTab === "parlays" && typeof recParlayLoadStacks === "function") recParlayLoadStacks();
   startRandomSync();
   const games = typeof leftGames === "function" ? leftGames() : [];
   document.querySelectorAll(".start-filter-say > span").forEach((node) => { node.textContent = `${startFilterBits(games).join(". ")}.`; });
@@ -1510,7 +1511,6 @@ function startPaint(again) {
   const panel = board.dataset.page === "rec" || history;
   if (window.startMoveTab && panel && !history) { startTab = "moves"; window.startMoveTab = false; }
   if (panel && !history && startTab === "rec") startLandSpan();
-  if (panel && !history && typeof gameStackData === "function") gameStackData();
   if (typeof startNeedsWeek === "function" && startNeedsWeek()) startWeekLoad();
   homeRecsLoad(typeof startNeedsWeek === "function" && startNeedsWeek() ? "week" : "auto"); homeLogosLoad(); homeLeagueSync();
   const box = document.createElement("div");
