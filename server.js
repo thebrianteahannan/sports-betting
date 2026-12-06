@@ -847,7 +847,7 @@ async function onRequest(req, res) {
       const [boardNow, list, week, tally, tickets] = await Promise.all([
         live.liveBoard(all),
         soon(recs.recsList(), []),
-        soon(live.liveWeek(board).catch(() => []), []),
+        live.liveWeek(board).catch(() => []),
         soon(require("./live-grade").gradeTally(), {}),
         soon(require("./golden-log").ticketsNow().catch(() => ({})), {}),
       ]);

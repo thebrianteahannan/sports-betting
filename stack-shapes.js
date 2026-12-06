@@ -297,8 +297,29 @@ function clubCode(team) {
   return clubCodes.get(String(team || "")) || "";
 }
 
+function linkedMates(loaded) {
+  const { count } = require("./stack-read");
+  const { logCache, byLast, implied } = require("./stack-base");
+  const cache = logCache();
+  const lasts = {};
+  const open = [];
+  loaded.forEach(([game, legs]) => {
+    const sport = String(game.sport || "");
+    lasts[sport] = lasts[sport] || byLast(cache, sport);
+    legs.forEach((leg) => {
+      if (!["Passing Yds", "Receiving Yds", "Rushing Yds", "Receptions"].some((tail) => full(leg, tail)) || leg.odds < -170 || leg.odds > 170) return;
+      const read = count(say(leg), sport, cache, lasts[sport]);
+      const rate = read && read.games >= 5 ? read.hits / read.games : 0;
+      if (rate > implied(leg.odds)) open.push({ gap: rate - implied(leg.odds), leg, game });
+    });
+  });
+  return open.sort((a, b) => b.gap - a.gap);
+}
+
 async function correlated(loaded) {
   const who = require("./who-api");
+  const mates = linkedMates(loaded);
+  const taken = new Set();
   const jobs = [];
   loaded.forEach(([game, legs]) => {
     if (String(game.sport || "").toUpperCase() !== "NFL") return;
@@ -319,12 +340,30 @@ async function correlated(loaded) {
     const last = (name) => String(name || "").split(" ").filter((word) => word && !/^(jr|sr|ii|iii|iv|v)$/i.test(word)).pop() || "";
     const qb = last(crew.qb);
     const catcher = last((crew.receivers || []).find((name) => who.nameHit(wr.runner, name)) || "");
+    const skip = new Set([pass.runner, wr.runner].map((name) => String(name || "").toLowerCase()));
+    const usedGames = new Set([match(game)]);
+    const extras = [];
+    mates.forEach((row) => {
+      if (extras.length >= 2) return;
+      const name = runner(row.leg).toLowerCase();
+      const id = match(row.game);
+      if (skip.has(name) || taken.has(name) || usedGames.has(id)) return;
+      extras.push(row);
+      usedGames.add(id);
+      taken.add(name);
+    });
+    const words = ["zero", "one", "two", "three", "four", "five"];
+    const more = extras.length === 1 ? "One more" : "Two more";
+    const link = extras.length
+      ? `${qb} and ${catcher} are one leg. ${more}, and this pays like a ${words[2 + extras.length]}-leg.`
+      : `${qb}'s throws are ${catcher}'s yards. They cash together more often than this price says.`;
     picked.push([Math.abs(pass.odds + 110) + Math.abs(wr.odds + 110), {
       game: match(game),
-      link: `${qb}'s throws are ${catcher}'s yards. They cash together more often than this price says.`,
+      link,
       bets: [
         bet("Single", "Passing yards", say(pass), pass.odds, 5, "The throws. $5.", match(game)),
         bet("Single", "Receiving yards", say(wr), wr.odds, 5, "The catches on those throws. $5.", match(game)),
+        ...extras.map((row) => bet("Single", "Another game", say(row.leg), row.leg.odds, 5, "A different game. $5.", match(row.game))),
       ],
     }]);
   });

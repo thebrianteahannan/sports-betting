@@ -100,12 +100,13 @@ async function fantasyGet(path) {
   return data;
 }
 
-async function fantasyPost(path, body) {
+async function fantasyPost(path, body, signal) {
   const res = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body || {}),
+    signal,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Could not load (${res.status})`);
@@ -376,7 +377,7 @@ function fantasyPathLoad(leagueId) {
   if (!leagueId || fantasyPaths[leagueId] || fantasyPathBusy.has(leagueId) || !fantasyState.user) return;
   fantasyPathBusy.add(leagueId);
   const user = fantasyState.user;
-  fantasyPost("/api/fantasy/playoff", { user, leagueId }).then((data) => {
+  fantasyPost("/api/fantasy/playoff", { user, leagueId }, AbortSignal.timeout(15000)).then((data) => {
     if (fantasyState.user !== user) return;
     fantasyPaths[leagueId] = (data && data.path) || { error: "The playoff path did not load." };
     fantasyPathFill(leagueId);
@@ -394,7 +395,9 @@ function fantasyPathLoad(leagueId) {
 
 function fantasyPathWarm() {
   if (fantasyMatchZoom < FANTASY_MATCH_MAX - 1) return;
-  document.querySelectorAll(".fantasy-leagues .fantasy-path[data-league]").forEach((box) => fantasyPathLoad(box.dataset.league));
+  (fantasyState.leagues || []).forEach((league) => {
+    if (league && league.league_id) fantasyPathLoad(league.league_id);
+  });
 }
 
 function fantasySleeperOpen(leagueId) {
@@ -832,7 +835,7 @@ async function fantasyCheckAll(board) {
   fantasyState.checkError = "";
   paintFantasy(board);
   try {
-    const data = await fantasyPost("/api/fantasy/league-check", { user: fantasyState.user, refresh });
+    const data = await fantasyPost("/api/fantasy/league-check", { user: fantasyState.user, refresh }, AbortSignal.timeout(20000));
     const checks = {};
     (data.leagues || []).forEach((row) => { checks[row.league_id] = row; });
     fantasyState.checks = checks;
@@ -1236,20 +1239,6 @@ function fantasyLineup(board, result) {
   board.append(wrap);
 }
 
-function fantasyWaitSay() {
-  if (fantasyState.matching && !fantasyState.matchups) return "Checking the score.";
-  if (fantasyState.checking && !fantasyState.checks) return "Checking your teams.";
-  if (fantasyMatchZoom >= FANTASY_MATCH_MAX - 1 && fantasyState.leagues.some((league) => league && !fantasyPaths[league.league_id])) return "Checking the playoff path.";
-  return "";
-}
-
-function fantasyLoad(board, say) {
-  const load = document.createElement("div");
-  load.className = "bet-load";
-  load.innerHTML = `<span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>${fantasyEsc(say || "Looking it up.")}</p>`;
-  board.append(load);
-}
-
 function paintFantasy(keep, opts) {
   if (!keep) fantasyVisit();
   window.asking = true;
@@ -1319,10 +1308,8 @@ function paintFantasy(keep, opts) {
   if (fantasyState.leagues.length) {
     if (fantasyMatchZoom > 0) fantasyAskMatchups();
     if (fantasyMatchZoom >= FANTASY_MATCH_MAX - 1) fantasyPathWarm();
-    if (!fantasyState.checks && !fantasyState.checking) { fantasyCheckAll(board); return; }
-    const wait = fantasyWaitSay();
-    if (wait) { fantasyLoad(board, wait); return; }
-    fantasyLeaguePicker(board);
+    if (!fantasyState.checks && !fantasyState.checking) fantasyCheckAll(board);
+    else fantasyLeaguePicker(board);
     return;
   }
 

@@ -284,6 +284,8 @@ function recDialShowingPaint(level) {
     showing = recDialShowingOf(at, ranks);
     const now = bar.querySelector(".rec-dial-now");
     if (now) now.textContent = String(showing);
+    const parlayTab = document.querySelector(".rec-parlay-list") && document.querySelector('[data-start="parlays"] .desk-tab-n');
+    if (parlayTab) parlayTab.textContent = String(showing);
     bar.dataset.showing = String(showing);
     bar.dataset.level = String(at);
     bar.dataset.tone = recDialTone(at);
@@ -443,15 +445,13 @@ function recDialBar(onCommit) {
     input.value = String(snapped);
     recDialApply(snapped, { onCommit });
   };
-  input.addEventListener("pointerdown", (event) => {
+  input.addEventListener("pointerdown", () => {
     recDialArrived = true;
     recDialHeld = true;
     recDialDrag = true;
-    try { input.setPointerCapture(event.pointerId); } catch (error) {}
   });
   input.addEventListener("pointerup", end);
   input.addEventListener("pointercancel", end);
-  input.addEventListener("lostpointercapture", end);
   input.addEventListener("input", () => {
     recDialDrag = true;
     const level = Math.max(0, Math.min(REC_DIAL_MAX, Math.round(Number(input.value) || 0)));

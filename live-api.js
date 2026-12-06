@@ -214,7 +214,7 @@ async function liveWeek(board) {
   const tail = (name) => String(name || "").toLowerCase().trim().split(/\s+/).pop(), slate = [];
   const days = [...new Set(games.map((game) => `${game.sport}|${fmt.format(Date.parse(game.kickoff)).replace(/-/g, "")}`))];
   await Promise.all(LEAGUES.flatMap(([sport, path]) => days.filter((day) => day.startsWith(`${sport}|`)).map((day) => [sport, path, day.split("|")[1]])).map(([sport, path, day]) => json(`${BASE}/${path}/scoreboard?dates=${day}`).then((data) => (data.events || []).forEach((ev) => { const comp = (ev.competitions || [])[0] || {}; slate.push({ sport, when: ev.date, away: side(comp, "away"), home: side(comp, "home") }); })).catch(() => null)));
-  const logos = await teamLogos().catch(() => ({}));
+  const logos = teamLogos() || {};
   const mark = (name) => {
     if (!name) return "";
     if (logos[name]) return logos[name];
