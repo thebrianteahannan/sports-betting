@@ -500,39 +500,75 @@ function liveTeamRow(sport, team) {
   return rows.find((row) => row.name.toLowerCase() === name) || null;
 }
 
-function liveCardFor(game, focus) {
-  if (game && (game.clock || game.final || (game.teams || []).length)) return liveGame(game, focus);
-  return liveSoonCard(game, focus);
+function liveStandKeep(have, next) {
+  if (!have) return next;
+  const now = Date.now();
+  const rank = (item) => {
+    if (item.game.clock && !item.game.final) return 0;
+    if (item.game.final) return 2;
+    return item.kick >= now - 3 * 3600000 ? 1 : 3;
+  };
+  const left = rank(have), right = rank(next);
+  if (left !== right) return left < right ? have : next;
+  if (left === 2) return have.kick > next.kick ? have : next;
+  return have.kick < next.kick ? have : next;
+}
+
+function liveStandWhen(game) {
+  if (game.clock && !game.final) return game.clock;
+  if (game.final) return "Final";
+  const kick = Date.parse(game.kickoff || game.when);
+  if (!Number.isFinite(kick)) return "";
+  return new Date(kick).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
+function liveStandRow(item, place) {
+  const team = item.team || {};
+  const foe = item.side === "away" ? (item.game.home || {}) : (item.game.away || {});
+  const mark = item.side === "away" ? "@" : "vs";
+  const foeName = foe.short || String(foe.name || item.game[item.side === "away" ? "homeName" : "awayName"] || "").split(/\s+/).pop();
+  const match = item.game.match || `${(item.game.away || {}).name || item.game.awayName || ""} @ ${(item.game.home || {}).name || item.game.homeName || ""}`;
+  const href = `/?${new URLSearchParams({ game: match, from: "live" }).toString()}`;
+  const logo = team.logo ? `<img src="${liveEsc(team.logo)}" alt="">` : "";
+  return `<a class="live-stand-row" href="${liveEsc(href)}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${liveEsc(liveStandWhen(item.game))}</span></a>`;
 }
 
 function liveDivisionCards(list, sport) {
-  const blank = { confOrder: 99, divOrder: 99, rank: -1, conference: "Other", conferenceName: "Other", division: "", short: "" };
-  const cards = [];
+  const blank = { confOrder: 99, divOrder: 99, rank: -1, conference: "Other", conferenceName: "Other", division: "", short: "", record: "" };
+  const byTeam = new Map();
   (list || []).forEach((game) => {
+    if (game.sport === "PGA") return;
     const kick = Date.parse(game.kickoff || game.when) || 0;
-    if (game.sport === "PGA") { cards.push({ row: null, kick, html: liveSoonCard(game) }); return; }
     ["away", "home"].forEach((side) => {
       const team = game[side] || { name: game[`${side}Name`] || "" };
-      const row = liveTeamRow(sport, team);
-      const focus = { side, short: (row && row.short) || team.short || side, record: (row && row.record) || "" };
-      cards.push({ row, kick, team: focus.short, html: liveCardFor(game, focus) });
+      const row = liveTeamRow(sport, team) || { ...blank, short: team.short || "", conferenceName: "Other" };
+      const key = String(row.short || team.short || team.name || side).toUpperCase();
+      const next = { game, side, team: { ...team, short: team.short || row.short }, row, kick };
+      byTeam.set(key, liveStandKeep(byTeam.get(key), next));
     });
   });
-  cards.sort((a, b) => {
+  const rows = [...byTeam.values()].sort((a, b) => {
     const ar = a.row || blank, br = b.row || blank;
-    return ar.confOrder - br.confOrder || ar.divOrder - br.divOrder || br.rank - ar.rank || String(ar.short || a.team || "").localeCompare(String(br.short || b.team || "")) || a.kick - b.kick;
+    return ar.confOrder - br.confOrder || ar.divOrder - br.divOrder || br.rank - ar.rank || String(ar.short || "").localeCompare(String(br.short || ""));
   });
   const blocks = [];
-  cards.forEach((card) => {
-    const row = card.row || blank;
+  rows.forEach((item) => {
+    const row = item.row || blank;
     const conf = row.conference || "Other";
     let block = blocks[blocks.length - 1];
-    if (!block || block.conf !== conf) { block = { conf, name: row.conference === "AFC" || row.conference === "NFC" ? row.conference : (row.conferenceName || conf), divs: [] }; blocks.push(block); }
+    if (!block || block.conf !== conf) {
+      const name = row.conference === "AFC" || row.conference === "NFC" ? row.conference : (row.conferenceName || conf);
+      block = { conf, name, divs: [] };
+      blocks.push(block);
+    }
+    const title = String(row.division || "").replace(/\s+Division$/, "");
+    const shortTitle = block.name && title.toLowerCase().startsWith(`${String(block.name).toLowerCase()} `) ? title.slice(block.name.length).trim() : title;
     let group = block.divs[block.divs.length - 1];
-    if (!group || group.name !== row.division) { group = { name: row.division || "", html: [] }; block.divs.push(group); }
-    group.html.push(card.html);
+    if (!group || group.name !== shortTitle) { group = { name: shortTitle, rows: [] }; block.divs.push(group); }
+    group.rows.push(item);
   });
-  return `<div class="live-stand">${blocks.map((block) => `<h2>${liveEsc(block.name)}</h2>${block.divs.map((group) => `${group.name ? `<h3>${liveEsc(group.name)}</h3>` : ""}${livePack(group.html.join(""))}`).join("")}`).join("")}</div>`;
+  const grid = (divs) => `<div class="live-stand-grid">${divs.map((group) => `<section class="live-div">${group.name ? `<h3>${liveEsc(group.name)}</h3>` : ""}${group.rows.map((item, index) => liveStandRow(item, index + 1)).join("")}</section>`).join("")}</div>`;
+  return `<div class="live-stand">${blocks.map((block) => `<h2>${liveEsc(block.name)}</h2>${grid(block.divs)}`).join("")}</div>`;
 }
 
 function liveGrouped(title, list) {

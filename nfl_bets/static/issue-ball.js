@@ -82,6 +82,12 @@ function issueOpen() {
   say.hidden = true;
   acts.append(send, stop);
   card.append(title, pick, note, acts, say);
+  if (window.siteUpdateOn) {
+    const warn = document.createElement("p");
+    warn.className = "issue-update";
+    warn.textContent = "An update is available. Update and try again. This note still sends.";
+    card.insertBefore(warn, pick);
+  }
   card.addEventListener("submit", (event) => {
     event.preventDefault();
     issueSend(card, send, say);
@@ -102,7 +108,8 @@ async function issueSend(card, send, say) {
     doing: spot.doing,
     clicks: issueClicks.join(", "),
     errors: issueErrors.join(" | "),
-    view: `${window.innerWidth}x${window.innerHeight}`
+    view: `${window.innerWidth}x${window.innerHeight}`,
+    stale: !!window.siteUpdateOn
   };
   send.disabled = true;
   say.hidden = false;
@@ -128,6 +135,30 @@ function mountIssueBall() {
   ball.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H11l-3.2 2.6V16.5H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M9 10.5h6M9 13.2h3.5"/></svg>`;
   ball.addEventListener("click", issueOpen);
   document.body.append(ball);
+}
+
+function siteUpdateShow() {
+  if (window.siteUpdateOn || document.getElementById("site-update")) return;
+  window.siteUpdateOn = true;
+  const note = document.createElement("button");
+  note.type = "button";
+  note.id = "site-update";
+  note.textContent = "An update is available";
+  note.addEventListener("click", () => location.reload());
+  document.body.append(note);
+}
+
+function siteUpdateWatch() {
+  const mine = window.SITE_BUILD || "";
+  if (!mine) return;
+  const look = () => {
+    fetch("/api/build", { cache: "no-store" }).then((res) => (res.ok ? res.json() : null)).then((data) => {
+      if (data && data.id && data.id !== mine) siteUpdateShow();
+    }).catch(() => {});
+  };
+  look();
+  setInterval(look, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 }
 
 function paintIssues(payload) {
@@ -201,3 +232,4 @@ window.paintIssues = paintIssues;
 window.loadIssues = loadIssues;
 mountIssueBall();
 bindIssues();
+siteUpdateWatch();

@@ -360,6 +360,11 @@ async function settleArchive(id, result) {
   return { archive: rows };
 }
 
+function sendPage(res, html) {
+  const id = JSON.stringify(require("./site-build").id());
+  send(res, 200, String(html).replace('window.SITE_BUILD=""', `window.SITE_BUILD=${id}`), TYPES[".html"]);
+}
+
 function send(res, code, body, type, cache) {
   const raw = Buffer.from(body);
   res.writeHead(code, {
@@ -649,7 +654,7 @@ async function onRequest(req, res) {
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/fantasy" || url.pathname === "/build" || url.pathname === "/recommended" || url.pathname === "/history" || url.pathname === "/movement" || url.pathname === "/bets" || url.pathname === "/strategies")) {
       let made = null;
       try { if (!url.searchParams.has("nobundle")) made = require("./script-bundle").bundlePage(); } catch (error) { console.error("script bundle failed:", error); }
-      if (made) send(res, 200, made.page, TYPES[".html"]); else serveStatic(res, "index.html");
+      if (made) sendPage(res, made.page); else sendPage(res, fs.readFileSync(path.join(STATIC, "index.html"), "utf8"));
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle.js") {
@@ -700,6 +705,10 @@ async function onRequest(req, res) {
       const user = await memberFrom(req);
       if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
       sendJson(res, await ignoreView());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/build") {
+      sendJson(res, { id: require("./site-build").id() });
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/issues") {
@@ -824,7 +833,7 @@ async function onRequest(req, res) {
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/slate") { sendJson(res, require("./live-api").homeSlate(((await board().catch(() => ({}))) || {}).games)); return; }
-    if (req.method === "GET" && url.pathname === "/live") { serveStatic(res, "live.html"); return; }
+    if (req.method === "GET" && url.pathname === "/live") { sendPage(res, fs.readFileSync(path.join(STATIC, "live.html"), "utf8")); return; }
     if (req.method === "GET" && url.pathname === "/guide") { serveStatic(res, "guide.html"); return; }
     if (req.method === "GET" && url.pathname === "/legal") { serveStatic(res, "legal.html"); return; }
     if (req.method === "GET" && url.pathname === "/why") { serveStatic(res, "why.html"); return; }

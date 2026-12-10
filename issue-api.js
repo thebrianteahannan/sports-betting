@@ -31,6 +31,7 @@ function promptOf(row) {
   if (row.clicks) lines.push(`Last taps: ${row.clicks}`);
   if (row.errors) lines.push(`Page errors: ${row.errors}`);
   if (row.view) lines.push(`Screen: ${row.view}`);
+  if (row.stale) lines.push("They were on an older copy of the site.");
   lines.push("", "Change this page so the thing they were doing works. Leave the rest of the site alone.");
   return lines.join("\n");
 }
@@ -49,7 +50,8 @@ async function save(readKey, writeKey, user, body) {
     doing: clip(body.doing, 400),
     clicks: clip(body.clicks, 240),
     errors: clip(body.errors, 500),
-    view: clip(body.view, 40)
+    view: clip(body.view, 40),
+    stale: !!body.stale
   };
   row.prompt = promptOf(row);
   const data = await load(readKey);

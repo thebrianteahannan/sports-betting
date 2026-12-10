@@ -92,6 +92,10 @@
 #issue-card .issue-acts { display: flex; gap: 0.5rem; }
 #issue-card .issue-acts button { margin: 0; }
 #issue-card .issue-say { margin: 0; color: #3dff6e; font-weight: 700; }
+#issue-card .issue-update { margin: 0; color: #ffc45a; font-size: 14px; font-weight: 700; line-height: 1.35; }
+#site-update { position: fixed; right: calc(0.7rem + 2.7rem + 0.55rem); bottom: calc(0.7rem + (2.7rem + 0.5rem) * 2); z-index: 30; height: 2.7rem; margin: 0; padding: 0 0.75rem; border: 1px solid rgba(255, 196, 92, 0.85); border-radius: 8px; background: rgba(22, 16, 6, 0.95); box-shadow: 0 0 14px rgba(255, 186, 64, 0.35); color: #f4f7fb; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; white-space: nowrap; cursor: pointer; }
+#site-update:hover { background: #ffc45a; color: #1a1204; }
+@media (max-width: 640px) { #site-update { right: 0.7rem; bottom: calc(0.7rem + (2.7rem + 0.5rem) * 3); } }
 #admin-issues .issue-prompt {
   white-space: pre-wrap;
   margin: 0.4rem 0;
