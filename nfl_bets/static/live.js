@@ -352,7 +352,7 @@ function liveZoomApply(next, opts) {
 
 let liveBoardOn = false;
 
-let liveOnlyMine = false, liveStandSort = "";
+let liveOnlyMine = false, liveStandSort = "", liveStandPick = "", liveStandScroll = false;
 try { liveOnlyMine = localStorage.getItem("liveOnlyMine") === "1"; } catch (error) {}
 try {
   liveStandSort = localStorage.getItem("liveStandSort") || "";
@@ -589,18 +589,32 @@ function liveStandMore(item) {
   return `${meta}${last}${liveHurt(game)}${liveRoot(game, picks)}${liveRecRow(game, picks)}`;
 }
 
+function liveStandKey(item) {
+  const game = item.game || {};
+  const short = String((item.team && item.team.short) || (item.row && item.row.short) || "").toUpperCase();
+  return `${game.sport || ""}|${short}`;
+}
+
+function liveStandCard(item) {
+  const game = item.game || {};
+  const focus = { side: item.side, short: (item.team && item.team.short) || (item.row && item.row.short) || "", record: (item.row && item.row.record) || "" };
+  if (game.clock || game.final || (game.teams && game.teams.length)) return liveGame(game, focus);
+  return liveSoonCard(game, focus);
+}
+
 function liveStandRow(item, place) {
   const team = item.team || {};
   const foe = item.side === "away" ? (item.game.home || {}) : (item.game.away || {});
   const mark = item.side === "away" ? "@" : "vs";
   const foeName = foe.short || String(foe.name || item.game[item.side === "away" ? "homeName" : "awayName"] || "").split(/\s+/).pop();
-  const match = item.game.match || `${(item.game.away || {}).name || item.game.awayName || ""} @ ${(item.game.home || {}).name || item.game.homeName || ""}`;
-  const href = `/?${new URLSearchParams({ game: match, from: "live" }).toString()}`;
   const logo = team.logo ? `<img src="${liveEsc(team.logo)}" alt="">` : "";
   const when = liveStandWhen(item.game);
   const whenHtml = `${when.later ? `<em>${liveEsc(when.later)}</em>` : ""}${liveEsc(when.text)}`;
-  const more = liveStandMore(item);
-  return `<div class="live-stand-row"><a class="live-stand-line" href="${liveEsc(href)}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></a>${more ? `<div class="live-stand-more">${more}</div>` : ""}</div>`;
+  const key = liveStandKey(item);
+  const open = liveStandPick === key;
+  const more = open ? "" : liveStandMore(item);
+  const card = open ? `<div class="live-stand-card">${liveStandCard(item)}</div>` : "";
+  return `<div class="live-stand-row${open ? " is-open" : ""}"><button type="button" class="live-stand-line" data-stand="${liveEsc(key)}" aria-expanded="${open ? "true" : "false"}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></button>${more ? `<div class="live-stand-more">${more}</div>` : ""}${card}</div>`;
 }
 
 function liveDivisionCards(list, sport) {
@@ -743,6 +757,11 @@ function livePaint(data, quiet) {
     if (range) { range.value = String(level); range.setAttribute("aria-valuenow", String(level)); }
   });
   liveWhoPlace();
+  if (liveStandScroll && liveStandPick) {
+    liveStandScroll = false;
+    const row = box.querySelector(".live-stand-row.is-open");
+    if (row) row.scrollIntoView({ block: "nearest" });
+  }
 }
 
 const liveCardZoom = new Map();
@@ -1043,6 +1062,15 @@ document.getElementById("live").addEventListener("toggle", (event) => {
 
 document.getElementById("live").addEventListener("click", (event) => {
   if (event.target.closest("[data-live-track]")) { event.preventDefault(); if (window.liveShotOpen) liveShotOpen(); return; }
+  const standLine = event.target.closest(".live-stand-line");
+  if (standLine) {
+    event.preventDefault();
+    const key = standLine.dataset.stand || "";
+    liveStandPick = liveStandPick === key ? "" : key;
+    liveStandScroll = !!liveStandPick;
+    if (liveLast) livePaint(liveLast, true);
+    return;
+  }
   const recLeg = event.target.closest(".live-mine.live-rec a.live-mine-leg");
   if (recLeg) { event.preventDefault(); liveRecTake(recLeg); return; }
   if (event.target.closest("[data-live-clear]")) { liveFiltersClear(); return; }
@@ -1094,7 +1122,7 @@ document.getElementById("live").addEventListener("click", (event) => {
     if (liveLast) livePaint(liveLast, true);
     return;
   }
-  const card = event.target.closest(".live-soon"), go = card && !event.target.closest("a, button, .live-card-zoom") && card.querySelector("a.live-week-game");
+  const card = event.target.closest(".live-soon"), go = card && !card.closest(".live-stand-row") && !event.target.closest("a, button, .live-card-zoom") && card.querySelector("a.live-week-game");
   if (go) { window.location.href = go.href; return; }
   const page = event.target.closest("a.live-open");
   if (page) { event.preventDefault(); window.location.href = page.href; return; }

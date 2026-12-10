@@ -22,7 +22,7 @@ function chatButton(label, fn, className) {
 async function chatCall(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { chat.on = false; chat.open = false; chatBubble(); chatPaint(); throw new Error("Sign in."); }
+  if (res.status === 401) { chat.on = false; chat.signedOut = true; chat.open = false; chatBubble(); chatPaint(); throw new Error("Sign in."); }
   if (!res.ok || data.error) throw new Error(data.error || "That did not go through.");
   return data;
 }
@@ -111,16 +111,20 @@ async function chatLoad() {
 function chatBubble() {
   let go = document.getElementById("chat-go");
   if (!go) {
-    go = chatButton("", () => chatToggle(), "");
+    go = document.createElement("button");
+    go.type = "button";
     go.id = "chat-go";
-    go.setAttribute("aria-label", "Chats");
     go.innerHTML = `${CHAT_ICON}<b hidden></b>`;
+  }
+  if (!go.dataset.chatBound) {
+    go.dataset.chatBound = "1";
+    go.addEventListener("click", () => chatToggle());
   }
   const who = document.getElementById("who");
   if (who && go.parentElement !== who) who.prepend(go);
   else if (!who && !go.isConnected) document.body.append(go);
   if (who && !who.dataset.chatWatch) { who.dataset.chatWatch = "1"; new MutationObserver(() => { if (!who.contains(document.getElementById("chat-go"))) chatBubble(); }).observe(who, { childList: true }); }
-  go.hidden = !chat.on;
+  go.hidden = !!chat.signedOut;
   let badge = go.querySelector(":scope > b");
   if (!badge) { badge = document.createElement("b"); badge.hidden = true; go.append(badge); }
   const unread = chatUnread();
@@ -603,4 +607,5 @@ setInterval(() => {
   const every = chat.open ? 2 : 3;
   if (chatTicks % every === 0) chatLoad();
 }, 4000);
-setTimeout(chatLoad, 1500);
+chatBubble();
+chatLoad();
