@@ -546,6 +546,30 @@ function liveStandWhen(game) {
   return { text: new Date(kick).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) };
 }
 
+function liveStandLike(item) {
+  const game = item.game || {};
+  const away = game.away && game.away.name ? game.away : { name: game.awayName || "" };
+  const home = game.home && game.home.name ? game.home : { name: game.homeName || "" };
+  return { ...game, id: game.id || `${game.match || ""}|${game.kickoff || game.when || ""}`, away, home, when: game.when || game.kickoff };
+}
+
+function liveStandMore(item) {
+  const game = liveStandLike(item);
+  if (!game.away.name || !game.home.name) return "";
+  const picks = liveMine(game);
+  const bits = [];
+  const total = game.total && typeof game.total === "object" ? game.total.line : game.total;
+  if (total) bits.push(`<span class="live-total">O/U ${liveEsc(total)}</span>`);
+  if (typeof gameUntilText === "function" && game.kickoff && !(game.clock && !game.final)) {
+    const until = gameUntilText(game.kickoff);
+    if (until) bits.push(`<span class="find-until live-until" data-kick="${liveEsc(game.kickoff)}">${liveEsc(until)}</span>`);
+  }
+  if (game.lines) bits.push(`<span class="live-lines">${liveEsc(game.lines)}</span>`);
+  const meta = bits.length ? `<span class="live-meta">${bits.join("")}</span>` : "";
+  const last = game.last ? `<span class="live-last">${liveEsc(game.last)}</span>` : "";
+  return `${meta}${last}${liveHurt(game)}${liveRoot(game, picks)}${liveRecRow(game, picks)}`;
+}
+
 function liveStandRow(item, place) {
   const team = item.team || {};
   const foe = item.side === "away" ? (item.game.home || {}) : (item.game.away || {});
@@ -556,7 +580,8 @@ function liveStandRow(item, place) {
   const logo = team.logo ? `<img src="${liveEsc(team.logo)}" alt="">` : "";
   const when = liveStandWhen(item.game);
   const whenHtml = `${when.later ? `<em>${liveEsc(when.later)}</em>` : ""}${liveEsc(when.text)}`;
-  return `<a class="live-stand-row" href="${liveEsc(href)}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></a>`;
+  const more = liveStandMore(item);
+  return `<div class="live-stand-row"><a class="live-stand-line" href="${liveEsc(href)}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></a>${more ? `<div class="live-stand-more">${more}</div>` : ""}</div>`;
 }
 
 function liveDivisionCards(list, sport) {
