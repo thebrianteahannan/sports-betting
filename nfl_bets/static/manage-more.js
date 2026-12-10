@@ -520,46 +520,12 @@ function manageSaveSay(rock, fanduel, stake) {
   return rockPay > bookPay ? `$${money(gap)} more on $${money(unit)}` : `FanDuel pays $${money(gap)} more on $${money(unit)}`;
 }
 
-function manageRockBit(leg, stake) {
-  if (!leg || (typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock")) return "";
-  const key = manageRockKey(leg);
-  if (!manageRockPrices.has(key)) {
-    manageRockBatch.push(leg);
-    clearTimeout(manageRockTimer);
-    manageRockTimer = setTimeout(manageRockSend, 40);
-  }
-  const odds = Number(manageRockPrices.get(key));
-  if (!Number.isFinite(odds) || !odds) return "";
-  const shown = odds > 0 ? `+${odds}` : String(odds);
-  const ours = manageRockChance(odds);
-  const book = manageRockChance(leg.odds);
-  const far = ours != null && book != null && Math.abs(ours - book) >= 0.03;
-  const save = manageSaveSay(odds, leg.odds, stake);
-  return `<i class="px rock${far ? " rock-gap" : ""}">Hard Rock ${esc(shown)}${save ? `, ${esc(save)}` : ""}</i>`;
+function manageRockBit() {
+  return "";
 }
 
-function manageRockParlay(legs, stake, bookOdds) {
-  if ((typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock") || !Array.isArray(legs) || legs.length < 2) return "";
-  const odds = [];
-  for (const leg of legs) {
-    const key = manageRockKey(leg);
-    if (!manageRockPrices.has(key)) {
-      manageRockBatch.push(leg);
-      clearTimeout(manageRockTimer);
-      manageRockTimer = setTimeout(manageRockSend, 40);
-      return "";
-    }
-    const n = Number(manageRockPrices.get(key));
-    if (!Number.isFinite(n) || !n) return "";
-    odds.push(n);
-  }
-  const dec = odds.reduce((p, n) => p * (n < 0 ? 1 + 100 / Math.abs(n) : 1 + n / 100), 1);
-  if (!(dec > 1)) return "";
-  const american = dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1));
-  const shown = american > 0 ? `+${american}` : String(american);
-  const pct = typeof findPct === "function" ? findPct(american) : "";
-  const save = manageSaveSay(american, bookOdds, stake);
-  return `<i class="px rock">Hard Rock ${esc(shown)}${save ? `, ${esc(save)}` : ""}${pct ? ` ${esc(pct)}` : ""}</i>`;
+function manageRockParlay() {
+  return "";
 }
 
 window.manageRockBit = manageRockBit;

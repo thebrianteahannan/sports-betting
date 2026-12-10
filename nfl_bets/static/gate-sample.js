@@ -23,7 +23,7 @@ function sampleShareText(pick, price, win, when) {
     `${pick.label} ${price}`,
     game,
     pick.how || "",
-    `$5 wins $${win}.`,
+    `$5 profits $${win}.`,
     "",
     `See it and start free: ${location.origin}/`,
   ].filter((line, at, all) => line || (at > 0 && all[at - 1]));
@@ -36,7 +36,7 @@ function sampleParlayShareText(parlay, price, win, when) {
   const head = parlay.metal ? `Parlay of the Day — ${parlay.metalName || "parlay"}, ${(parlay.bets || []).length} legs` : "Parlay of the Day — free 4-leg (3 players + game bet)";
   return [
     head,
-    `${price} · $5 wins $${win}.`,
+    `${price} · $5 profits $${win}.`,
     game,
     "",
     legs,
@@ -88,7 +88,7 @@ window.sampleShareMark = sampleShareMark;
 function samplePickHtml(pick, more) {
   const odds = Number(pick.odds), price = samplePrice(odds), win = sampleWin(odds), when = sampleWhen(pick.kickoff);
   const head = pick.golden ? "Today's Golden Ticket" : "Today's free pick";
-  return `<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${esc(pick.label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p><p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 wins $${esc(win)}.</p>${more > 0 ? `<p class="gate-sample-more">${more} more recommended picks tonight. Sign up or sign in to see them.</p>` : ""}<p class="gate-sample-acts"><button type="button" class="gate-sample-share" data-sample-share>Share with a friend</button></p>`;
+  return `<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${esc(pick.label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p><p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 profits $${esc(win)}.</p>${more > 0 ? `<p class="gate-sample-more">${more} more recommended picks tonight. Sign up or sign in to see them.</p>` : ""}<p class="gate-sample-acts"><button type="button" class="gate-sample-share" data-sample-share>Share with a friend</button></p>`;
 }
 
 function sampleParlayHtml(parlay) {
@@ -107,7 +107,7 @@ function sampleParlayHtml(parlay) {
     const role = `${bet.label}|${bet.odds}` === juiceKey || /anytime|touchdown|goal/i.test(`${bet.rung || ""} ${bet.label || ""}`) ? "Pays" : "Anchor";
     return `<li><span class="gate-sample-role">${esc(role)}</span><span class="gate-sample-leg">${esc(bet.label)}</span><b>${esc(samplePrice(bet.odds))}</b></li>`;
   }).join("");
-  return `<p class="gate-sample-head">Parlay of the Day</p><p class="gate-sample-bet">4-leg · 3 players + game bet <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([parlay.match, when].filter(Boolean).join(" · "))}</p><ul class="gate-sample-legs">${legs}</ul><p class="gate-sample-why">${esc(parlay.how || "")}</p><p class="gate-sample-pay">$5 wins $${esc(win)}.</p><p class="gate-sample-acts"><button type="button" class="gate-sample-share" data-sample-share>Share with a friend</button></p>`;
+  return `<p class="gate-sample-head">Parlay of the Day</p><p class="gate-sample-bet">4-leg · 3 players + game bet <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([parlay.match, when].filter(Boolean).join(" · "))}</p><ul class="gate-sample-legs">${legs}</ul><p class="gate-sample-why">${esc(parlay.how || "")}</p><p class="gate-sample-pay">$5 profits $${esc(win)}.</p><p class="gate-sample-acts"><button type="button" class="gate-sample-share" data-sample-share>Share with a friend</button></p>`;
 }
 
 function sampleCard(html, payload) {

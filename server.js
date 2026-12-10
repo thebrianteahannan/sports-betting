@@ -29,6 +29,7 @@ const { createDocs } = require("./desk-docs"); const { chooseBet } = require("./
 const { createPull } = require("./desk-pull");
 const { createNotes } = require("./desk-notes"); const { createShelve } = require("./desk-shelve");
 const { createResearch } = require("./desk-research"); const { propLog } = require("./prop-log"); const { slipList, slipPost } = require("./slip-api"); const { howsPost, howsStream } = require("./hows-api"); const { parlayList, parlayPut, parlayArchive, bankGet, bankPut } = require("./parlay-api"); const friendsApi = require("./friends-api"); const chatApi = require("./chat-api").createChat(sb, readKey, writeKey, loadMembers);
+const issuesApi = require("./issue-api");
 const billing = require("./billing-api");
 const passReset = require("./pass-reset");
 const ROOT = __dirname;
@@ -655,7 +656,7 @@ async function onRequest(req, res) {
       send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], keepFor(url));
       return;
     }
-    if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
+    if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
       serveStatic(res, url.pathname.slice(1), keepFor(url));
       return;
     }
@@ -699,6 +700,12 @@ async function onRequest(req, res) {
       const user = await memberFrom(req);
       if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
       sendJson(res, await ignoreView());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/issues") {
+      const user = await memberFrom(req);
+      if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+      sendJson(res, await issuesApi.list(readKey));
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/reports") {
@@ -836,6 +843,17 @@ async function onRequest(req, res) {
       sendJson(res, await require("./strategy-live-api").strategyLive(now.games || []));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/api/standings") {
+      const who = await memberFrom(req);
+      if (refuseBoard(res, who)) return;
+      const sport = String(url.searchParams.get("sport") || "").toUpperCase();
+      try {
+        sendJson(res, { teams: await require("./live-api").leagueTable(sport) });
+      } catch (error) {
+        sendJson(res, { teams: [] });
+      }
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/live") {
       const who = await memberFrom(req);
       if (refuseBoard(res, who)) return;
@@ -888,6 +906,11 @@ async function onRequest(req, res) {
     }
     if (req.method === "POST") {
       const body = await readBody(req);
+      if (url.pathname === "/api/issues") {
+        const user = await memberFrom(req);
+        sendJson(res, await issuesApi.save(readKey, writeKey, user, body || {}));
+        return;
+      }
       if (url.pathname === "/api/billing/checkout" || url.pathname === "/api/billing/portal") {
         const user = await memberFrom(req);
         if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }
@@ -915,6 +938,14 @@ async function onRequest(req, res) {
       if (url.pathname === "/api/fantasy/matchups") {
         try {
           sendJson(res, await require("./fantasy-api").matchups(body || {}, await board().catch(() => ({}))));
+        } catch (error) {
+          sendJson(res, { error: String((error && error.message) || error) }, 400);
+        }
+        return;
+      }
+      if (url.pathname === "/api/fantasy/wire") {
+        try {
+          sendJson(res, await require("./fantasy-api").wireCheck(body || {}));
         } catch (error) {
           sendJson(res, { error: String((error && error.message) || error) }, 400);
         }

@@ -77,34 +77,8 @@ function keyOf(leg) {
   return `${leg.match || ""}|${leg.label || ""}|${leg.market || ""}`;
 }
 
-async function totals(map, sport) {
-  const key = process.env.SPORTSGAMEODDS_API_KEY;
-  if (!key || !/^(NBA|NFL)$/.test(sport)) return;
-  const held = totalAt.get(sport);
-  if (held && Date.now() - held < 20 * 60 * 1000) return;
-  totalAt.set(sport, Date.now());
-  const url = new URL("https://api.sportsgameodds.com/v2/events");
-  url.searchParams.set("apiKey", String(key).trim());
-  url.searchParams.set("leagueID", sport);
-  url.searchParams.set("oddsAvailable", "true");
-  url.searchParams.set("ended", "false");
-  url.searchParams.set("limit", "30");
-  url.searchParams.set("bookmakerID", "hardrockbet");
-  const ids = ["points-all-game-ou-over", "points-all-game-ou-under"];
-  if (sport === "NFL") ids.push("points-home-game-sp-home", "points-away-game-sp-away", "touchdowns-PLAYER_ID-game-yn-yes", "passing_touchdowns-PLAYER_ID-game-ou-over", "passing_yards-PLAYER_ID-game-ou-over", "rushing_yards-PLAYER_ID-game-ou-over", "receiving_yards-PLAYER_ID-game-ou-over", "receiving_receptions-PLAYER_ID-game-ou-over");
-  url.searchParams.set("oddID", ids.join(","));
-  url.searchParams.set("includeAltLines", "true");
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) return;
-  const body = await response.json();
-  (body.data || []).forEach((event) => {
-    const teams = event.teams || {};
-    const away = teams.away && teams.away.names && teams.away.names.long;
-    const home = teams.home && teams.home.names && teams.home.names.long;
-    if (!away || !home) return;
-    const match = `${away} @ ${home}`;
-    Object.values(event.odds || {}).forEach((odd) => keepOdd(map, match, odd));
-  });
+async function totals() {
+  return;
 }
 
 function keepOdd(map, match, odd) {
@@ -181,10 +155,7 @@ function priceOf(map, leg) {
 
 async function quoteLegs(legs) {
   const list = Array.isArray(legs) ? legs.slice(0, 24) : [];
-  const map = await index();
-  const sports = [...new Set(list.map((leg) => leg.sport).filter((sport) => sport === "NBA" || sport === "NFL"))];
-  await Promise.all(sports.map((sport) => totals(map, sport).catch(() => null)));
-  return { prices: list.map((leg) => ({ key: keyOf(leg), odds: priceOf(map, leg) })) };
+  return { prices: list.map((leg) => ({ key: keyOf(leg), odds: null })) };
 }
 
 module.exports = { quoteLegs };

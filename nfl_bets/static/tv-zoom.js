@@ -79,7 +79,7 @@ function hangTicket(pick) {
   const label = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || "");
   const card = document.createElement("div");
   card.className = "tv-tick-card";
-  card.innerHTML = `<p class="gate-sample-head">${names[spot]}</p><p class="gate-sample-bet">${esc(label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${pick.how ? `<p class="gate-sample-why">${esc(pick.how)}</p>` : ""}<p class="gate-sample-pay">$5 wins $${win}.</p><button type="button" class="tv-tick-open" data-hang-open>Open the game &#8250;</button>`;
+  card.innerHTML = `<p class="gate-sample-head">${names[spot]}</p><p class="gate-sample-bet">${esc(label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${pick.how ? `<p class="gate-sample-why">${esc(pick.how)}</p>` : ""}<p class="gate-sample-pay">$5 profits $${win}.</p><button type="button" class="tv-tick-open" data-hang-open>Open the game &#8250;</button>`;
   card.querySelector("[data-hang-open]").addEventListener("click", () => {
     hangShut();
     if (hangGuest()) { hangGuestJoin("join"); return; }

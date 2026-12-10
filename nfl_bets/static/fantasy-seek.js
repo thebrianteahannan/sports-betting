@@ -121,9 +121,14 @@ async function fantasySeekRun() {
     fantasySeek.player = data.player || null;
     fantasySeek.free = (data.leagues || []).map((row) => row.league_id);
     if (fantasySeek.player) {
-      const n = fantasySeek.free.length;
       const name = fantasySeek.player.name;
-      fantasySeek.note = n ? `${name} is free in ${n} ${n === 1 ? "league" : "leagues"}.` : `${name} is rostered in every league.`;
+      const where = fantasySeek.free.map((id) => {
+        const league = (fantasyState.leagues || []).find((row) => String(row.league_id) === String(id));
+        return (league && league.name) || "";
+      }).filter(Boolean);
+      const list = where.length === 1 ? where[0] : where.length === 2 ? `${where[0]} and ${where[1]}` : where.length ? `${where.slice(0, -1).join(", ")}, and ${where[where.length - 1]}` : "";
+      const n = fantasySeek.free.length;
+      fantasySeek.note = list ? `${name} is available in ${list}.` : n ? `${name} is available in ${n} ${n === 1 ? "league" : "leagues"}.` : `${name} is not available in any league.`;
       fantasySeek.matches = [];
     } else if (fantasySeek.matches.length) fantasySeek.note = "Which player?";
     else fantasySeek.note = "No player with that name.";

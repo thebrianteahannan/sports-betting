@@ -747,17 +747,31 @@ function manageFill(board) {
   if (!shown.length) {
     const none = document.createElement("div");
     none.className = "manage-empty";
+    const main = document.createElement("div");
+    main.className = "manage-empty-main";
     const say = document.createElement("p");
     say.textContent = list.length ? "Nothing in this filter." : "No bets saved yet.";
-    none.append(say);
+    main.append(say);
     if (!list.length) {
       const start = document.createElement("button");
       start.type = "button";
       start.className = "manage-start";
       start.textContent = "Start a new bet";
       start.addEventListener("click", () => { if (typeof quickAddOpen === "function") quickAddOpen({ flash: true }); });
-      none.append(start);
+      main.append(start);
+      const picks = document.createElement("button");
+      picks.type = "button";
+      picks.className = "manage-empty-picks";
+      const bird = document.createElement("img");
+      bird.src = "/scene/parrot.webp?v=1";
+      bird.alt = "";
+      const line = document.createElement("span");
+      line.textContent = "Look at Parlay's Picks.";
+      picks.append(bird, line);
+      picks.addEventListener("click", () => { if (typeof birdMenu === "function") birdMenu("rec"); });
+      none.append(picks);
     }
+    none.prepend(main);
     board.append(none);
     manageZoomExtra(board);
     return;

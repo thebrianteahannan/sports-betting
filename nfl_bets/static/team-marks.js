@@ -1,5 +1,5 @@
 /** Team marks from ESPN. Used when the host cannot reach ESPN. */
-module.exports = {
+const teamMarks = {
   "Anaheim Ducks": "https://a.espncdn.com/i/teamlogos/nhl/500/ana.png",
   "Arizona Cardinals": "https://a.espncdn.com/i/teamlogos/nfl/500/ari.png",
   "Arizona Diamondbacks": "https://a.espncdn.com/i/teamlogos/mlb/500/ari.png",
@@ -279,3 +279,4 @@ module.exports = {
   "Washington Wizards": "https://a.espncdn.com/i/teamlogos/nba/500/wsh.png",
   "Winnipeg Jets": "https://a.espncdn.com/i/teamlogos/nhl/500/wpg.png",
 };
+if (typeof module !== "undefined" && module.exports) module.exports = teamMarks;

@@ -68,7 +68,7 @@ function tvTickCardHtml(pick, guest) {
   const legs = isParlay ? `<ul class="gate-sample-legs">${pick.bets.map((bet, at) => { const part = legParts(bet, at); return `<li>${part.role ? `<span class="gate-sample-role">${esc(part.role)}</span>` : ""}<span class="gate-sample-leg">${esc(part.leg)}</span><b>${esc(Number(bet.odds) > 0 ? `+${bet.odds}` : String(bet.odds))}</b></li>`; }).join("")}</ul>` : "";
   const head = pick.ticketName || (pick.metal && pick.metalName) || (isParlay ? "Parlay of the Day" : "Today's free pick");
   const bet = metal ? `${esc(pick.metalName || "Parlay")} · ${pick.bets.length} ${pick.bets.length === 1 ? "leg" : "legs"} <b>${esc(price)}</b>` : isParlay ? `4-leg · 3 players + game bet <b>${esc(price)}</b>` : `${esc(pick.label)} <b>${esc(price)}</b>`;
-  return `<div class="tv-tick-stack"><div class="tv-tick-card">${betIt}<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${bet}</p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${legs}<p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 wins $${win}.</p>${acts}</div>${more}</div>`;
+  return `<div class="tv-tick-stack"><div class="tv-tick-card">${betIt}<p class="gate-sample-head">${head}</p><p class="gate-sample-bet">${bet}</p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p>${legs}<p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 profits $${win}.</p>${acts}</div>${more}</div>`;
 }
 
 function tvTickBet(pick, button) {
@@ -555,7 +555,7 @@ function tvTickAskPaint(slot, id) {
     if (window.fillStateSelect) fillStateSelect(slot.querySelector("select"));
   } else if (id === "askbook") {
     const place = window.stateName ? stateName() : "your state";
-    slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Which sportsbooks?</p><p class="tv-how-say">Which sportsbooks are you using in ${esc(place)}? These prices are FanDuel's. We'll tell you when one of yours pays more.</p><div id="tv-tick-book-pick" class="book-picks"></div><button type="button" class="tv-how-go" data-tick-book>Those are my sportsbooks</button></div>`;
+    slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Which sportsbooks?</p><p class="tv-how-say">Which sportsbooks are you using in ${esc(place)}? The prices on this desk are FanDuel's.</p><div id="tv-tick-book-pick" class="book-picks"></div><button type="button" class="tv-how-go" data-tick-book>Those are my sportsbooks</button></div>`;
     if (window.fillBookChecks) fillBookChecks(document.getElementById("tv-tick-book-pick"));
   } else if (id === "teams") {
     slot.innerHTML = `<div class="tv-how"><p class="tv-lazy-head">Who do you root for?</p><p class="tv-how-say">Pick your teams and I'll keep their picks ready.</p><button type="button" class="tv-how-go" data-tick-teams>Pick my teams</button><button type="button" class="tv-how-skip" data-tick-teams-skip>Skip</button></div>`;

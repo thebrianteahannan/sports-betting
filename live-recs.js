@@ -108,7 +108,7 @@ function recRecord(match, kickoff, story) {
     seen.add(id); return true;
   }).map((pick) => {
     const old = prior.get(`${pick.label}|${pick.market}`);
-    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), books: old && old.books ? old.books : null, booksAt: old && old.booksAt > 0 ? old.booksAt : null, closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
+    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
   });
   if (!picks.length) return;
   stampFair(bets, picks);
@@ -122,12 +122,12 @@ function stampFair(bets, picks) {
   [bets, bets && bets.stars].filter(Boolean).forEach((set) => (set.picks || []).forEach((pick) => {
     const kept = byId.get(`${pick.label}|${pick.market}`);
     if (!kept) return;
-    ["postedOdds", "fair", "fairBooks", "fairEx", "books", "booksAt", "closeOdds", "closeFair"].forEach((key) => { if (kept[key] != null) pick[key] = kept[key]; });
+    ["postedOdds", "fair", "fairBooks", "fairEx", "closeOdds", "closeFair"].forEach((key) => { if (kept[key] != null) pick[key] = kept[key]; });
   }));
 }
 
 function fairFields(pick) {
-  return { postedOdds: pick.postedOdds != null ? pick.postedOdds : null, fair: pick.fair != null ? pick.fair : null, fairBooks: pick.fairBooks != null ? pick.fairBooks : null, fairEx: !!pick.fairEx, books: pick.books || null, booksAt: pick.booksAt > 0 ? pick.booksAt : null, closeOdds: pick.closeOdds != null ? pick.closeOdds : null, closeFair: pick.closeFair != null ? pick.closeFair : null };
+  return { postedOdds: pick.postedOdds != null ? pick.postedOdds : null, fair: pick.fair != null ? pick.fair : null, fairBooks: pick.fairBooks != null ? pick.fairBooks : null, fairEx: !!pick.fairEx, closeOdds: pick.closeOdds != null ? pick.closeOdds : null, closeFair: pick.closeFair != null ? pick.closeFair : null };
 }
 
 function recOpen(book) {
@@ -426,13 +426,11 @@ async function fairTick(force) {
   await fillModel(rows);
   if (!rows.length) return;
   const ledger = await fair.readLedger(kv, now);
-  const bareBooks = (item) => (item.row.picks || []).some((pick) => !pick.books);
-  const filling = rows.some(bareBooks);
-  if (ledger.used >= fair.DAY_CAP && !filling && !force) return;
-  const due = new Set(rows.filter((item) => force || bareBooks(item) || fair.need(ledger.games[`${item.row.match}|${item.row.kickoff}`], item.row.kickoff, now)).map((item) => item.sport));
+  if (ledger.used >= fair.DAY_CAP && !force) return;
+  const due = new Set(rows.filter((item) => force || fair.need(ledger.games[`${item.row.match}|${item.row.kickoff}`], item.row.kickoff, now)).map((item) => item.sport));
   if (!due.size) return;
   for (const sport of due) {
-    if (ledger.used >= fair.DAY_CAP && !filling && !force) break;
+    if (ledger.used >= fair.DAY_CAP && !force) break;
     let events = [];
     try { events = await fair.fetchLeague(sport); } catch (error) { console.error("fair price failed:", sport, error); continue; }
     try { require("./price-archive").board(events, sport, now); } catch (error) { console.error("price archive books failed:", error.message); }
@@ -440,7 +438,7 @@ async function fairTick(force) {
     for (const item of rows.filter((row) => row.sport === sport)) {
       const event = events.find((row) => fair.sameGame(item.row.match, row));
       const slot = ledger.games[`${item.row.match}|${item.row.kickoff}`] || { kickoff: item.row.kickoff };
-      const mode = (force ? "books" : "") || fair.need(slot, item.row.kickoff, now) || (bareBooks(item) ? "books" : "");
+      const mode = fair.need(slot, item.row.kickoff, now) || (force ? "first" : "");
       if (!event || !mode) { ledger.games[`${item.row.match}|${item.row.kickoff}`] = slot; continue; }
       const logged = new Set();
       const proved = [];
@@ -448,9 +446,7 @@ async function fairTick(force) {
       const apply = (pick) => {
         if (pick.postedOdds == null && Number.isFinite(Number(pick.odds))) pick.postedOdds = Number(pick.odds);
         const priced = fair.fairPrice(pick, event, sport);
-        if (!priced) return;
-        if (priced.books && Object.keys(priced.books).length) { pick.books = priced.books; pick.booksAt = now; }
-        if (!(Number(priced.fair) > 0)) return;
+        if (!priced || !(Number(priced.fair) > 0)) return;
         pick.fair = priced.fair;
         pick.fairBooks = priced.fairBooks;
         pick.fairEx = true;

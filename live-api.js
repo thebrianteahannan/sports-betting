@@ -245,7 +245,7 @@ async function lineWeek(games) {
   return games.map((game) => ({ ...game, lines: clock.lineSay(game) }));
 }
 
-const savedMarks = require("./team-marks");
+const savedMarks = require("./nfl_bets/static/team-marks");
 
 function teamLogos() {
   return savedMarks;
@@ -265,4 +265,72 @@ function homeSlate(games) {
   };
 }
 
-module.exports = { liveBoard, liveWeek, teamLogos, homeSlate, json, boxOf };
+const TABLE_PATH = { NFL: "football/nfl", NBA: "basketball/nba", NHL: "hockey/nhl", MLB: "baseball/mlb", WNBA: "basketball/wnba" };
+const tableMem = new Map();
+
+function tableNum(value) {
+  const n = Number(String(value == null ? "" : value).replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function tableRecord(sport, bag) {
+  if (sport === "NHL") {
+    const wins = bag.wins, losses = bag.losses, extra = bag.otLosses != null ? bag.otLosses : bag.overtimeLosses;
+    if (wins != null && losses != null && extra != null) return `${wins}-${losses}-${extra}`;
+  }
+  const overall = String(bag.overall || "");
+  if (overall && !/pts/i.test(overall)) return overall.split(",")[0].trim();
+  if (bag.wins == null || bag.losses == null) return "";
+  const ties = tableNum(bag.ties);
+  return ties ? `${bag.wins}-${bag.losses}-${ties}` : `${bag.wins}-${bag.losses}`;
+}
+
+function tableRank(sport, bag) {
+  if (sport === "NHL") return tableNum(bag.points) * 1000 + tableNum(bag.wins);
+  return tableNum(bag.winPercent) * 10000 + tableNum(bag.wins) * 10 + tableNum(bag.pointDifferential != null ? bag.pointDifferential : bag.differential) / 1000;
+}
+
+async function leagueTable(sport) {
+  const path = TABLE_PATH[String(sport || "").toUpperCase()];
+  if (!path) return [];
+  const key = String(sport || "").toUpperCase();
+  const hit = tableMem.get(key);
+  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.teams;
+  const keep = 30 * 60 * 1000;
+  const [groups, stand] = await Promise.all([
+    json(`${BASE}/${path}/groups`, keep).catch(() => ({})),
+    json(`https://site.web.api.espn.com/apis/v2/sports/${path}/standings`, keep).catch(() => ({})),
+  ]);
+  const place = new Map();
+  (groups.groups || []).forEach((conf, ci) => {
+    const kids = (conf.children || []).filter((row) => (row.teams || []).length);
+    const rows = kids.length ? kids : [{ name: "", teams: conf.teams || [] }];
+    rows.forEach((div, di) => {
+      (div.teams || []).forEach((team) => {
+        place.set(String(team.abbreviation || "").toUpperCase(), {
+          conference: conf.abbreviation || conf.name || "",
+          conferenceName: conf.name || "",
+          division: kids.length ? String(div.name || "").replace(/\s+Division$/, "") : "",
+          confOrder: ci,
+          divOrder: di,
+        });
+      });
+    });
+  });
+  const teams = [];
+  (stand.children || []).forEach((conf, ci) => {
+    (((conf.standings || {}).entries) || []).forEach((entry) => {
+      const team = entry.team || {};
+      const short = String(team.abbreviation || "").toUpperCase();
+      if (!short) return;
+      const bag = {};
+      (entry.stats || []).forEach((row) => { bag[row.name] = row.displayValue != null ? row.displayValue : row.value; });
+      const spot = place.get(short) || { conference: conf.abbreviation || conf.name || "", conferenceName: conf.name || "", division: "", confOrder: ci, divOrder: 50 };
+      teams.push({ short, name: team.displayName || short, conference: spot.conference, conferenceName: spot.conferenceName, division: spot.division, confOrder: spot.confOrder, divOrder: spot.divOrder, record: tableRecord(key, bag), rank: tableRank(key, bag) });
+    });
+  });
+  if (teams.length) tableMem.set(key, { at: Date.now(), teams });
+  return teams;
+}
+
+module.exports = { liveBoard, liveWeek, teamLogos, homeSlate, json, boxOf, leagueTable };

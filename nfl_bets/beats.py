@@ -56,7 +56,10 @@ _SHORT = re.compile(r"\b([A-Z]{2,3}\s+[A-Z][a-z]+)\b")
 _WORD = r"[A-Z][a-z]*(?:[A-Z][a-z]+)*"
 _NAME = re.compile(rf"\b({_WORD}(?:\s+{_WORD}){{1,2}}(?:\s+(?:Jr|Sr|II|III|IV))?)\b")
 _ONE = re.compile(r"\b([A-Z][a-z]{2,})\b")
-_SKIP_ONE = {"The", "This", "That", "With", "From", "After", "Before", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sources", "Coach", "Staff", "Expected", "Weather", "Rain", "Wind", "Snow", "Game", "Week", "Report"}
+_SKIP_ONE = {"The", "This", "That", "There", "What", "Here", "They", "Them", "Then", "When", "Where", "How", "Why", "His", "Her", "Their", "With", "From", "After", "Before", "About", "Today", "Tonight", "Tomorrow", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sources", "Coach", "Staff", "Expected", "Weather", "Rain", "Wind", "Snow", "Game", "Week", "Report"}
+_COLUMN = re.compile(r"\b(can tell us|looking ahead|looking back)\b", re.I)
+_AVAIL = re.compile(r"\b(ruled out|will not play|won't play|questionable|doubtful|inactive|injury|injured|scratched|limited|will play|expected to play|is out|remains out|on ir|waived|waivers)\b", re.I)
+_PHRASE_OUT = re.compile(r"\b(figure|find|found|point|points|pointed|turn|turns|turned|come|came|coming|check|sort|carry|stand|stood|help|iron|play|played|plays|set|speak|call|called|calling|work|works|worked|working|map|maps|show|shows|showed|single|singled)\s+out\b", re.I)
 _OWNED = re.compile(r"\b([A-Z][A-Za-z]+)'s?\s+([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,2})")
 _POS = {"QB", "RB", "WR", "TE", "LB", "CB", "DB", "DL", "OL", "OG", "OT", "DE", "DT", "FS", "SS", "PK", "FB", "NT", "ILB", "OLB", "MLB", "PG", "SG", "SF", "PF", "LW", "RW", "IR", "DNP"}
 _NOT_PLAYER = {
@@ -244,13 +247,26 @@ def _espn_feed(sport: str, clubs: list[dict]) -> list[dict]:
     return rows
 
 
+_ACTION_NICK = {"rams", "bears", "jets", "bills"}
+
+
+def _nick_is_verb(text: str, nick: str) -> bool:
+    """'Zane Smith Rams Carson Hocevar' is a verb, not the Los Angeles Rams."""
+    want = (nick or "").casefold()
+    if want not in _ACTION_NICK:
+        return False
+    if re.search(rf"\bthe {re.escape(want)}\b", text or "", re.I):
+        return False
+    return bool(re.search(rf"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\s+{re.escape(nick)}\s+[A-Z][a-z]+\b", text or ""))
+
+
 def _clubs_in(text: str, clubs: list[dict]) -> list[dict]:
     blob = (text or "").casefold()
     found = []
     for club in clubs:
-        nick = str(club.get("nick") or "").casefold()
+        nick = str(club.get("nick") or "")
         team = str(club.get("team") or "").casefold()
-        if nick and re.search(rf"\b{re.escape(nick)}\b", blob):
+        if nick and re.search(rf"\b{re.escape(nick)}\b", blob, re.I) and not _nick_is_verb(text, nick):
             found.append(club)
         elif team and team in blob:
             found.append(club)
@@ -272,12 +288,19 @@ def _breaks(hits: list[dict]) -> list[dict]:
         club = hit.get("club") or {}
         if not title or not published or not _fresh({"published": published}) or _NOISE.search(body):
             continue
+        if _COLUMN.search(title) and not _AVAIL.search(title):
+            continue
         voice = voice_for(body) or voice_for(str(hit.get("source") or ""))
         nick = str(club.get("nick") or "")
+        foe = _opponent(body)
+        if foe and foe.casefold() == nick.casefold():
+            continue
         for status, player in _notes(body, nick):
             if _other_club(body, player, nick):
                 continue
             for match in club.get("matches") or []:
+                if foe and not _foe_in_match(foe, match):
+                    continue
                 out.append({
                     "player": player,
                     "team": club.get("team") or "",
@@ -311,6 +334,11 @@ def _notes(text: str, nick: str) -> list[tuple[str, str]]:
         if status == "waived" and re.search(r"\bclaim(?:s|ed|ing)?\b[^.]{0,48}$", (text or "")[:end], re.I):
             last = end
             continue
+        if status == "out":
+            window = (text or "")[max(0, start - 16):end + 8]
+            if _PHRASE_OUT.search(window) or re.search(r"\bout\s+(about|there)\b", window, re.I):
+                last = end
+                continue
         player = "Weather" if status == "weather" else _player_near(text, start, end, nick, last)
         if not player or (status, player.casefold()) in seen:
             last = end
@@ -339,11 +367,31 @@ def _player_near(text: str, start: int, end: int, nick: str, floor: int) -> str:
     return player
 
 
+def _opponent(text: str) -> str:
+    hit = re.search(r"\b(?:against|vs\.?|versus|@)\s+(?:the\s+)?([A-Za-z0-9]+)", text or "", re.I)
+    return hit.group(1) if hit else ""
+
+
+def _foe_in_match(foe: str, match: str) -> bool:
+    want = (foe or "").casefold()
+    if not want:
+        return True
+    return any(want in side.casefold() or side.casefold().split()[-1:] == [want] for side in re.split(r"\s+@\s+", match or "") if side)
+
+
 def _still(row: dict) -> bool:
     title = str(row.get("title") or "")
     if not _fresh(row) or _NOISE.search(title):
         return False
-    players = {player.casefold() for _, player in _notes(title, str(row.get("nick") or ""))}
+    foe = _opponent(title)
+    nick = str(row.get("nick") or "")
+    if _nick_is_verb(title, nick):
+        return False
+    if foe and foe.casefold() == nick.casefold():
+        return False
+    if foe and not _foe_in_match(foe, str(row.get("match") or "")):
+        return False
+    players = {player.casefold() for _, player in _notes(title, nick)}
     return str(row.get("player") or "").casefold() in players
 
 

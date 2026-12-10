@@ -123,6 +123,8 @@ function playerRow(id, map) {
     team: String(row.team || ""),
     status: String(row.status || ""),
     injury: String(row.injury_status || ""),
+    years: Number.isFinite(Number(row.years_exp)) ? Number(row.years_exp) : null,
+    rank: Number(row.search_rank) || null,
     fantasy: fantasy.length ? fantasy : (row.position ? [row.position] : []),
   };
 }
@@ -519,6 +521,16 @@ async function packRoster(leagueId, ownerId, opts = {}) {
       status: String(league.status || ""),
       roster_positions: league.roster_positions || [],
       scoring_settings: league.scoring_settings || {},
+      dynasty: Number(league.settings && league.settings.type) === 2,
+      taxiYears: Number(league.settings && league.settings.taxi_years) || 0,
+      reserve: {
+        out: Number(league.settings && league.settings.reserve_allow_out) === 1,
+        doubtful: Number(league.settings && league.settings.reserve_allow_doubtful) === 1,
+        sus: Number(league.settings && league.settings.reserve_allow_sus) === 1,
+        na: Number(league.settings && league.settings.reserve_allow_na) === 1,
+        dnr: Number(league.settings && league.settings.reserve_allow_dnr) === 1,
+        cov: Number(league.settings && league.settings.reserve_allow_cov) === 1,
+      },
       slots,
     },
     owner: {
@@ -673,8 +685,61 @@ function playingGames(rows, when, now) {
   return [...new Set((rows || []).filter((row) => kickSoon(row && row.kick, now) === when).map(gameName).filter(Boolean))];
 }
 
+function irEligible(row, allow) {
+  const inj = String((row && row.injury) || "").toLowerCase();
+  const status = String((row && row.status) || "").toLowerCase();
+  const blob = `${inj} ${status}`;
+  if (/\bir\b|pup|nfi/.test(blob)) return true;
+  const ok = allow || {};
+  if (ok.out && inj === "out") return true;
+  if (ok.doubtful && inj === "doubtful") return true;
+  if (ok.sus && /susp/.test(blob)) return true;
+  if (ok.na && (status === "inactive" || status === "na" || inj === "na")) return true;
+  if (ok.dnr && /dnr/.test(blob)) return true;
+  if (ok.cov && /cov/.test(blob)) return true;
+  return false;
+}
+
+function countsOnRoster(row, pack) {
+  const id = String(row && row.id || "");
+  if (!id) return false;
+  const reserve = new Set(((pack.roster && pack.roster.reserve) || []).map(String));
+  const taxi = new Set(((pack.roster && pack.roster.taxi) || []).map(String));
+  const taxiYears = Number(pack.league && pack.league.taxiYears) || 0;
+  if (taxi.has(id) && (row.years == null || row.years <= taxiYears)) return false;
+  if (reserve.has(id) && irEligible(row, pack.league && pack.league.reserve)) return false;
+  return true;
+}
+
+function rosterDrops(pack, players, protectIds) {
+  const positions = (pack.league && pack.league.roster_positions) || [];
+  const spots = positions.filter((slot) => !/^(IR|TAXI)$/i.test(String(slot || ""))).length;
+  if (!spots) return [];
+  const active = (players || []).filter((row) => row && row.id && countsOnRoster(row, pack));
+  const over = active.length - spots;
+  if (over <= 0) return [];
+  const protect = protectIds || new Set();
+  const pts = (row) => {
+    const n = Number(row.rankScore != null ? row.rankScore : row.sleeperPts != null ? row.sleeperPts : row.pts);
+    return Number.isFinite(n) ? n : 0;
+  };
+  // A bye scores 0 this week. That is not a reason to cut the player.
+  let pool = active.filter((row) => !protect.has(String(row.id)) && !row.bye);
+  if (pool.length < over) pool = active.filter((row) => !protect.has(String(row.id)));
+  if (pool.length < over) pool = active.filter((row) => !row.bye);
+  if (pool.length < over) pool = active;
+  pool.sort((a, b) => pts(a) - pts(b) || String(a.name).localeCompare(String(b.name)));
+  return pool.slice(0, over).map((row) => ({
+    id: String(row.id),
+    name: row.name,
+    pos: row.pos || "",
+    pts: +pts(row).toFixed(1),
+  }));
+}
+
 function actionTags(result) {
   const tags = [];
+  if ((result.drops || []).length) tags.push({ id: "drop", label: result.drops.length > 1 ? `Drop ${result.drops.length}` : "Drop" });
   const active = [...(result.start || []), ...(result.sit || [])].filter((row) => row && row.id && !row.empty && !row.bye && !row.ir && !row.out);
   const sits = (result.start || []).filter((row) => row && row.id && !row.empty && row.shouldStart === false && !(row.locked || row.gameLocked));
   const starts = (result.sit || []).filter((row) => row && row.id && row.shouldStart === true);
@@ -684,13 +749,10 @@ function actionTags(result) {
   const todayCount = soon.filter((id) => id === "today").length;
   const games = playingGames(active, "now", nowMs);
   const later = playingGames(active, "today", nowMs);
-  if (nowCount) tags.push({ id: "now", label: tagLabel("Right now", nowCount) });
-  else games.forEach((label) => tags.push({ id: "game", label }));
-  if (todayCount) tags.push({ id: "today", label: tagLabel("Today", todayCount) });
-  else if (!games.length) later.forEach((label) => tags.push({ id: "later", label }));
+  if (!nowCount) games.forEach((label) => tags.push({ id: "game", label }));
+  if (!todayCount && !games.length) later.forEach((label) => tags.push({ id: "later", label }));
   const pickupCount = (result.pickups || []).length;
-  if (starts.length) tags.push({ id: "start", label: tagLabel("Start", starts.length) });
-  if (sits.length) tags.push({ id: "sit", label: tagLabel("Sit", sits.length) });
+  if (starts.length || sits.length) tags.push({ id: "change", label: "Change" });
   if (pickupCount) tags.push({ id: "pickup", label: tagLabel("Pickup", pickupCount) });
   return tags;
 }
@@ -814,6 +876,7 @@ function buildLineup(pack, ctx) {
     ir: (lineup.ir || []).map(markRec),
     swaps,
     pickups,
+    drops: rosterDrops(pack, scored, recommendIds),
   };
 }
 
@@ -864,7 +927,9 @@ async function leagueCheck(body, board) {
   const leagues = await leaguesFor(user.user_id, season);
   const live = leagues.some((row) => row.status === "in_season");
   const ctx = live ? await loadLineupContext(season, week, board) : null;
-  const rows = await mapPool(leagues, 3, async (league) => {
+  const only = String((body && body.leagueId) || "");
+  const list = only ? leagues.filter((row) => row.league_id === only) : leagues;
+  const rows = await mapPool(list, 3, async (league) => {
     if (league.status !== "in_season") {
       return { league_id: league.league_id, name: league.name, ok: true, skip: true, tags: [], status: league.status };
     }
@@ -913,10 +978,11 @@ function sideScore(matchup, scoring, projections, stats) {
   if (!Number.isFinite(now)) now = got.reduce((sum, n) => sum + (Number(n) || 0), 0);
   let proj = 0;
   let used = false;
+  const byId = (matchup && matchup.players_points) || {};
   starters.forEach((id, i) => {
     if (!id || id === "0") return;
     used = true;
-    const actual = Number(got[i]);
+    const actual = byId[id] != null ? Number(byId[id]) : Number(got[i]);
     if (hasPlayed(stats && stats[id]) && Number.isFinite(actual)) proj += actual;
     else {
       const p = sleeperPts(projections && projections[id], scoring);
@@ -1048,7 +1114,9 @@ async function matchups(body, board) {
   const week = fantasyWeek(state) || null;
   const user = await resolveUser((body && (body.user || body.username)) || "");
   const key = `kick|${user.user_id}:${season}:${week}`;
-  if (matchupCache.data && matchupCache.key === key && Date.now() - matchupCache.at < 90 * 1000) return matchupCache.data;
+  const only = String((body && body.leagueId) || "");
+  const fresh = !!(body && (body.fresh || only));
+  if (!fresh && matchupCache.data && matchupCache.key === key && Date.now() - matchupCache.at < 90 * 1000) return matchupCache.data;
   const leagues = await leaguesFor(user.user_id, season);
   const live = week && leagues.some((row) => row.status === "in_season");
   const projections = live ? await loadProjections(season, week).catch(() => ({})) : {};
@@ -1057,16 +1125,17 @@ async function matchups(body, board) {
   const weekInfo = live ? await loadNflWeek(week).catch(() => null) : null;
   const kicks = weekInfo && weekInfo.kick;
   const people = live ? await loadVegasPeople(board) : [];
-  const rows = await mapPool(leagues, 3, async (league) => {
-    if (league.status !== "in_season" || !week) {
+  const list = only ? leagues.filter((row) => row.league_id === only) : leagues;
+  const rows = await mapPool(list, 3, async (league) => {
+    if ((league.status !== "in_season" && league.status !== "post_season") || !week) {
       return { league_id: league.league_id, name: league.name, skip: true };
     }
     try {
       const [settings, users, rosters, games] = await Promise.all([
         sleeperGet(`/league/${encodeURIComponent(league.league_id)}`),
         sleeperGet(`/league/${encodeURIComponent(league.league_id)}/users`),
-        sleeperGet(`/league/${encodeURIComponent(league.league_id)}/rosters`),
-        sleeperGet(`/league/${encodeURIComponent(league.league_id)}/matchups/${week}`),
+        sleeperGet(`/league/${encodeURIComponent(league.league_id)}/rosters`, { fresh }),
+        sleeperGet(`/league/${encodeURIComponent(league.league_id)}/matchups/${week}`, { fresh }),
       ]);
       const mine = (rosters || []).find((row) => String(row.owner_id) === String(user.user_id));
       const mineGame = mine && (games || []).find((row) => row.roster_id === mine.roster_id);
@@ -1075,13 +1144,16 @@ async function matchups(body, board) {
         : null;
       const standing = playoffOdds(rosters, mine && mine.roster_id, settings);
       const season = { record: standing && standing.record, playoff: standing && standing.playoff };
-      if (!mineGame || !oppGame) return { league_id: league.league_id, name: league.name, bye: true, ...season };
+      const startWeek = Number(settings && settings.settings && settings.settings.playoff_week_start) || 0;
+      if (!mineGame || !oppGame) return { league_id: league.league_id, name: league.name, bye: true, playoffBye: !!(startWeek && week >= startWeek), ...season };
       const oppRoster = (rosters || []).find((row) => row.roster_id === oppGame.roster_id);
       const oppUser = oppRoster && (users || []).find((row) => String(row.user_id) === String(oppRoster.owner_id));
       const scoring = (settings && settings.scoring_settings) || {};
-      const me = sideScore(mineGame, scoring, projections, stats);
+      const starters = (mine.starters || []).filter((id) => id && id !== "0").map(String);
+      const mineLine = starters.length ? { ...mineGame, starters } : mineGame;
+      const me = sideScore(mineLine, scoring, projections, stats);
       const them = sideScore(oppGame, scoring, projections, stats);
-      const rootFor = sideNames(mineGame.starters, names, kicks);
+      const rootFor = sideNames(mineLine.starters, names, kicks);
       const rootAgainst = sideNames(oppGame.starters, names, kicks);
       stampLines(rootFor, people);
       stampLines(rootAgainst, people);
@@ -1103,7 +1175,10 @@ async function matchups(body, board) {
     }
   });
   const data = { user, season, week, leagues: rows };
-  matchupCache = { key, at: Date.now(), data };
+  if (only && matchupCache.data && matchupCache.key === key) {
+    const rest = (matchupCache.data.leagues || []).filter((row) => row.league_id !== only);
+    matchupCache = { key, at: Date.now(), data: { ...matchupCache.data, leagues: rest.concat(rows) } };
+  } else if (!only) matchupCache = { key, at: Date.now(), data };
   return data;
 }
 
@@ -1184,4 +1259,151 @@ async function playerFree(query) {
   };
 }
 
-module.exports = { sleeper, startSit, leagueCheck, matchups, samePlayer, fillLineup, playerFree };
+function wireFamily(pos) {
+  const key = String(pos || "").toUpperCase();
+  if (["RB", "WR", "TE"].includes(key)) return "FLEX";
+  return key;
+}
+
+function wireRank(row) {
+  const n = Number(row && row.rank);
+  return Number.isFinite(n) && n > 0 && n < 9000 ? n : null;
+}
+
+function wireDrop(add, mine, used, dynasty) {
+  const family = wireFamily(add.pos);
+  const cap = dynasty && dynasty.taxiYears > 0 ? dynasty.taxiYears : 2;
+  const pool = mine.filter((row) => {
+    if (used.has(row.id) || row.ir || row.taxi || row.bye || (row.starter && row.locked)) return false;
+    if (row.pts == null || wireFamily(row.pos) !== family) return false;
+    if (!dynasty) return true;
+    if (row.starter) return false;
+    if (row.years != null && row.years <= cap) return false;
+    if (add.years != null && row.years != null && add.years > row.years) return false;
+    const dropRank = wireRank(row);
+    const addRank = wireRank(add);
+    if (dropRank != null && addRank != null && dropRank + 150 < addRank) return false;
+    return true;
+  });
+  pool.sort((a, b) => a.pts - b.pts || Number(a.starter) - Number(b.starter));
+  return pool[0] || null;
+}
+
+function wireMoves(pack, projections, weekInfo, map) {
+  const scoring = (pack.league && pack.league.scoring_settings) || {};
+  const dynasty = pack.league && pack.league.dynasty ? { taxiYears: Number(pack.league.taxiYears) || 0 } : null;
+  const bye = (weekInfo && weekInfo.bye) || new Set();
+  const lockedTeams = (weekInfo && weekInfo.lockedTeams) || new Set();
+  const starters = new Set((pack.roster.starters || []).filter((id) => id && id !== "0").map(String));
+  const reserve = new Set((pack.roster.reserve || []).map(String));
+  const taxi = new Set((pack.roster.taxi || []).map(String));
+  const taken = new Set((pack.roster.taken || []).map(String));
+  const spots = (pack.league.roster_positions || []).filter((slot) => !/^(IR|TAXI)$/i.test(String(slot || "")));
+  const held = (pack.roster.players || []).filter((row) => row && row.id && !reserve.has(String(row.id)) && !taxi.has(String(row.id)));
+  let room = Math.max(0, spots.length - held.length);
+  const mine = held.map((row) => {
+    const team = teamKey(row.team);
+    const defense = row.pos === "DEF" || (row.fantasy || []).includes("DEF");
+    const proj = projections[row.id] || (defense ? projections[team] : null);
+    return {
+      id: String(row.id),
+      name: row.name,
+      pos: row.pos || (row.fantasy || [])[0] || "",
+      team: row.team || "",
+      pts: sleeperPts(proj, scoring),
+      bye: !!(team && bye.has(team)),
+      starter: starters.has(String(row.id)),
+      locked: !!(team && lockedTeams.has(team)),
+      years: row.years,
+      rank: row.rank,
+      ir: false,
+      taxi: false,
+    };
+  });
+  const adds = [];
+  Object.keys(projections || {}).forEach((id) => {
+    if (taken.has(String(id))) return;
+    const base = playerRow(id, map);
+    if (!base || !base.pos) return;
+    if (!base.team && base.pos !== "DEF") return;
+    if (!(pack.league.slots || []).some((slot) => slotEligible(slot, base.fantasy.length ? base.fantasy : [base.pos]))) return;
+    const team = teamKey(base.team);
+    if (team && bye.has(team)) return;
+    if (/^(out|doubtful|ir|pup|suspended)$/i.test(String(base.injury || "").trim())) return;
+    const pts = sleeperPts(projections[id], scoring);
+    if (pts == null || pts < 4) return;
+    adds.push({ id: base.id, name: base.name, pos: base.pos, team: base.team || "", pts, years: base.years, rank: base.rank });
+  });
+  const ranked = adds.map((add) => {
+    const drop = wireDrop(add, mine, new Set(), dynasty);
+    if (!drop) return null;
+    const gain = add.pts - drop.pts;
+    if (gain < 3 || (drop.starter && gain < 6)) return null;
+    return { add, gain };
+  }).filter(Boolean).sort((a, b) => b.gain - a.gain || b.add.pts - a.add.pts);
+  const used = new Set();
+  const moves = [];
+  ranked.forEach((row) => {
+    if (moves.length >= 4) return;
+    const drop = wireDrop(row.add, mine, used, dynasty);
+    if (!drop) return;
+    const gain = +(row.add.pts - drop.pts).toFixed(1);
+    if (gain < 3 || (drop.starter && gain < 6)) return;
+    const add = { ...row.add, pts: +row.add.pts.toFixed(1) };
+    if (room > 0) {
+      room -= 1;
+      moves.push({ add, drop: null, gain, open: true });
+      return;
+    }
+    used.add(drop.id);
+    moves.push({
+      add,
+      drop: { id: drop.id, name: drop.name, pos: drop.pos, team: drop.team, pts: +drop.pts.toFixed(1) },
+      gain,
+      open: false,
+    });
+  });
+  return moves;
+}
+
+async function wireCheck(body) {
+  const state = await nflState();
+  const season = String((body && body.season) || state.league_season || state.season || new Date().getFullYear());
+  const week = fantasyWeek(state) || null;
+  const user = await resolveUser((body && (body.user || body.username)) || "");
+  const leagues = await leaguesFor(user.user_id, season);
+  const only = String((body && (body.leagueId || body.league)) || "");
+  const list = (only ? leagues.filter((row) => row.league_id === only) : leagues).filter((row) => row.status === "in_season" || row.status === "post_season");
+  const [projections, weekInfo, map] = await Promise.all([
+    week ? loadProjections(season, week).catch(() => ({})) : {},
+    week ? loadNflWeek(week).catch(() => ({ bye: new Set(), lockedTeams: new Set() })) : { bye: new Set(), lockedTeams: new Set() },
+    loadPlayers().catch(() => ({})),
+  ]);
+  const rows = await mapPool(list, 3, async (league) => {
+    try {
+      const pack = await packRoster(league.league_id, user.user_id, { fresh: true });
+      const moves = wireMoves(pack, projections, weekInfo, map);
+      const byeTeams = (weekInfo && weekInfo.bye) || new Set();
+      const reserveIds = new Set((pack.roster.reserve || []).map(String));
+      const taxiIds = new Set((pack.roster.taxi || []).map(String));
+      const scored = (pack.roster.players || []).map((row) => {
+        const defense = row.pos === "DEF" || (row.fantasy || []).includes("DEF");
+        const proj = projections[row.id] || (defense ? projections[teamKey(row.team)] : null);
+        const pts = sleeperPts(proj, (pack.league && pack.league.scoring_settings) || {});
+        const n = pts == null ? 0 : pts;
+        const ir = reserveIds.has(String(row.id)) || irEligible(row, pack.league && pack.league.reserve);
+        const out = !ir && /^(out|doubtful)$/i.test(String(row.injury || "").trim());
+        const team = teamKey(row.team);
+        return { ...row, pts: n, rankScore: n, score: n, ir, out, taxi: taxiIds.has(String(row.id)), bye: !!(team && byeTeams.has(team)), gameLocked: false };
+      });
+      const optimal = fillLineup(scored, pack.league.slots || [], { currentStarters: pack.roster.starters, keep: "none", allowBye: false });
+      const protect = new Set((optimal.start || []).filter((row) => row && row.id && !row.empty).map((row) => String(row.id)));
+      return { league_id: league.league_id, name: league.name, dynasty: !!(pack.league && pack.league.dynasty), drops: rosterDrops(pack, scored, protect), moves };
+    } catch (error) {
+      return { league_id: league.league_id, name: league.name, error: String((error && error.message) || error), moves: [] };
+    }
+  });
+  return { user, season, week, leagues: rows };
+}
+
+module.exports = { sleeper, startSit, leagueCheck, matchups, samePlayer, fillLineup, playerFree, wireCheck };

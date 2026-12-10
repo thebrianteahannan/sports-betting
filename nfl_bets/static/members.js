@@ -348,7 +348,7 @@ function birdAskBook() {
   if (!books.length || mine.some((id) => books.some((book) => book.id === id))) return false;
   window.asking = true;
   const place = window.stateName ? stateName() : "your state";
-  birdSay(`Which sportsbooks are you using in ${place}? These prices are FanDuel's. We'll tell you when one of yours pays more.`, []);
+  birdSay(`Which sportsbooks are you using in ${place}? The prices on this desk are FanDuel's.`, []);
   const row = document.getElementById("bird-picks");
   if (row && window.fillBookChecks) {
     row.innerHTML = `<div id="bird-book" class="book-picks"></div><button type="button" id="bird-book-go">Those are my sportsbooks</button>`;

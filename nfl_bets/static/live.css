@@ -57,6 +57,18 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
 .live-now-go { margin: 0 0 0.45rem; }
 .live-now-go button { margin: 0; padding: 0.28rem 0.75rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; cursor: pointer; }
 .live-now-go button:hover { background: rgba(61, 255, 110, 0.12); }
+.live-zoom-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; }
+.live-track { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0.35rem 0.85rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.live-track:hover { background: rgba(61, 255, 110, 0.12); }
+.live-track:disabled { opacity: 0.55; cursor: progress; }
+.live-track-pop { position: fixed; z-index: 40; display: grid; gap: 0.55rem; width: min(26rem, calc(100vw - 1.4rem)); padding: 0.8rem; border: 1px solid rgba(61, 255, 110, 0.7); border-radius: 12px; background: #07131a; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); color: #f4f7fb; }
+.live-track-pop[hidden] { display: none; }
+.live-track-pop p { margin: 0; font-size: 14px; font-weight: 650; }
+.live-track-pop .live-track-box { min-height: 3rem; padding: 0.55rem 0.7rem; border: 2px dashed #3dff6e; border-radius: 10px; background: #041018; outline: none; }
+.live-track-pop .live-track-box:empty::before { content: attr(data-say); color: #9fb3c8; font-weight: 600; }
+.live-track-pop .live-track-acts { display: flex; gap: 0.45rem; }
+.live-track-pop button { margin: 0; padding: 0.35rem 0.75rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 13px Outfit, system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.live-track-pop .live-track-note { color: #9fb3c8; }
 .live-filter-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem; margin: 0 0 0.35rem; color: #d5deea; font-size: 14px; font-weight: 650; }
 .live-filter-say button { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #3dff6e; font: inherit; font-weight: 700; letter-spacing: normal; text-transform: none; text-decoration: underline; cursor: pointer; }
 .live-filter-fold { margin: 0 0 8px; }
@@ -64,7 +76,7 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
   .live-filter-row { display: flex; align-items: flex-start; gap: 12px 18px; }
   .live-filter-row > .live-filter-fold { flex: 1 1 auto; min-width: 0; margin: 0; }
   .live-filter-row > .live-filter-fold:not([open]) > summary { display: flex; align-items: center; min-height: 48px; }
-  .live-filter-row > .live-zoom-bar { flex: 0 0 auto; width: auto; margin: 0; }
+  .live-filter-row > .live-zoom-side { flex: 0 0 auto; margin: 0 0 0 auto; }
 }
 .live-filter-fold > summary { display: inline-flex; align-items: center; gap: 0.55rem; width: fit-content; min-height: 2.75rem; margin: 0; padding: 0.4rem 0.95rem 0.4rem 0.6rem; border-radius: 10px; color: #c9d6e3; font-size: 16px; font-weight: 800; line-height: 1.2; list-style: none; cursor: pointer; }
 .live-filter-fold > summary::-webkit-details-marker { display: none; }
@@ -228,6 +240,11 @@ body.live-my-board .live-rec-jump { display: none !important; }
 .live-side i { font-style: normal; font-size: 22px; font-weight: 700; font-family: Oswald, sans-serif; }
 .live-side.lead { color: #f4f7fb; }
 .live-side.lead i { color: #3dff6e; }
+.live-team-card .live-side.live-other { opacity: 0.45; }
+.live-team-card .live-side.live-focus { flex-wrap: wrap; }
+.live-record { flex: 1 0 100%; margin: 0; color: #e7c15a; font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
+.live-stand > h3 { margin: 8px 0 4px; color: #9fb3c8; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+body[data-live-zoom="0"] .live-record { font-size: 11px; }
 .live-at-sign { color: #ff6b6b; font-weight: 700; }
 .live-clock { padding: 2px 8px; border-radius: 999px; background: rgba(255, 107, 107, 0.15); color: #ff8f8f; font-size: 13px; font-weight: 700; }
 .live-last { order: 2; flex: 1 0 100%; color: #c4cde0; font-size: 13px; }

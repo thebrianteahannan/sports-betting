@@ -371,15 +371,14 @@ function quickAddResolveSide(person, game, sport, people) {
   if (sides.length !== 2) return quickAddPersonClub(person, game);
   const fromTd = quickAddTdSide(people, person, game);
   if (fromTd) return fromTd;
+  const known = quickAddPersonClub(person, game);
+  const knownSide = known && sides.find((side) => side === known || quickAddClubMatch(side, known) || quickAddClubMatch(known, side));
+  if (knownSide) return knownSide;
   const bare = quickAddBare(person && person.name);
   const bag = quickAddGameRosters.get(quickAddRosterBag(game, sport || quickAdd.sport || game.sport));
-  if (bag) {
-    const ready = sides.every((side) => bag.has(side));
-    if (ready) {
-      const hits = sides.filter((side) => [...bag.get(side)].some((one) => one === bare || quickAddBare(one) === bare));
-      if (hits.length === 1) return hits[0];
-      return "";
-    }
+  if (bag && sides.every((side) => bag.has(side))) {
+    const hits = sides.filter((side) => [...bag.get(side)].some((one) => one === bare || quickAddBare(one) === bare));
+    if (hits.length === 1) return hits[0];
   }
   return "";
 }
@@ -448,6 +447,7 @@ function quickAddTeamHead(club) {
 }
 
 const quickAddRosterJobs = new Set();
+const quickAddRosterPaint = new Map();
 const quickAddGameRosters = new Map();
 
 function quickAddLoadRosters(game, sport, paint) {
@@ -461,6 +461,7 @@ function quickAddLoadRosters(game, sport, paint) {
   }
   quickAddGameSides(game).forEach((side) => {
     const job = `${gameKey}|${side}`;
+    if (paint) quickAddRosterPaint.set(job, paint);
     if (quickAddRosterJobs.has(job)) return;
     if (bag.has(side) && bag.get(side).size) return;
     quickAddRosterJobs.add(job);
@@ -480,7 +481,9 @@ function quickAddLoadRosters(game, sport, paint) {
         bag.set(side, set);
         // Empty or failed roster must retry — do not treat clubAsked as done.
         if (!set.size) quickAddRosterJobs.delete(job);
-        if (typeof paint === "function") paint();
+        const draw = quickAddRosterPaint.get(job);
+        quickAddRosterPaint.delete(job);
+        if (typeof draw === "function") draw();
       })
       .catch(() => { quickAddRosterJobs.delete(job); });
   });
@@ -710,11 +713,21 @@ function quickAddStep(title, nodes, key) {
 }
 
 function quickAddReveal(box) {
-  if (!box || !box.isConnected || box.querySelector(".find-shot-keep, .find-shot-wait, .find-shot-odds")) return;
+  if (!box || !box.isConnected) return;
+  const picking = !!(quickAdd.player || quickAdd.prop || quickAdd.value);
+  if (!picking && box.querySelector(".find-shot-keep, .find-shot-wait, .find-shot-odds")) return;
   const tip = box.querySelector(quickAdd.value ? ".quick-add-acts" : quickAdd.prop ? "[data-quick='value']" : quickAdd.player ? "[data-quick='prop']" : quickAdd.sport ? "[data-quick='who']" : "[data-quick='league']") || box;
   const glass = document.getElementById("desk-glass-in");
   const go = () => {
     if (!tip.isConnected) return;
+    if (picking) {
+      const rect = tip.getBoundingClientRect();
+      const viewH = window.innerHeight || document.documentElement.clientHeight;
+      if (rect.bottom < 80 || rect.top > viewH - 140) {
+        tip.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
+    }
     if (!glass || !glass.contains(tip)) {
       tip.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return;
@@ -917,6 +930,21 @@ function quickAddStay() {
   });
 }
 
+function quickAddRefresh() {
+  document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add").forEach((node) => {
+    const board = node.closest(".find-board") || document.querySelector("#desk-glass-in .find-board");
+    if (!board || !node.parentNode) return;
+    const next = quickAddBox(board);
+    if (node.classList.contains("quick-add-leg")) next.classList.add("quick-add-leg");
+    const shot = node.querySelector(":scope > .find-shot-row");
+    const shotLive = node.querySelector(":scope > .find-shot-live");
+    node.replaceWith(next);
+    const shotHead = next.querySelector(".quick-add-head");
+    if (shotHead && shotLive) shotHead.after(shotLive);
+    if (shotHead && shot) (shotLive && shotLive.isConnected ? shotLive : shotHead).after(shot);
+  });
+}
+
 function quickAddFoldValue(bet) {
   quickAdd.prop = "";
   quickAdd.value = "";
@@ -1096,9 +1124,11 @@ function quickAddBox(board) {
     const teams = quickAddTeams(people, quickAdd.sport, quickAdd.team);
     if (typeof teamTd === "function" && people && !people.tdBook) teamTd(people, "", game.match, game.kickoff || "");
     const bySide = new Map(sides.map((side) => [side, []]));
+    const loose = [];
     players.forEach((person) => {
       const side = quickAddResolveSide(person, game, quickAdd.sport, people);
       if (side && bySide.has(side)) bySide.get(side).push(person);
+      else loose.push(person);
     });
     sides.forEach((side) => {
       const card = document.createElement("div");
@@ -1130,6 +1160,23 @@ function quickAddBox(board) {
       if (row.childElementCount) card.append(row);
       picks.append(card);
     });
+    if (loose.length) {
+      const block = document.createElement("div");
+      block.className = "quick-add-team-block";
+      const row = document.createElement("div");
+      row.className = "quick-add-team-picks";
+      loose.slice().sort((a, b) => Number(quickAddPersonRec(b, quickAdd.sport, quickAdd.team)) - Number(quickAddPersonRec(a, quickAdd.sport, quickAdd.team)) || a.name.localeCompare(b.name)).forEach((person) => {
+        if (quickAddHideDef && quickAddIsDefense(person)) return;
+        row.append(quickAddChip(quickAddPersonSay(person), quickAdd.player === person.key, () => {
+          quickAddPick(person.key);
+          paint();
+        }, { rec: quickAddPersonRec(person, quickAdd.sport, quickAdd.team) }));
+      });
+      if (row.childElementCount) {
+        block.append(row);
+        picks.append(block);
+      }
+    }
   } else {
     quickAddPlayerGroups(players, quickAdd.sport, quickAdd.team, game, people).forEach((group) => {
       const block = document.createElement("div");
@@ -1178,7 +1225,7 @@ function quickAddBox(board) {
   }
   const shown = props.filter(([key, row]) => row.rec || quickAddPropCommon(person, key));
   const extra = props.filter(([key, row]) => !row.rec && !quickAddPropCommon(person, key));
-  if (extra.some(([key]) => key === quickAdd.prop)) quickAdd.propsMore = true;
+  if (extra.some(([key]) => key === quickAdd.prop) || (!shown.length && extra.length)) quickAdd.propsMore = true;
   const open = !!quickAdd.propsMore;
   const chipFor = ([key, row]) => quickAddChip(row.label, quickAdd.prop === key, () => {
     quickAdd.prop = key;

@@ -1,6 +1,6 @@
 /** Fantasy Sports · Start/Sit from Sleeper + Vegas-implied fantasy points. */
 
-let fantasyState = { user: "", leagues: [], leagueId: "", result: null, openId: "", showVegas: false, wantConnect: false, pulling: false, pullError: "", checks: null, checking: false, checkError: "", pickupSlot: "", matchups: null, matchAsked: false, matching: false, matchError: "" };
+let fantasyState = { user: "", leagues: [], leagueId: "", result: null, openId: "", showVegas: false, wantConnect: false, pulling: false, pullError: "", checks: null, checking: false, checkedAt: 0, checkError: "", pickupSlot: "", matchups: null, matchAsked: false, matching: false, matchError: "", wire: null };
 
 const FANTASY_MATCH_MAX = 4;
 let fantasyMatchZoom = FANTASY_MATCH_MAX - 1;
@@ -207,7 +207,6 @@ function fantasyMatchLine(id) {
   const row = fantasyState.matchups && fantasyState.matchups[id];
   if (fantasyState.matching && !row) return `<i class="league-match">Checking the score.</i>`;
   if (!row) return "";
-  if (row.bye) return `<i class="league-match">No matchup this week.</i>`;
   if (row.error) return `<i class="league-match">Score did not load.</i>`;
   const live = (Number(row.pts) > 0 || Number(row.oppPts) > 0);
   const pts = live && Number.isFinite(row.pts) ? row.pts.toFixed(1) : "";
@@ -217,10 +216,16 @@ function fantasyMatchLine(id) {
   const record = row.record ? `<em class="league-record">${fantasyEsc(row.record)}</em>` : "";
   const playoffSay = fantasyPlayoffText(id, row.playoff);
   const playoff = playoffSay ? `<em class="league-playoff">${playoffSay}</em>` : "";
-  const season = `<span class="league-season">${record}${playoff}<em class="league-brief"></em></span>`;
-  const who = row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
+  const path = fantasyPaths[id] || {};
+  const byeSay = "You have the bye this week.";
+  const pathSay = path.byeLine || path.brief || "";
+  const playoffBye = !!(row.playoffBye || pathSay === byeSay);
+  const briefText = playoffBye && pathSay === byeSay ? "" : pathSay;
+  const brief = fantasyEsc(briefText);
+  const season = `<span class="league-season">${record}${playoff}<em class="league-brief">${brief}</em></span>`;
+  const who = playoffBye ? byeSay : row.bye ? "No matchup this week." : `vs ${row.opponent || "Opponent"}`;
   const scorePts = pts && opp ? `<em class="league-pts">${pts}–${opp}</em>` : "";
-  const score = row.bye ? "" : `${scorePts}<em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
+  const score = row.bye || playoffBye ? "" : `${scorePts}<em class="league-proj">proj ${proj}</em><em class="league-win">${fantasyEsc(win)}</em>`;
   return `<i class="league-match"><em class="league-who">${fantasyEsc(who)}</em>${score}${season}</i>`;
 }
 
@@ -338,7 +343,11 @@ function fantasyPathFill(leagueId) {
   document.querySelectorAll(`.fantasy-path[data-league="${leagueId}"]`).forEach((box) => fantasyPathApply(box, path));
   document.querySelectorAll(`button.fantasy-league[data-league="${leagueId}"]`).forEach((card) => {
     const brief = card.querySelector(".league-brief");
-    if (brief) brief.textContent = path.brief || "";
+    if (brief) {
+      const say = path.byeLine || path.brief || "";
+      const who = card.querySelector(".league-who");
+      brief.textContent = who && who.textContent === say ? "" : say;
+    }
     const stand = fantasyStand(path.brief || "");
     let tags = card.querySelector(".league-tags");
     if (stand && !tags) {
@@ -704,15 +713,31 @@ function fantasyLeaguePicker(board) {
   const check = document.createElement("button");
   check.type = "button";
   check.className = "fantasy-go";
-  check.textContent = fantasyState.checking ? "Checking your teams…" : (fantasyState.checks ? "Check again" : "Check my teams");
+  check.textContent = fantasyState.checking ? (fantasyState.checks ? "Updating…" : "Checking your teams…") : (fantasyState.checks ? "Update" : "Check my teams");
   check.disabled = !!fantasyState.checking;
   check.addEventListener("click", () => fantasyCheckAll(board));
   const actions = document.createElement("div");
   actions.className = "fantasy-actions";
   actions.append(check);
+  const wire = document.createElement("button");
+  wire.type = "button";
+  wire.className = "fantasy-go";
+  wire.textContent = fantasyState.wire && fantasyState.wire.busy && !fantasyState.wire.leagueId ? "Checking the wire…" : "Check the wire";
+  wire.disabled = !!(fantasyState.wire && fantasyState.wire.busy);
+  wire.addEventListener("click", () => fantasyWireRun(board, ""));
+  actions.append(wire);
   const seek = typeof fantasySeekMount === "function" ? fantasySeekMount() : null;
   if (seek) actions.append(seek);
+  if (fantasyState.checkedAt) {
+    const when = document.createElement("p");
+    when.className = "fantasy-updated";
+    const clock = new Date(fantasyState.checkedAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+    when.textContent = `Updated at ${clock} ET.`;
+    actions.append(when);
+  }
   box.append(actions);
+  const wireBox = fantasyWirePanel("");
+  if (wireBox) box.append(wireBox);
   if (fantasyState.checkError) {
     const note = document.createElement("p");
     note.className = "fantasy-note";
@@ -724,8 +749,7 @@ function fantasyLeaguePicker(board) {
     const moveTag = (tag) => tag && tag.id !== "miss" && tag.id !== "game" && tag.id !== "later";
     const need = rows.filter((row) => (row.tags || []).some(moveTag)).length;
     const missed = rows.filter((row) => (row.tags || []).some((tag) => tag.id === "miss")).length;
-    const nowLeagues = rows.filter((row) => (row.tags || []).some((tag) => tag.id === "now")).length;
-    const todayLeagues = rows.filter((row) => (row.tags || []).some((tag) => tag.id === "today")).length;
+    const changeLeagues = rows.filter((row) => (row.tags || []).some((tag) => tag.id === "change")).length;
     const games = [...new Set(rows.flatMap((row) => (row.tags || []).filter((tag) => tag.id === "game").map((tag) => tag.label)))];
     const later = [...new Set(rows.flatMap((row) => (row.tags || []).filter((tag) => tag.id === "later").map((tag) => tag.label)))];
     const moveLine = need === 1 ? "1 league still needs a move for later." : `${need} leagues still need a move for later.`;
@@ -746,8 +770,7 @@ function fantasyLeaguePicker(board) {
     } else {
       const say = document.createElement("p");
       say.className = "fantasy-lead";
-      if (nowLeagues) say.textContent = nowLeagues === 1 ? "One league has a start or sit due right now." : `${nowLeagues} leagues have a start or sit due right now.`;
-      else if (todayLeagues) say.textContent = todayLeagues === 1 ? "One league has a start or sit playing today." : `${todayLeagues} leagues have a start or sit playing today.`;
+      if (changeLeagues) say.textContent = changeLeagues === 1 ? "One league needs a change." : `${changeLeagues} leagues need a change.`;
       else if (games.length) say.textContent = `You have players in ${games.join(" and ")}. ${moveLine}`;
       else if (later.length) say.textContent = `You have players playing today. ${moveLine}`;
       else if (need) say.textContent = `Nothing kicks off today. ${need} ${need === 1 ? "league still needs" : "leagues still need"} a move.`;
@@ -828,6 +851,94 @@ function fantasyLeaguePicker(board) {
   board.append(box);
 }
 
+function fantasyWireLast(name) {
+  const bits = String(name || "").trim().split(/\s+/);
+  return bits[bits.length - 1] || name;
+}
+
+function fantasyDropSay(drops) {
+  const list = drops || [];
+  const last = (name) => fantasyWireLast(name);
+  const names = list.map((row) => row.name);
+  const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+  const proj = list.map((row) => `${last(row.name)} projects ${Number(row.pts).toFixed(1)}`).join(". ");
+  const over = list.length === 1 ? "one player over" : `${list.length} players over`;
+  return `Drop ${who}. ${proj}. You're ${over} the roster limit, so no moves until then.`;
+}
+
+function fantasyWireLine(move) {
+  const add = move.add || {};
+  const drop = move.drop;
+  const addPts = Number(add.pts).toFixed(1);
+  if (!drop) return `Pick up ${add.name}. You have an open roster spot. ${fantasyWireLast(add.name)} projects ${addPts} this week.`;
+  return `Pick up ${add.name}. Drop ${drop.name}. ${fantasyWireLast(add.name)} projects ${addPts}. ${fantasyWireLast(drop.name)} projects ${Number(drop.pts).toFixed(1)}.`;
+}
+
+function fantasyWirePanel(leagueId) {
+  const wire = fantasyState.wire;
+  if (!wire) return null;
+  if (leagueId && wire.leagueId && wire.leagueId !== leagueId) return null;
+  if (!leagueId && wire.leagueId) return null;
+  const box = document.createElement("div");
+  box.className = "fantasy-wire";
+  const bar = document.createElement("div");
+  bar.className = "fantasy-wire-bar";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "fantasy-wire-x";
+  close.textContent = "Close";
+  close.addEventListener("click", () => {
+    if (fantasyState.wire) fantasyState.wire.stamp = 0;
+    fantasyState.wire = null;
+    const live = fantasyBoard();
+    if (live) paintFantasy(live);
+  });
+  bar.append(close);
+  box.append(bar);
+  if (wire.busy) {
+    box.append(Object.assign(document.createElement("p"), { textContent: "Checking the waiver wire." }));
+    return box;
+  }
+  if (wire.error) {
+    box.append(Object.assign(document.createElement("p"), { textContent: wire.error }));
+    return box;
+  }
+  const rows = (wire.rows || []).filter((row) => !leagueId || row.league_id === leagueId);
+  if (!rows.length) return null;
+  rows.forEach((row) => {
+    const head = document.createElement("p");
+    head.className = "fantasy-wire-league";
+    head.textContent = row.dynasty ? `${row.name} · Dynasty` : (row.name || "League");
+    box.append(head);
+    if ((row.drops || []).length) box.append(Object.assign(document.createElement("p"), { textContent: fantasyDropSay(row.drops) }));
+    if (row.error) {
+      box.append(Object.assign(document.createElement("p"), { textContent: row.error }));
+      return;
+    }
+    const say = (row.moves || []).length ? "" : (row.dynasty ? "The young players stay. Nobody on the wire is worth a drop." : "Nobody on the wire beats a player you would drop.");
+    if (say) box.append(Object.assign(document.createElement("p"), { textContent: say }));
+    (row.moves || []).forEach((move) => box.append(Object.assign(document.createElement("p"), { textContent: fantasyWireLine(move) })));
+  });
+  return box;
+}
+
+async function fantasyWireRun(board, leagueId) {
+  if (!fantasyState.user || (fantasyState.wire && fantasyState.wire.busy)) return;
+  const stamp = Date.now();
+  fantasyState.wire = { busy: true, stamp, leagueId: leagueId || "", error: "", rows: [] };
+  paintFantasy(board);
+  try {
+    const data = await fantasyPost("/api/fantasy/wire", { user: fantasyState.user, leagueId: leagueId || "" }, AbortSignal.timeout(45000));
+    if (!fantasyState.wire || fantasyState.wire.stamp !== stamp) return;
+    fantasyState.wire = { busy: false, stamp, leagueId: leagueId || "", error: "", rows: data.leagues || [] };
+  } catch (error) {
+    if (!fantasyState.wire || fantasyState.wire.stamp !== stamp) return;
+    fantasyState.wire = { busy: false, stamp, leagueId: leagueId || "", error: (error && error.message) || "The wire did not load.", rows: [] };
+  }
+  const live = fantasyBoard();
+  if (live) paintFantasy(live);
+}
+
 async function fantasyCheckAll(board) {
   if (fantasyState.checking || !fantasyState.user) return;
   const refresh = !!fantasyState.checks;
@@ -839,6 +950,7 @@ async function fantasyCheckAll(board) {
     const checks = {};
     (data.leagues || []).forEach((row) => { checks[row.league_id] = row; });
     fantasyState.checks = checks;
+    fantasyState.checkedAt = Date.now();
   } catch (error) {
     fantasyState.checkError = String((error && error.message) || error);
   } finally {
@@ -1112,16 +1224,7 @@ function fantasyLineup(board, result) {
     ${result.received ? `<p class="fantasy-received">${fantasyEsc(fantasyReceived(result.received))}</p>` : ""}
   `;
   const switchLeague = meta.querySelector(".fantasy-league-switch");
-  if (switchLeague) {
-    switchLeague.addEventListener("click", () => {
-      fantasyState.leagueId = "";
-      fantasyState.result = null;
-      fantasyState.openId = "";
-      fantasyState.pickupSlot = "";
-      fantasyState.showVegas = false;
-      paintFantasy(board);
-    });
-  }
+  if (switchLeague) switchLeague.addEventListener("click", () => { fantasyBack(); });
   const reload = meta.querySelector(".fantasy-reload");
   if (reload) {
     reload.addEventListener("click", () => {
@@ -1140,14 +1243,29 @@ function fantasyLineup(board, result) {
       fantasySleeperOpen(leagueId);
     });
     acts.append(sleeper);
+    const wire = document.createElement("button");
+    wire.type = "button";
+    wire.className = "fantasy-back";
+    wire.textContent = fantasyState.wire && fantasyState.wire.busy && fantasyState.wire.leagueId === leagueId ? "Checking the wire…" : "Check the wire";
+    wire.disabled = !!(fantasyState.wire && fantasyState.wire.busy);
+    wire.addEventListener("click", () => fantasyWireRun(board, leagueId));
+    acts.append(wire);
   }
   if (result.league && result.league.league_id) wrap.append(fantasyPathBox(result.league.league_id));
   wrap.append(meta);
+  if ((result.drops || []).length) {
+    const drops = document.createElement("div");
+    drops.className = "fantasy-drops";
+    drops.append(Object.assign(document.createElement("p"), { textContent: fantasyDropSay(result.drops) }));
+    wrap.append(drops);
+  }
+  const wireBox = fantasyWirePanel(leagueId);
+  if (wireBox) wrap.append(wireBox);
 
   if ((result.swaps || []).length) {
     const swaps = document.createElement("div");
     swaps.className = "fantasy-swaps";
-    swaps.innerHTML = `<h3>Swaps</h3>${result.swaps.map((row) => `<p><b>Start ${fantasyEsc(row.in.name)}</b> over ${fantasyEsc(row.out.name)} <em>+${fantasyEsc(fantasyPts(row.gain))} pts</em></p>`).join("")}`;
+    swaps.innerHTML = `<h3>Swaps</h3>${result.swaps.map((row) => row.out ? `<p><b>Start ${fantasyEsc(row.in.name)}</b> over ${fantasyEsc(row.out.name)} <em>+${fantasyEsc(fantasyPts(row.gain))} pts</em></p>` : `<p><b>Start ${fantasyEsc(row.in.name)}</b> at ${fantasyEsc(row.slot)}.</p>`).join("")}`;
     wrap.append(swaps);
   }
 
@@ -1329,17 +1447,60 @@ function paintFantasy(keep, opts) {
   fantasyConnect(board);
 }
 
+function fantasyCheckFromRoster(leagueId, result) {
+  const starts = (result.sit || []).filter((row) => row && row.id && row.shouldStart === true);
+  const sits = (result.start || []).filter((row) => row && row.id && !row.empty && row.shouldStart === false && !(row.locked || row.gameLocked));
+  const tags = [];
+  if (starts.length || sits.length) tags.push({ id: "change", label: "Change" });
+  const pickups = (result.pickups || []).length;
+  if (pickups) tags.push({ id: "pickup", label: pickups > 1 ? `Pickup ${pickups}` : "Pickup" });
+  return { league_id: leagueId, name: (result.league && result.league.name) || "", ok: !tags.length, tags };
+}
+
+async function fantasyRefreshLeague(leagueId) {
+  if (!leagueId || !fantasyState.user) return;
+  const user = fantasyState.user;
+  try {
+    const [checked, scored] = await Promise.all([
+      fantasyPost("/api/fantasy/league-check", { user, leagueId, refresh: true }, AbortSignal.timeout(20000)),
+      fantasyPost("/api/fantasy/matchups", { user, fresh: true, leagueId }, AbortSignal.timeout(20000)),
+    ]);
+    if (fantasyState.user !== user) return;
+    const row = (checked.leagues || []).find((item) => item && item.league_id === leagueId);
+    if (row) {
+      fantasyState.checks = fantasyState.checks || {};
+      fantasyState.checks[leagueId] = row;
+    }
+    const game = (scored.leagues || []).find((item) => item && item.league_id === leagueId);
+    if (game) {
+      fantasyState.matchups = fantasyState.matchups || {};
+      fantasyState.matchups[leagueId] = game;
+    }
+  } catch (error) {}
+  if (fantasyState.user !== user || fantasyState.result) return;
+  const live = fantasyBoard();
+  if (live) paintFantasy(live);
+}
+
 function fantasyBack() {
   const board = fantasyBoard();
   if (!board || !board.isConnected) return false;
   // From a loaded lineup, go back to league pick — do not leave Fantasy.
   if (fantasyState.result || fantasyState.leagueId) {
+    const leagueId = fantasyState.leagueId;
+    const seen = fantasyState.result;
     fantasyState.leagueId = "";
     fantasyState.result = null;
     fantasyState.openId = "";
     fantasyState.pickupSlot = "";
     fantasyState.showVegas = false;
+    if (leagueId && seen && !seen.error) {
+      fantasyState.checks = fantasyState.checks || {};
+      fantasyState.checks[leagueId] = fantasyCheckFromRoster(leagueId, seen);
+    } else if (leagueId && fantasyState.checks) delete fantasyState.checks[leagueId];
+    if (leagueId && fantasyState.matchups) delete fantasyState.matchups[leagueId];
     paintFantasy(board);
+    if (leagueId) fantasyRefreshLeague(leagueId);
     return true;
   }
   return false;

@@ -601,18 +601,8 @@ function recParlayRockSend() {
   });
 }
 
-function recParlayRock(list) {
-  if ((typeof usesBook === "function" ? !usesBook("hardrock") : window.memberBook !== "hardrock") || !list) return;
-  [...list.children].forEach((card) => recParlayRockCards.add(card));
-  list.querySelectorAll(".rec-parlay-legs li").forEach((item) => {
-    const parts = String(item.dataset.rock || "").split("|");
-    const match = parts[0] || "", label = parts[1] || "", market = parts.slice(2).join("|");
-    const card = item.closest(".rec-parlay-card");
-    const sport = (card && card.dataset.sport) || (/spread|touchdown|yards|reception/i.test(label) ? "NFL" : "");
-    recParlayRockBatch.push({ match, label, market, player: item.dataset.player || "", sport });
-  });
-  clearTimeout(recParlayRockTimer);
-  recParlayRockTimer = setTimeout(recParlayRockSend, 40);
+function recParlayRock() {
+  return;
 }
 
 function recParlayPaint(board, box) {

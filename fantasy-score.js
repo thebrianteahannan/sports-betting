@@ -281,62 +281,38 @@ function rankOf(row) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function flexFit(bench, starter) {
-  const have = (starter.fantasy || []).map((p) => String(p).toUpperCase());
-  return (bench.fantasy || []).some((pos) => {
-    const want = String(pos).toUpperCase();
-    if (have.includes(want)) return true;
-    const flex = ["RB", "WR", "TE"];
-    return flex.includes(want) && have.some((p) => flex.includes(p));
-  });
-}
-
 function suggestSwaps(optimalStart, currentIds, players) {
-  const byId = new Map((players || []).map((row) => [row.id, row]));
+  const byId = new Map((players || []).map((row) => [String(row.id), row]));
   const optimalIds = new Set((optimalStart || []).filter((row) => row && row.id && !row.empty).map((row) => String(row.id)));
-  const current = (currentIds || []).map(String).filter((id) => byId.has(id));
-  const onBench = (players || []).filter((row) => !current.includes(String(row.id)) && optimalIds.has(String(row.id)) && !row.ir && !row.out && !row.bye && !row.gameLocked);
-  // Locked starters stay put — never suggest sitting them.
-  const shouldSit = current
-    .filter((id) => !optimalIds.has(id))
-    .map((id) => byId.get(id))
-    .filter((row) => row && !row.gameLocked && !row.ir && !row.bye);
-  // Build all legal pairs, then pick the matching with the best total gain.
-  // Stops "Smith over Moore" + "Washington over Mayer" when Moore is better than Washington.
-  const pairs = [];
-  onBench.forEach((bench) => {
-    shouldSit.forEach((victim) => {
-      if (!flexFit(bench, victim)) return;
-      const gain = +(rankOf(bench) - rankOf(victim)).toFixed(1);
-      if (gain < 0.4) return;
-      // Never sit someone who ranks above the player coming in.
-      if (rankOf(victim) >= rankOf(bench)) return;
-      pairs.push({ bench, victim, gain });
-    });
-  });
-  pairs.sort((a, b) => b.gain - a.gain || a.victim.name.localeCompare(b.victim.name));
-  const usedIn = new Set();
-  const usedOut = new Set();
+  const currentSet = new Set((currentIds || []).filter((id) => id && id !== "0").map(String));
   const swaps = [];
-  pairs.forEach((pair) => {
-    if (usedIn.has(pair.bench.id) || usedOut.has(pair.victim.id)) return;
-    // If this victim still ranks above any other unused incoming, skip — sit the weaker starter instead.
-    const strongerThanOtherIns = onBench.some((other) => (
-      !usedIn.has(other.id)
-      && other.id !== pair.bench.id
-      && rankOf(pair.victim) >= rankOf(other)
-      && flexFit(other, pair.victim)
-    ));
-    if (strongerThanOtherIns) return;
-    usedIn.add(pair.bench.id);
-    usedOut.add(pair.victim.id);
+  (optimalStart || []).forEach((spot, i) => {
+    if (!spot || spot.empty || !spot.id) return;
+    const currentId = String((currentIds || [])[i] || "");
+    if (currentId === String(spot.id)) return;
+    const incoming = byId.get(String(spot.id)) || spot;
+    if (incoming.ir || incoming.out || incoming.bye || incoming.gameLocked) return;
+    const open = !currentId || currentId === "0" || !byId.has(currentId);
+    const victim = open ? null : byId.get(currentId);
+    if (victim && (victim.gameLocked || victim.ir || victim.bye)) return;
+    if (victim && optimalIds.has(String(victim.id)) && currentSet.has(String(incoming.id))) return;
+    const slot = String(spot.slot || incoming.pos || "").toUpperCase();
+    const coming = { id: incoming.id, name: incoming.name, pos: incoming.pos, score: rankOf(incoming) };
+    if (!victim) {
+      swaps.push({ in: coming, out: null, slot, gain: rankOf(incoming), text: `Start ${incoming.name} at ${slot}.` });
+      return;
+    }
+    const gain = +(rankOf(incoming) - rankOf(victim)).toFixed(1);
+    if (gain < 0.4 || rankOf(victim) >= rankOf(incoming)) return;
     swaps.push({
-      in: { id: pair.bench.id, name: pair.bench.name, pos: pair.bench.pos, score: rankOf(pair.bench) },
-      out: { id: pair.victim.id, name: pair.victim.name, pos: pair.victim.pos, score: rankOf(pair.victim) },
-      gain: pair.gain,
-      text: `Start ${pair.bench.name} over ${pair.victim.name} (+${pair.gain} pts)`,
+      in: coming,
+      out: { id: victim.id, name: victim.name, pos: victim.pos, score: rankOf(victim) },
+      slot,
+      gain,
+      text: `Start ${incoming.name} over ${victim.name} (+${gain} pts)`,
     });
   });
+  swaps.sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.gain - a.gain);
   return swaps.slice(0, 5);
 }
 

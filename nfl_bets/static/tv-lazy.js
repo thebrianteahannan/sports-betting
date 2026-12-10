@@ -106,7 +106,7 @@ function tvLazyCard(pick) {
   const acts = guest
     ? `<button type="button" class="tv-tick-open" data-lazy-join>Start free for 7 days</button><button type="button" class="tv-tick-more" data-lazy-login>Sign in</button>`
     : `<button type="button" class="tv-tick-open" data-lazy-open>Open the game &#8250;</button><button type="button" class="tv-tick-open tv-tick-add" data-lazy-add>+ Add to my bets</button>`;
-  return `<div class="tv-tick-card"><p class="gate-sample-head">${tvLazy.span === "week" ? "This week's" : "Tonight's"} lazy pick${pick.fav ? " · one of your teams" : ""}</p><p class="gate-sample-bet">${esc(pick.label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p><p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 wins $${win}.</p>${acts}</div>`;
+  return `<div class="tv-tick-card"><p class="gate-sample-head">${tvLazy.span === "week" ? "This week's" : "Tonight's"} lazy pick${pick.fav ? " · one of your teams" : ""}</p><p class="gate-sample-bet">${esc(pick.label)} <b>${esc(price)}</b></p><p class="gate-sample-game">${esc([pick.match, when].filter(Boolean).join(" · "))}</p><p class="gate-sample-why">${esc(pick.how || "")}</p><p class="gate-sample-pay">$5 profits $${win}.</p>${acts}</div>`;
 }
 
 async function tvLazyRoll(die) {

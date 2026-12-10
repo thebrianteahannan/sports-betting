@@ -1,8 +1,8 @@
 /** Juice-free price from the free nine-book feed. No key means the desk stays on FanDuel. */
 
 const BOOKS = ["fanduel", "draftkings", "betmgm", "caesars", "espnbet", "bovada", "unibet", "pointsbet", "williamhill"];
-const ASK = BOOKS.concat(["hardrockbet"]);
-const SHOW = ["draftkings", "betmgm", "espnbet", "hardrockbet"];
+const ASK = BOOKS;
+const SHOW = ["draftkings", "betmgm", "espnbet"];
 const OUTSIDE = BOOKS.filter((book) => book !== "fanduel");
 const LEDGER = "bets/market-fair/ledger";
 const DAY_CAP = 80;

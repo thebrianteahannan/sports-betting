@@ -39,10 +39,21 @@ function newsWhen(iso) {
   return `${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET`;
 }
 
+function newsRole(item) {
+  if (item && item.job) return item.job;
+  const title = String(item && item.title || "");
+  const hit = title.match(/\b(QB|RB|FB|WR|TE|CB|DB|LB|DL|DT|DE|OL|OT|OG|FS|SS|NT|EDGE|PG|SG|SF|PF|K|P)\b/);
+  const word = hit && { QB: "quarterback", RB: "running back", FB: "fullback", WR: "receiver", TE: "tight end", CB: "corner", DB: "defensive back", LB: "linebacker", DL: "defensive lineman", DT: "defensive tackle", DE: "defensive end", OL: "offensive lineman", OT: "tackle", OG: "guard", FS: "safety", SS: "safety", NT: "nose tackle", EDGE: "edge", PG: "point guard", SG: "shooting guard", SF: "forward", PF: "forward", K: "kicker", P: "punter" }[hit[1]];
+  if (!word) return "";
+  const club = (item && item.nick) || String((item && item.team) || "").split(/\s+/).pop() || "";
+  return [club, word].filter(Boolean).join(" ");
+}
+
 function newsLine(item) {
   const verb = newsVerb(item && item.status);
-  const job = item && item.job ? `, ${item.job},` : "";
-  if (/\bthis (?:season|year)\b/i.test((item && item.title) || "")) return `${item.player} is expected back this season, not this week`;
+  const role = newsRole(item);
+  const job = role ? `, ${role},` : "";
+  if (/\bthis (?:season|year)\b/i.test((item && item.title) || "")) return `${item.player}${job} is expected back this season, not this week`;
   if (!verb) return (item && item.title) || "";
   return `${item.player}${job} ${verb}`;
 }

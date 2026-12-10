@@ -431,10 +431,44 @@ function story(row, book, people, also) {
   });
   return { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line: (hit && hit.line) || "", bets: (hit && hit.bets) || [], props, old: moved > 0 };
 }
+function beatNickVerb(row) {
+  const nick = String(row && row.nick || "");
+  const title = String(row && row.title || "");
+  if (!/^(rams|bears|jets|bills)$/i.test(nick)) return false;
+  if (new RegExp(`\\bthe ${nick}\\b`, "i").test(title)) return false;
+  return new RegExp(`\\b[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)+\\s+${nick}\\s+[A-Z][a-z]+\\b`).test(title);
+}
+function beatWorth(row) {
+  const player = String(row && row.player || "").trim();
+  const title = String(row && row.title || "");
+  if (beatNickVerb(row)) return false;
+  if (/^(there|what|this|that|here|they|them|then|when|where|how|why|his|her|their|your|about|after|before|today|tonight|tomorrow)$/i.test(player)) return false;
+  const column = /\b(can tell us|looking ahead|looking back)\b/i.test(title);
+  const avail = /\b(ruled out|will not play|won't play|questionable|doubtful|inactive|injur(?:y|ed)|scratched|limited|will play|expected to play|is out|remains out|on ir|waived|waivers|snap count|pitch count)\b/i.test(title);
+  if (column && !avail) return false;
+  return beatThisWeek(row);
+}
+function beatSide(match, name) {
+  const want = String(name || "").toLowerCase();
+  if (!want) return "";
+  return String(match || "").split(/\s+@\s+/).find((side) => {
+    const got = side.toLowerCase();
+    return got.includes(want) || got.split(/\s+/).pop() === want;
+  }) || "";
+}
+function beatThisWeek(row) {
+  const title = String(row && row.title || "");
+  const hit = title.match(/\b(?:against|vs\.?|versus|@)\s+(?:the\s+)?([A-Za-z0-9]+)/i);
+  if (!hit) return true;
+  const foeSide = beatSide(row.match, hit[1]);
+  if (!foeSide) return false;
+  const filed = beatSide(row.match, row.nick) || beatSide(row.match, String(row.team || "").split(/\s+/).pop());
+  return !filed || filed !== foeSide;
+}
 async function build(stored) {
   let books = [];
   try { const priceLog = require("./price-log"); await priceLog.prime(); books = priceLog.logged(); } catch (error) { books = []; }
-  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !/\b(package|ranking)\b/i.test(String(row.player || "")) && !/\b(shows out|singled out)\b/i.test(row.title || "") && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")) && !(row.status === "returning" && /\bget(?:ting)? back on track\b/i.test(row.title || "") && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(row.title || "")));
+  const breaks = (await readBreaks(stored)).filter((row) => row && row.player && row.status && row.match && row.published && !/^(?:nfc|afc)\s+(?:east|west|north|south)$/i.test(String(row.player).trim()) && !/\b(package|ranking)\b/i.test(String(row.player || "")) && !/\b(shows out|singled out)\b/i.test(row.title || "") && !(row.status === "out" && /\bmaps?\s+out\b/i.test(row.title || "")) && !(row.status === "returning" && /\bget(?:ting)? back on track\b/i.test(row.title || "") && !/\b(will play|expected to play|cleared to play|will return|activated|is active)\b/i.test(row.title || "")) && beatWorth(row));
   const who = (() => { try { return require("./who-api"); } catch (error) { return {}; } })();
   const roster = new Map();
   const teams = [];

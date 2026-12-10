@@ -1327,150 +1327,6 @@ function startRecRecord() {
   return [box];
 }
 
-function arbImplied(odds) {
-  const n = Number(String(odds == null ? "" : odds).replace("+", ""));
-  if (!Number.isFinite(n) || !n) return null;
-  return n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100);
-}
-
-function arbMoney(odds) {
-  const n = Number(odds);
-  if (!Number.isFinite(n) || !n) return "";
-  return n > 0 ? `+${n}` : String(n);
-}
-
-function arbPay(odds) {
-  const n = Number(String(odds == null ? "" : odds).replace(/^\+/, ""));
-  if (!Number.isFinite(n) || !n) return null;
-  return Math.round((n < 0 ? 10000 / Math.abs(n) : n) * 100) / 100;
-}
-
-function arbSaveSay(name, odds, fanduel) {
-  const extra = arbPay(odds), base = arbPay(fanduel);
-  if (extra == null || base == null || extra <= base + 0.004) return "";
-  const gap = Math.round((extra - base) * 100) / 100;
-  const money = Math.abs(gap - Math.round(gap)) < 0.005 ? String(Math.round(gap)) : gap.toFixed(2);
-  return `${name} pays $${money} more on $100.`;
-}
-
-const ARB_BOOKS = [["hardrockbet", "Hard Rock", "hardrock"], ["draftkings", "DraftKings", "draftkings"], ["betmgm", "BetMGM", "betmgm"], ["espnbet", "theScore", "thescore"]];
-let arbBook = "";
-
-function arbBookNow() {
-  const ids = ARB_BOOKS.map((row) => row[0]);
-  if (ids.includes(arbBook)) return arbBook;
-  return ids[0];
-}
-
-function arbBetter(pick) {
-  const mine = arbImplied(pick && pick.odds);
-  const books = pick && pick.books;
-  if (!(mine > 0) || !books) return [];
-  return ARB_BOOKS.map(([id, name]) => {
-    const theirs = arbImplied(books[id]);
-    if (!(theirs > 0)) return null;
-    const points = Math.round((mine - theirs) * 1000) / 10;
-    if (points < 0.5 || points > 12) return null;
-    return { id, name, odds: books[id], points };
-  }).filter(Boolean).sort((a, b) => b.points - a.points);
-}
-
-function arbBookRows(picks, id) {
-  return (picks || []).map((pick) => {
-    const book = arbBetter(pick).find((row) => row.id === id);
-    return book ? { pick, book } : null;
-  }).filter(Boolean).sort((a, b) => b.book.points - a.book.points);
-}
-
-function startArbHits(picks) {
-  return (picks || []).map((pick) => {
-    const better = arbBetter(pick);
-    return better.length ? { pick, better } : null;
-  }).filter(Boolean).sort((a, b) => b.better[0].points - a.better[0].points);
-}
-
-function arbChecked(picks) {
-  const times = (picks || []).map((pick) => Number(pick && pick.booksAt)).filter((n) => n > 0);
-  if (!times.length) return "";
-  const at = Math.min(...times);
-  const day = new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const clock = new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
-  if (day === today) return `${clock} ET`;
-  const when = new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" });
-  return `${when}, ${clock} ET`;
-}
-
-function arbRefresh(button) {
-  if (arbRefresh.busy) return;
-  arbRefresh.busy = true;
-  button.disabled = true;
-  button.textContent = "Checking prices.";
-  fetch("/api/book-check", { method: "POST", credentials: "same-origin" }).then((res) => {
-    if (!res.ok) throw new Error("check");
-    if (typeof homeRecs !== "undefined" && homeRecs) homeRecs.at = 0;
-    if (typeof homeRecsLoad === "function") homeRecsLoad(typeof startNeedsWeek === "function" && startNeedsWeek() ? "week" : "auto");
-  }).catch(() => {
-    if (button.isConnected) { button.disabled = false; button.textContent = "Check prices"; }
-  }).finally(() => { arbRefresh.busy = false; });
-}
-
-function arbCheckRow(picks) {
-  const row = document.createElement("p");
-  row.className = "desk-games-note arb-check";
-  const at = arbChecked(picks);
-  if (at) row.append(Object.assign(document.createElement("span"), { textContent: `Checked at ${at}.` }));
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "desk-games-link";
-  button.textContent = arbRefresh.busy ? "Checking prices." : "Check prices";
-  button.disabled = !!arbRefresh.busy;
-  button.addEventListener("click", () => arbRefresh(button));
-  row.append(button);
-  return row;
-}
-
-function startArbPage(board, picks) {
-  const box = document.createElement("div");
-  box.className = "find-start-recs";
-  const note = (text) => box.append(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: text }));
-  if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length) || (typeof tagStackPayReady === "function" && !tagStackPayReady())) return [startBigLoad()];
-  const hits = startArbHits(picks);
-  if (typeof bonusHedgeCard === "function") box.append(bonusHedgeCard());
-  box.append(arbCheckRow(picks));
-  if (!((homeRecs && homeRecs.picks) || []).some((pick) => pick && pick.books)) { note("The other books are still loading."); return [box]; }
-  if (!hits.length) { note("No other book has a better price on these."); return [box]; }
-  arbBook = arbBookNow();
-  const tabs = document.createElement("div");
-  tabs.className = "desk-games-tabs arb-books";
-  ARB_BOOKS.forEach(([id, name]) => {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.className = `desk-games-tab${id === arbBook ? " on" : ""}`;
-    tab.setAttribute("aria-pressed", String(id === arbBook));
-    const n = arbBookRows(picks, id).length;
-    tab.innerHTML = `${esc(name)} <i class="desk-tab-n">${n}</i>`;
-    tab.addEventListener("click", () => { if (arbBook === id) return; arbBook = id; startPaint(1); });
-    tabs.append(tab);
-  });
-  box.append(tabs);
-  const rows = arbBookRows(picks, arbBook);
-  const bookName = (ARB_BOOKS.find((row) => row[0] === arbBook) || [])[1] || "This book";
-  if (!rows.length) { note(`${bookName} has no better price on these.`); return [box]; }
-  rows.forEach(({ pick, book, also }) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "desk-game desk-arb";
-    const title = typeof homeRecTitle === "function" ? homeRecTitle(pick) : (pick.label || "");
-    const save = arbSaveSay(book.name, book.odds, pick.odds);
-    const more = (also || []).map((row) => arbSaveSay(row.name, row.odds, pick.odds).replace(/\.$/, "")).filter(Boolean).map((line) => `${line} too.`).join(" ");
-    card.innerHTML = `<span class="desk-rec-name">${esc(title)}</span><span class="desk-rec-pay"><i class="px">${esc(book.name)} ${esc(arbMoney(book.odds))}</i><i class="pct">FanDuel ${esc(arbMoney(pick.odds))}</i></span><span class="desk-rec-read">${esc(save || `${book.name} is ${book.points.toFixed(1)} points better.`)}${more ? ` ${esc(more)}` : ""} ${esc(pick.match || "")}</span>`;
-    card.addEventListener("click", () => { if (typeof startCard === "function") startCard(board, pick, card); });
-    box.append(card);
-  });
-  return [box];
-}
-
 let startSpanLanded = "";
 
 function startLandSpan() {
@@ -1536,7 +1392,7 @@ function startPaint(again) {
     if (typeof quickAddPendingOpen === "function") quickAddPendingOpen();
     return;
   }
-  if (startTab === "shared" || startTab === "games" || startTab === "stats" || startTab === "golden" || startTab === "stacks" || startTab === "slate") startTab = "rec";
+  if (startTab === "shared" || startTab === "games" || startTab === "stats" || startTab === "golden" || startTab === "stacks" || startTab === "slate" || startTab === "arb") startTab = "rec";
   const recordAdmin = !!(window.memberAdmin || (window.state && window.state.admin));
   if (!history && startTab === "record" && !recordAdmin) startTab = "rec";
   if (history && startHistTab !== "stats" && startHistTab !== "golden" && startHistTab !== "close") startHistTab = "stats";
@@ -1558,7 +1414,6 @@ function startPaint(again) {
     : [
       ["rec", "Players", typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function" ? picks.filter((pick) => recStyleBand(pick) >= recHitFloor).length : (typeof recDialCountOf === "function" ? recDialCountOf(picks).all : picks.length)],
       ["parlays", "Parlays", tabNow === "parlays" && typeof recParlayCount === "function" ? recParlayCount(board) : null],
-      ["arb", "Arbitrage", startArbHits(all).length],
     ];
   tabList.forEach(([id, label, count]) => {
     const tab = document.createElement("button");
@@ -1625,10 +1480,8 @@ function startPaint(again) {
   const dial = picks.length && (tabNow === "rec" || tabNow === "parlays") && typeof recDialBar === "function" ? recDialBar(startDialCommit) : null;
   const body = tabNow === "rec"
     ? [...(lineNote ? [lineNote] : []), ...(dial ? [dial] : []), ...recs]
-      : tabNow === "parlays"
+        : tabNow === "parlays"
       ? [...(lineNote ? [lineNote] : []), ...(dial ? [dial] : []), ...(typeof recParlayBody === "function" ? recParlayBody(board) : [])]
-        : tabNow === "arb"
-          ? startArbPage(board, all)
         : tabNow === "stats"
         ? startRecStats()
         : tabNow === "close"
@@ -1672,7 +1525,7 @@ function startPaint(again) {
   if (typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
   if (tabNow === "rec" && typeof priceMoveMark === "function") priceMoveMark();
   const waiting = (typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) || !homeRecs || homeRecs.loading;
-  const shown = tabNow === "moves" || tabNow === "record" || tabNow === "news" || box.querySelector("button.desk-rec, button.desk-arb, .rec-parlay-card, .rec-strategy, .find-start-td-page");
+  const shown = tabNow === "moves" || tabNow === "record" || tabNow === "news" || box.querySelector("button.desk-rec, .rec-parlay-card, .rec-strategy, .find-start-td-page");
   if (!history && !Array.isArray(window.beatNews) && typeof newsLoad === "function") newsLoad().then(() => { if (box.isConnected && startTab !== "news") startPaint((again || 0) + 1); });
   if (waiting && shown && typeof startWeekLoad === "function" && typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) startWeekLoad(() => { if (box.isConnected) startPaint((again || 0) + 1); });
   else if (waiting && !shown && (again || 0) < 20) setTimeout(() => { if (box.isConnected) startPaint((again || 0) + 1); }, 600);

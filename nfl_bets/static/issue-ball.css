@@ -1,0 +1,107 @@
+#issue-ball {
+  position: fixed;
+  right: 0.7rem;
+  bottom: calc(0.7rem + (2.7rem + 0.5rem) * 2);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 196, 92, 0.8);
+  border-radius: 8px;
+  background: rgba(22, 16, 6, 0.92);
+  box-shadow: 0 0 14px rgba(255, 186, 64, 0.35);
+  color: #ffc45a;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+#issue-ball svg { display: block; }
+#issue-ball:is(:hover, :focus-visible) {
+  background: #ffc45a;
+  color: #1a1204;
+  animation: issue-glow 1.4s ease-in-out infinite;
+}
+#issue-ball:is(:hover, :focus-visible)::before {
+  content: "Feedback";
+  position: absolute;
+  right: calc(100% + 0.5rem);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(255, 196, 92, 0.85);
+  border-radius: 8px;
+  background: rgba(22, 16, 6, 0.95);
+  box-shadow: 0 0 14px rgba(255, 186, 64, 0.35);
+  color: #f4f7fb;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+@keyframes issue-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 186, 64, 0.28), 0 0 18px rgba(255, 160, 40, 0.12); }
+  50% { box-shadow: 0 0 16px rgba(255, 196, 92, 0.7), 0 0 32px rgba(255, 170, 40, 0.32); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #issue-ball:is(:hover, :focus-visible) { animation: none; box-shadow: 0 0 16px rgba(255, 196, 92, 0.55); }
+}
+#issue-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.72);
+}
+#issue-card {
+  display: grid;
+  gap: 0.7rem;
+  width: min(28rem, 100%);
+  margin: 0;
+  padding: 1rem 1rem 0.9rem;
+  border: 1px solid rgba(255, 196, 92, 0.55);
+  border-radius: 14px;
+  background: #07131a;
+  box-shadow: 0 0 22px rgba(255, 186, 64, 0.18);
+  color: #f4f7fb;
+  font-family: "Outfit", sans-serif;
+}
+#issue-card b { font-family: "Oswald", sans-serif; font-size: 1.35rem; font-weight: 500; letter-spacing: 0.02em; }
+#issue-card select,
+#issue-card textarea {
+  width: 100%;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: #041018;
+  color: #f4f7fb;
+  font-family: "Outfit", sans-serif;
+  font-size: 16px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#issue-card select { min-height: 2.6rem; padding: 0.4rem 0.7rem; }
+#issue-card textarea { min-height: 6.5rem; padding: 0.65rem 0.7rem; resize: vertical; }
+#issue-card .issue-acts { display: flex; gap: 0.5rem; }
+#issue-card .issue-acts button { margin: 0; }
+#issue-card .issue-say { margin: 0; color: #3dff6e; font-weight: 700; }
+#admin-issues .issue-prompt {
+  white-space: pre-wrap;
+  margin: 0.4rem 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #d8ffe4;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#admin-issues .issue-acts { margin: 0.2rem 0 0.6rem; }
+#admin-issues .issue-acts button { margin: 0; }

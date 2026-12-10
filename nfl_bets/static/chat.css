@@ -2,6 +2,7 @@
 #chat-go[hidden] { display: none; }
 #who > #chat-go { position: absolute; right: 0; bottom: calc(100% + 0.5rem); }
 #chat-go:hover, #chat-go.on { background: #3dff6e; color: #04140c; }
+#chat-go:is(:hover, :focus-visible)::before { content: "Chats"; position: absolute; right: calc(100% + 0.5rem); top: 50%; transform: translateY(-50%); padding: 0.35rem 0.7rem; border: 1px solid rgba(61, 255, 110, 0.85); border-radius: 8px; background: rgba(4, 16, 12, 0.95); box-shadow: 0 0 14px rgba(61, 255, 110, 0.35); color: #f4f7fb; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; pointer-events: auto; }
 #who { overflow: visible; }
 #chat-go b { position: absolute; top: -0.4rem; right: -0.4rem; z-index: 1; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; box-sizing: border-box; display: grid; place-items: center; border: 1px solid #04140c; border-radius: 999px; background: #3dff6e; color: #04140c; font: 800 11px/1 "Rajdhani", sans-serif; box-shadow: 0 0 10px rgba(61, 255, 110, 0.45); }
 #chat-go b[hidden] { display: none; }

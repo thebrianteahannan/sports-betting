@@ -1,6 +1,23 @@
 /** Live tracker page: scores, clocks, and every player's box score line for the games in progress, refreshed every 20 seconds. */
 
 try { sessionStorage.setItem("fromLive", "1"); } catch (error) {}
+// First open of the day shows the games. Filters from later the same day stay.
+const liveToday = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+let liveSeenDay = "";
+try { liveSeenDay = localStorage.getItem("liveDay") || ""; } catch (error) {}
+if (liveSeenDay !== liveToday) {
+  try {
+    localStorage.setItem("liveDay", liveToday);
+    localStorage.removeItem("liveSpan");
+    localStorage.removeItem("liveOpen");
+    localStorage.setItem("liveLeagues", "[]");
+    localStorage.setItem("liveOnlyMine", "0");
+    localStorage.removeItem("liveDivision");
+    localStorage.setItem("liveZoom", "0");
+    localStorage.setItem("liveZoomScale", "9");
+    ["court", "mine", "off"].forEach((kind) => localStorage.removeItem(`liveCard-${kind}`));
+  } catch (error) {}
+}
 const liveOpen = new Set((() => { try { return JSON.parse(localStorage.getItem("liveOpen") || "[]"); } catch (error) { return []; } })());
 const liveCard = Object.fromEntries(["court", "mine", "off"].map((kind) => [kind, new Set((() => { try { return JSON.parse(localStorage.getItem(`liveCard-${kind}`) || "[]"); } catch (error) { return []; } })())]));
 const liveCardClass = { court: "live-court-only", mine: "live-mine-only", off: "live-off-only" };
@@ -46,8 +63,8 @@ function liveLogoFill(box) {
   }).catch(() => {});
 }
 
-function liveSide(team, lead, key) {
-  return `<span class="live-side${lead ? " lead" : ""}">${team.logo ? `<img src="${liveEsc(team.logo)}" alt=""/>` : ""}<b>${liveEsc(team.short || team.name)}</b><i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
+function liveSide(team, lead, key, record, mark) {
+  return `<span class="live-side${lead ? " lead" : ""}${mark ? ` ${mark}` : ""}">${team.logo ? `<img src="${liveEsc(team.logo)}" alt=""/>` : ""}<b>${liveEsc(team.short || team.name)}</b>${record ? `<em class="live-record">${liveEsc(record)}</em>` : ""}<i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
 }
 
 const LIVE_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["Payout", "Picked for the price. Judged by the dollars it makes over many bets."] };
@@ -180,7 +197,8 @@ function liveGroup(group, key, many, mine, recs, known) {
   return `<div class="live-table" data-slide="${liveEsc(key)}"${liveOff(group.name) ? ` data-side="off"` : ""}><table>${head}${rows}</table></div>`;
 }
 
-function liveGame(game) {
+function liveGame(game, focus) {
+  focus = focus && typeof focus === "object" ? focus : null;
   const away = Number(game.away.score), home = Number(game.home.score), picks = liveMine(game), mine = new Set(picks.map((pick) => liveFold(pick.who))), recs = new Set(liveMine(game, liveRecKept()).map((pick) => liveFold(pick.who)));
   const known = !game.final && (game.teams || []).some((team) => team.groups.some((group) => group.rows.some((row) => row.on)));
   const teams = (game.teams || []).map((team) => {
@@ -196,7 +214,10 @@ function liveGame(game) {
   const match = (liveMine(game, liveRecs)[0] || {}).match || `${game.away.name} @ ${game.home.name}`;
   const page = `/?${new URLSearchParams({ game: match, sport: game.sport, from: "live", ...(game.when ? { kick: game.when } : {}), ...(game.id ? { espn: game.id } : {}) })}`;
   const more = !!(picks.length || recs.size);
-  return `<details class="live-game${picks.length ? " has-mine" : ""}${game.final ? " live-final" : ""}${known && liveCard.court.has(game.id) ? " live-court-only" : ""}${picks.length && liveCard.mine.has(game.id) ? " live-mine-only" : ""}${split && liveCard.off.has(game.id) ? " live-off-only" : ""}" data-id="${liveEsc(game.id)}" data-sport="${liveEsc(game.sport)}" data-match="${liveEsc(match)}"${liveZoom > 1 && liveOpen.has(game.id) ? " open" : ""}><summary><span class="live-sport">${liveEsc(game.sport)}</span>${liveSide(game.away, away > home, `${game.id}|away`)}<span class="live-at-sign">@</span>${liveSide(game.home, home > away, `${game.id}|home`)}<span class="live-clock">${liveEsc(game.clock)}</span>${game.last ? `<span class="live-last" data-k="${liveEsc(`${game.id}|last`)}">${liveEsc(game.last)}</span>` : ""}${liveHurt(game)}${liveRoot(game, picks)}${liveRecRow(game, picks)}<a class="live-open" href="${liveEsc(page)}">Open Game Page</a><button type="button" class="live-stats" aria-label="Live stats"></button>${liveCardSlider(more)}</summary>${body}</details>`;
+  const id = focus ? `${game.id}|${focus.short}` : game.id;
+  const rec = (side) => (focus && focus.side === side ? focus.record : "");
+  const mark = (side) => (focus ? (focus.side === side ? "live-focus" : "live-other") : "");
+  return `<details class="live-game${focus ? " live-team-card" : ""}${picks.length ? " has-mine" : ""}${game.final ? " live-final" : ""}${known && liveCard.court.has(game.id) ? " live-court-only" : ""}${picks.length && liveCard.mine.has(game.id) ? " live-mine-only" : ""}${split && liveCard.off.has(game.id) ? " live-off-only" : ""}" data-id="${liveEsc(id)}" data-sport="${liveEsc(game.sport)}" data-match="${liveEsc(match)}"${liveZoom > 1 && liveOpen.has(game.id) ? " open" : ""}><summary><span class="live-sport">${liveEsc(game.sport)}</span>${liveSide(game.away, away > home, `${id}|away`, rec("away"), mark("away"))}<span class="live-at-sign">@</span>${liveSide(game.home, home > away, `${id}|home`, rec("home"), mark("home"))}<span class="live-clock">${liveEsc(game.clock)}</span>${game.last ? `<span class="live-last" data-k="${liveEsc(`${id}|last`)}">${liveEsc(game.last)}</span>` : ""}${liveHurt(game)}${liveRoot(game, picks)}${liveRecRow(game, picks)}<a class="live-open" href="${liveEsc(page)}">Open Game Page</a><button type="button" class="live-stats" aria-label="Live stats"></button>${liveCardSlider(more)}</summary>${body}</details>`;
 }
 
 function liveNext(next) {
@@ -330,8 +351,9 @@ function liveZoomApply(next, opts) {
 
 let liveBoardOn = false;
 
-let liveOnlyMine = false;
+let liveOnlyMine = false, liveByDivision = false;
 try { liveOnlyMine = localStorage.getItem("liveOnlyMine") === "1"; } catch (error) {}
+try { liveByDivision = localStorage.getItem("liveDivision") === "1"; } catch (error) {}
 
 function liveCardSlider(more) {
   if (!more) return "";
@@ -361,6 +383,7 @@ function liveFilterBits() {
     else if (!names.length) bits.push("All leagues");
   }
   bits.push(liveOnlyMine ? "Only your bets" : "All games");
+  if (liveByDivision && names.length === 1) bits.push("By division");
   const zoom = liveZoomSay(liveZoom);
   if (zoom) bits.push(zoom);
   if (liveOnlyId) bits.push("Just this game");
@@ -381,7 +404,7 @@ fetch("/api/parlays", { credentials: "same-origin" }).then((res) => res.ok ? res
 }).catch(() => {});
 
 function liveFiltersDirty() {
-  return !!(liveLeagues.size || liveOnlyMine || liveSpanChosen || liveOnlyId || liveZoom > 0);
+  return !!(liveLeagues.size || liveOnlyMine || liveByDivision || liveSpanChosen || liveOnlyId || liveZoom > 0);
 }
 
 function liveFilterSaySync() {
@@ -403,12 +426,13 @@ function liveFilterBar(bar, filters, liveN) {
   const clear = liveFiltersDirty() ? ` <button type="button" data-live-clear>Clear</button>` : "";
   const say = `<p class="live-filter-say">${liveEsc(bits.join(". "))}.${clear}</p>`;
   const liveGo = liveN && liveSpan !== "live" ? `<p class="live-now-go"><button type="button" data-week="live">${liveN} ${liveN === 1 ? "game is" : "games are"} live</button></p>` : "";
-  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details>${liveZoomBar()}</div>`;
+  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details><div class="live-zoom-side"><button type="button" class="live-track" data-live-track>Track a live bet</button>${liveZoomBar()}</div></div>`;
 }
 
 function liveFiltersClear() {
   liveLeagues.clear();
   liveOnlyMine = false;
+  liveByDivision = false;
   liveOnlyId = "";
   liveSpan = "";
   liveSpanHeld = false;
@@ -418,6 +442,7 @@ function liveFiltersClear() {
     localStorage.removeItem("liveSpan");
     localStorage.setItem("liveLeagues", "[]");
     localStorage.setItem("liveOnlyMine", "0");
+    localStorage.setItem("liveDivision", "0");
   } catch (error) {}
   liveZoomApply(0, { master: true });
   if (liveLast) livePaint(liveLast, true);
@@ -429,20 +454,92 @@ function liveZoomBar() {
 
 function liveFilters() {
   const mine = liveOnlyMine ? " checked" : "";
-  return `<p class="live-filters"><label class="live-court"><input type="checkbox" class="live-mine-box"${mine}/> Show only my bets</label></p>`;
+  const division = liveLeagues.size === 1 ? `<label class="live-court"><input type="checkbox" class="live-division-box"${liveByDivision ? " checked" : ""}/> Sort by division</label>` : "";
+  return `<p class="live-filters">${division}<label class="live-court"><input type="checkbox" class="live-mine-box"${mine}/> Show only my bets</label></p>`;
 }
 
 const liveDayKey = (when) => new Date(when).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-function liveSoonCard(game) {
+function liveSoonCard(game, focus) {
+  focus = focus && typeof focus === "object" ? focus : null;
   const kick = Date.parse(game.kickoff), liveNow = game.sport === "PGA" && Number.isFinite(kick) && kick <= Date.now();
   const day = liveNow ? "Live" : `${new Date(kick).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET`;
   const like = { id: `${game.match}|${game.kickoff}`, away: game.away || { name: game.awayName }, home: game.home || { name: game.homeName }, when: game.kickoff }, picks = liveMine(like), recs = liveRecPicks(like, picks).length, open = liveRecOpen.has(like.id);
+  const id = focus ? `${like.id}|${focus.short}` : like.id;
+  const rec = (side) => (focus && focus.side === side ? focus.record : "");
+  const mark = (side) => (focus ? (focus.side === side ? "live-focus" : "live-other") : "");
   const tag = recs ? `<button type="button" class="live-rec-tag${open ? " on" : ""}" data-rec-open="${liveEsc(like.id)}" aria-label="${recs} recommended" title="${recs} recommended"><img src="/scene/parrot-head-tight.webp?v=1" alt=""><b>${recs}</b></button><button type="button" class="live-rec-jump" data-rec-jump="${liveEsc(like.id)}">View recommended</button>` : "";
   const until = liveNow ? "" : (typeof gameUntilText === "function" ? gameUntilText(game.kickoff) : "");
   const meta = `<span class="live-meta">${game.total ? `<span class="live-total">O/U ${liveEsc(game.total)}</span>` : ""}${until ? `<span class="find-until live-until" data-kick="${liveEsc(game.kickoff)}">${liveEsc(until)}</span>` : ""}${game.lines ? `<span class="live-lines">${liveEsc(game.lines)}</span>` : ""}<a class="live-week-game" href="/?${liveEsc(new URLSearchParams({ game: game.match, from: "live" }).toString())}" title="Open this game in Build a bet">Build a bet ›</a></span>`;
-  const sides = game.sport === "PGA" ? `<span class="live-side"><b>${liveEsc(game.match || "")}</b></span>` : `${liveSide(like.away, false, `${like.id}|away`)}<span class="live-at-sign">@</span>${liveSide(like.home, false, `${like.id}|home`)}`;
-  return `<div class="live-game live-soon${liveNow ? " live-pga-on" : ""}${picks.length ? " has-mine" : ""}" data-id="${liveEsc(like.id)}"><div class="live-head"><span class="live-sport">${liveEsc(game.sport)}</span>${sides}<span class="live-clock live-when">${liveEsc(day)}</span>${tag}${meta}${liveRoot(like, picks)}${liveRecRow(like, picks, open)}${liveCardSlider(!!(picks.length || recs))}</div></div>`;
+  const sides = game.sport === "PGA" ? `<span class="live-side"><b>${liveEsc(game.match || "")}</b></span>` : `${liveSide(like.away, false, `${id}|away`, rec("away"), mark("away"))}<span class="live-at-sign">@</span>${liveSide(like.home, false, `${id}|home`, rec("home"), mark("home"))}`;
+  return `<div class="live-game live-soon${focus ? " live-team-card" : ""}${liveNow ? " live-pga-on" : ""}${picks.length ? " has-mine" : ""}" data-id="${liveEsc(id)}"><div class="live-head"><span class="live-sport">${liveEsc(game.sport)}</span>${sides}<span class="live-clock live-when">${liveEsc(day)}</span>${tag}${meta}${liveRoot(like, picks)}${liveRecRow(like, picks, open)}${liveCardSlider(!!(picks.length || recs))}</div></div>`;
+}
+
+const liveTables = new Map(), liveTableWait = new Set();
+
+function liveDivisionLoad(sport) {
+  if (!sport || liveTables.has(sport) || liveTableWait.has(sport)) return;
+  liveTableWait.add(sport);
+  fetch(`/api/standings?sport=${encodeURIComponent(sport)}`, { credentials: "same-origin" }).then((res) => (res.ok ? res.json() : null)).then((data) => {
+    liveTableWait.delete(sport);
+    if (!data || !(data.teams || []).length) return;
+    liveTables.set(sport, data.teams);
+    if (liveByDivision && liveLast) livePaint(liveLast, true);
+  }).catch(() => liveTableWait.delete(sport));
+}
+
+function liveTeamRow(sport, team) {
+  const rows = liveTables.get(sport) || [];
+  const short = String((team && team.short) || "").toUpperCase();
+  if (short) {
+    const hit = rows.find((row) => row.short === short);
+    if (hit) return hit;
+  }
+  const name = String((team && team.name) || "").toLowerCase();
+  if (!name) return null;
+  return rows.find((row) => row.name.toLowerCase() === name) || null;
+}
+
+function liveCardFor(game, focus) {
+  if (game && (game.clock || game.final || (game.teams || []).length)) return liveGame(game, focus);
+  return liveSoonCard(game, focus);
+}
+
+function liveDivisionCards(list, sport) {
+  const blank = { confOrder: 99, divOrder: 99, rank: -1, conference: "Other", conferenceName: "Other", division: "", short: "" };
+  const cards = [];
+  (list || []).forEach((game) => {
+    const kick = Date.parse(game.kickoff || game.when) || 0;
+    if (game.sport === "PGA") { cards.push({ row: null, kick, html: liveSoonCard(game) }); return; }
+    ["away", "home"].forEach((side) => {
+      const team = game[side] || { name: game[`${side}Name`] || "" };
+      const row = liveTeamRow(sport, team);
+      const focus = { side, short: (row && row.short) || team.short || side, record: (row && row.record) || "" };
+      cards.push({ row, kick, team: focus.short, html: liveCardFor(game, focus) });
+    });
+  });
+  cards.sort((a, b) => {
+    const ar = a.row || blank, br = b.row || blank;
+    return ar.confOrder - br.confOrder || ar.divOrder - br.divOrder || br.rank - ar.rank || String(ar.short || a.team || "").localeCompare(String(br.short || b.team || "")) || a.kick - b.kick;
+  });
+  const blocks = [];
+  cards.forEach((card) => {
+    const row = card.row || blank;
+    const conf = row.conference || "Other";
+    let block = blocks[blocks.length - 1];
+    if (!block || block.conf !== conf) { block = { conf, name: row.conference === "AFC" || row.conference === "NFC" ? row.conference : (row.conferenceName || conf), divs: [] }; blocks.push(block); }
+    let group = block.divs[block.divs.length - 1];
+    if (!group || group.name !== row.division) { group = { name: row.division || "", html: [] }; block.divs.push(group); }
+    group.html.push(card.html);
+  });
+  return `<div class="live-stand">${blocks.map((block) => `<h2>${liveEsc(block.name)}</h2>${block.divs.map((group) => `${group.name ? `<h3>${liveEsc(group.name)}</h3>` : ""}${livePack(group.html.join(""))}`).join("")}`).join("")}</div>`;
+}
+
+function liveGrouped(title, list) {
+  const sport = liveLeagues.size === 1 ? [...liveLeagues][0] : "";
+  if (!(liveByDivision && sport) || !(list || []).length) return "";
+  if (!liveTables.has(sport)) { liveDivisionLoad(sport); return ""; }
+  return `${title}${liveDivisionCards(list, sport)}`;
 }
 
 function liveWeekList(week) {
@@ -516,11 +613,12 @@ function livePaint(data, quiet) {
   const bar = liveLeagueBar(data, { done: endedAll.length, live: liveAll.length + pgaAll.length, next: (data.week || []).length ? soonAll.length : nextAll.length, tomorrow: tomorrowAll.length, week: laterAll.length });
   const filters = liveFilters();
   const recap = liveOnlyMine ? "" : `<div class="live-today-recap">${liveHistory(hist.filter((row) => liveDayKey(row.kickoff) === today), true)}</div>`;
-  const liveBody = liveCount ? `<h2>Live now, ${say(liveCount)}</h2>${livePack(live.map(liveGame).join("") + pgaLive.map(liveSoonCard).join(""))}` : empty(liveOnlyMine || mineBoard, liveAll.concat(pgaAll), "No games are live right now.");
-  const nextBody = upcoming.length ? `<h2>Upcoming today, ${say(upcoming.length)}</h2>${livePack(upcoming.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, (data.week || []).length ? soonAll : nextAll, "No games left today.");
-  const doneBody = `${final("today", ended)}${recap}` || empty(liveOnlyMine, endedAll, "No games have finished today.");
-  const tomorrowBody = tomorrow.length ? `<h2>Tomorrow, ${say(tomorrow.length)}</h2>${livePack(tomorrow.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, tomorrowAll, "No games tomorrow.");
-  const weekBody = later.length ? `<h2>This week, ${say(later.length)}</h2>${livePack(later.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, laterAll, "No games the rest of this week.");
+  if (liveLeagues.size === 1) liveDivisionLoad([...liveLeagues][0]);
+  const liveBody = liveGrouped(`<h2>Live now, ${say(liveCount)}</h2>`, live.concat(pgaLive)) || (liveCount ? `<h2>Live now, ${say(liveCount)}</h2>${livePack(live.map(liveGame).join("") + pgaLive.map(liveSoonCard).join(""))}` : empty(liveOnlyMine || mineBoard, liveAll.concat(pgaAll), "No games are live right now."));
+  const nextBody = liveGrouped(`<h2>Upcoming today, ${say(upcoming.length)}</h2>`, upcoming) || (upcoming.length ? `<h2>Upcoming today, ${say(upcoming.length)}</h2>${livePack(upcoming.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, (data.week || []).length ? soonAll : nextAll, "No games left today."));
+  const doneBody = `${liveGrouped(ended.length ? `<h2>Finished today, ${say(ended.length)}</h2>` : "", ended) || final("today", ended)}${recap}` || empty(liveOnlyMine, endedAll, "No games have finished today.");
+  const tomorrowBody = liveGrouped(`<h2>Tomorrow, ${say(tomorrow.length)}</h2>`, tomorrow) || (tomorrow.length ? `<h2>Tomorrow, ${say(tomorrow.length)}</h2>${livePack(tomorrow.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, tomorrowAll, "No games tomorrow."));
+  const weekBody = liveGrouped(`<h2>This week, ${say(later.length)}</h2>`, later) || (later.length ? `<h2>This week, ${say(later.length)}</h2>${livePack(later.map(liveSoonCard).join(""))}` : empty(liveOnlyMine, laterAll, "No games the rest of this week."));
   const body = { done: doneBody, live: liveBody, next: nextBody, tomorrow: tomorrowBody, week: weekBody }[liveSpan] || liveBody;
   box.innerHTML = `${liveFilterBar(bar, filters, liveAll.length + pgaAll.length)}${body}`;
   liveLogoFill(box);
@@ -816,6 +914,12 @@ document.getElementById("live").addEventListener("change", (event) => {
     liveZoomEnd(event);
     return;
   }
+  if (event.target.matches("input.live-division-box")) {
+    liveByDivision = event.target.checked;
+    try { localStorage.setItem("liveDivision", liveByDivision ? "1" : "0"); } catch (error) {}
+    if (liveLast) livePaint(liveLast, true);
+    return;
+  }
   if (!event.target.matches("input.live-mine-box")) return;
   liveOnlyMine = event.target.checked;
   try { localStorage.setItem("liveOnlyMine", liveOnlyMine ? "1" : "0"); } catch (error) {}
@@ -827,6 +931,7 @@ document.getElementById("live").addEventListener("toggle", (event) => {
 }, true);
 
 document.getElementById("live").addEventListener("click", (event) => {
+  if (event.target.closest("[data-live-track]")) { event.preventDefault(); if (window.liveShotOpen) liveShotOpen(); return; }
   const recLeg = event.target.closest(".live-mine.live-rec a.live-mine-leg");
   if (recLeg) { event.preventDefault(); liveRecTake(recLeg); return; }
   if (event.target.closest("[data-live-clear]")) { liveFiltersClear(); return; }

@@ -114,7 +114,6 @@ function chatBubble() {
     go = chatButton("", () => chatToggle(), "");
     go.id = "chat-go";
     go.setAttribute("aria-label", "Chats");
-    go.title = "Chats";
     go.innerHTML = `${CHAT_ICON}<b hidden></b>`;
   }
   const who = document.getElementById("who");
@@ -128,7 +127,7 @@ function chatBubble() {
   badge.hidden = !unread;
   badge.textContent = unread > 99 ? "99+" : String(unread);
   go.setAttribute("aria-label", unread ? `Chats, ${unread} unread` : "Chats");
-  go.title = unread ? `${unread} unread` : "Chats";
+  go.removeAttribute("title");
   go.classList.toggle("on", chat.open);
 }
 

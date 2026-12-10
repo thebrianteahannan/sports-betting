@@ -68,6 +68,48 @@ function rankTeams(teams) {
   return teams.slice().sort((a, b) => b.wins - a.wins || b.ties - a.ties || b.pf - a.pf || a.name.localeCompare(b.name));
 }
 
+function byeThisRound(bracket, rosterId, round) {
+  const rows = Array.isArray(bracket) ? bracket : [];
+  const id = Number(rosterId);
+  const plays = rows.some((row) => Number(row.r) === round && row.t1 != null && row.t2 != null && (Number(row.t1) === id || Number(row.t2) === id));
+  if (plays) return false;
+  return rows.some((row) => Number(row.r) > round && (Number(row.t1) === id || Number(row.t2) === id));
+}
+
+function byeCount(spots) {
+  const n = Number(spots) || 0;
+  if (n < 4) return 0;
+  let size = 1;
+  while (size < n) size *= 2;
+  return size - n;
+}
+
+function clinchMark(teams, games, me, chances, spots) {
+  const left = chances.length;
+  let lock = null;
+  let soft = null;
+  if (!(spots > 0) || left > 12) return { lock, soft, skipped: true };
+  for (let k = 0; k <= left; k += 1) {
+    const worst = worstCase(teams, games, me, chances, k, spots);
+    if (soft == null && worst.ahead.length < spots) soft = k;
+    if (lock == null && worst.ahead.length + worst.ties.length < spots) lock = k;
+  }
+  return { lock, soft };
+}
+
+function byeLine(teams, me, chances, play, bye, spots) {
+  if (!play || play.skipped || !me) return "";
+  const seeds = byeCount(spots);
+  const cap = me.wins + chances.length;
+  const ahead = teams.filter((team) => team.id !== me.id && team.wins > cap).length;
+  if (spots > 0 && ahead >= spots) return "You're out.";
+  if (!seeds) return play.lock === 0 ? "No bye in this league. You're in." : "No bye in this league. You still need a win.";
+  if (bye.lock === 0) return "Bye is locked. Wait for the playoffs.";
+  if (ahead < seeds) return "Still fighting for the bye.";
+  if (play.lock === 0) return "You're in. Wait for the playoffs.";
+  return "The bye is gone. You still need a win.";
+}
+
 function eachSubset(rows, k, on) {
   const picked = [];
   const walk = (at, left) => {
@@ -174,15 +216,12 @@ function buildPath(teams, games, meId, spots, info) {
     : `${mine.length} ${mine.length === 1 ? "game" : "games"} left`;
   lines.push(`You are ${recordOf(me)}, ${where} of ${teams.length}. ${spots} make the playoffs. ${leftSay}.`);
 
-  let lock = null;
-  let soft = null;
-  if (spots > 0 && left <= 12) {
-    for (let k = 0; k <= left; k += 1) {
-      const worst = worstCase(teams, games, me, chances, k, spots);
-      if (soft == null && worst.ahead.length < spots) soft = k;
-      if (lock == null && worst.ahead.length + worst.ties.length < spots) lock = k;
-    }
-  }
+  const play = clinchMark(teams, games, me, chances, spots);
+  const lock = play.lock;
+  const soft = play.soft;
+  const seeds = byeCount(spots);
+  const say = byeLine(teams, me, chances, play, clinchMark(teams, games, me, chances, seeds), spots);
+  if (say) lines.push(say);
 
   const winOut = left <= 12 ? worstCase(teams, games, me, chances, left, spots) : null;
   if (lock === 0) lines.push(left ? "You are in. Losing the rest still leaves you inside." : "You are in.");
@@ -249,6 +288,7 @@ function buildPath(teams, games, meId, spots, info) {
     spots,
     left,
     clinch: lock,
+    byeLine: say,
     lines,
   };
 }
@@ -292,7 +332,10 @@ async function oneLeague(user, leagueId, week) {
     const call = made == null ? "The playoffs are on." : made ? "You made the playoffs." : "You missed the playoffs.";
     const verdict = made == null ? ` The playoffs started in week ${start}.` : made ? " You are in." : " You are out.";
     const brief = made == null ? "" : made ? "In." : "Out.";
-    return { summary: `${recordOf(me)}. ${call}`, brief, place, teams: teams.length, lines: [`${finish}${cut}${verdict}`] };
+    const round = week - start + 1;
+    const onBye = byeThisRound(bracket, mine.roster_id, round);
+    const byeLine = made === false ? "You missed the playoffs." : onBye ? "You have the bye this week." : "Playoffs are on.";
+    return { summary: `${recordOf(me)}. ${call}`, brief, byeLine, place, teams: teams.length, lines: [`${finish}${cut}${verdict}`, byeLine] };
   }
   const weeks = [];
   for (let at = week || start; at < start; at += 1) weeks.push(at);
