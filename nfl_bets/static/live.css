@@ -254,6 +254,8 @@ a.live-stand-row .live-side img { width: 18px; height: 18px; }
 a.live-stand-row .live-side b { font-size: 14px; }
 a.live-stand-row .rec { color: #e7c15a; font-variant-numeric: tabular-nums; }
 a.live-stand-row .opp, a.live-stand-row .when { color: #c4cde0; font-weight: 650; white-space: nowrap; }
+a.live-stand-row .when { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+a.live-stand-row .when em { color: #e7c15a; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 body[data-live-zoom="0"] .live-record { font-size: 11px; }
 .live-at-sign { color: #ff6b6b; font-weight: 700; }
 .live-clock { padding: 2px 8px; border-radius: 999px; background: rgba(255, 107, 107, 0.15); color: #ff8f8f; font-size: 13px; font-weight: 700; }
