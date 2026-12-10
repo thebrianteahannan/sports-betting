@@ -243,17 +243,22 @@ body.live-my-board .live-rec-jump { display: none !important; }
 .live-team-card .live-side.live-other { opacity: 0.45; }
 .live-team-card .live-side.live-focus { flex-wrap: wrap; }
 .live-record { flex: 1 0 100%; margin: 0; color: #e7c15a; font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
+.live-stand { display: grid; gap: 8px 28px; align-items: start; }
+@media (min-width: 900px) { .live-stand { grid-template-columns: 1fr 1fr; } }
+.live-conf { min-width: 0; }
+.live-conf h2 { margin-top: 8px; }
 .live-stand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px 16px; align-items: start; }
 .live-div { border: 1px solid rgba(61, 255, 110, 0.28); border-radius: 12px; background: #041018; overflow: hidden; }
 .live-div h3 { margin: 0; padding: 8px 10px 6px; color: #9fb3c8; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-a.live-stand-row { display: grid; grid-template-columns: 1.1rem minmax(4.5rem, 1fr) 3.2rem minmax(3.4rem, auto) auto; align-items: center; gap: 6px 8px; margin: 0; padding: 7px 10px; border-top: 1px solid rgba(159, 179, 200, 0.16); color: #f4f7fb; font-size: 13px; font-weight: 700; text-decoration: none; }
+a.live-stand-row { display: grid; grid-template-columns: 1.1rem minmax(3.4rem, 0.7fr) 3.4rem minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; margin: 0; padding: 7px 10px; border-top: 1px solid rgba(159, 179, 200, 0.16); color: #f4f7fb; font-size: 13px; font-weight: 700; text-decoration: none; }
 a.live-stand-row:hover { background: rgba(61, 255, 110, 0.08); }
 a.live-stand-row .seed { color: #8ea0b5; font-size: 12px; font-weight: 800; }
 a.live-stand-row .live-side { gap: 6px; }
 a.live-stand-row .live-side img { width: 18px; height: 18px; }
 a.live-stand-row .live-side b { font-size: 14px; }
 a.live-stand-row .rec { color: #e7c15a; font-variant-numeric: tabular-nums; }
-a.live-stand-row .opp, a.live-stand-row .when { color: #c4cde0; font-weight: 650; white-space: nowrap; }
+a.live-stand-row .opp, a.live-stand-row .when { color: #c4cde0; font-weight: 650; white-space: nowrap; min-width: 0; }
+a.live-stand-row .opp { overflow: hidden; text-overflow: ellipsis; }
 a.live-stand-row .when { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 a.live-stand-row .when em { color: #e7c15a; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 body[data-live-zoom="0"] .live-record { font-size: 11px; }

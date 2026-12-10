@@ -329,7 +329,7 @@ async function leagueTable(sport) {
       teams.push({ short, name: team.displayName || short, conference: spot.conference, conferenceName: spot.conferenceName, division: spot.division, confOrder: spot.confOrder, divOrder: spot.divOrder, record: tableRecord(key, bag), rank: tableRank(key, bag) });
     });
   });
-  if (teams.length) tableMem.set(key, { at: Date.now(), teams });
+  if (teams.length && teams.some((row) => row.division)) tableMem.set(key, { at: Date.now(), teams });
   return teams;
 }
 

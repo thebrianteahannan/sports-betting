@@ -13,6 +13,7 @@ if (liveSeenDay !== liveToday) {
     localStorage.setItem("liveLeagues", "[]");
     localStorage.setItem("liveOnlyMine", "0");
     localStorage.removeItem("liveDivision");
+    localStorage.removeItem("liveStandSort");
     localStorage.setItem("liveZoom", "0");
     localStorage.setItem("liveZoomScale", "9");
     ["court", "mine", "off"].forEach((kind) => localStorage.removeItem(`liveCard-${kind}`));
@@ -351,9 +352,12 @@ function liveZoomApply(next, opts) {
 
 let liveBoardOn = false;
 
-let liveOnlyMine = false, liveByDivision = false;
+let liveOnlyMine = false, liveStandSort = "";
 try { liveOnlyMine = localStorage.getItem("liveOnlyMine") === "1"; } catch (error) {}
-try { liveByDivision = localStorage.getItem("liveDivision") === "1"; } catch (error) {}
+try {
+  liveStandSort = localStorage.getItem("liveStandSort") || "";
+  if (!liveStandSort && localStorage.getItem("liveDivision") === "1") liveStandSort = "conference";
+} catch (error) {}
 
 function liveCardSlider(more) {
   if (!more) return "";
@@ -383,7 +387,8 @@ function liveFilterBits() {
     else if (!names.length) bits.push("All leagues");
   }
   bits.push(liveOnlyMine ? "Only your bets" : "All games");
-  if (liveByDivision && names.length === 1) bits.push("By division");
+  if (liveStandSort === "division" && names.length === 1) bits.push("By division");
+  else if (liveStandSort === "conference" && names.length === 1) bits.push("By conference");
   const zoom = liveZoomSay(liveZoom);
   if (zoom) bits.push(zoom);
   if (liveOnlyId) bits.push("Just this game");
@@ -404,7 +409,7 @@ fetch("/api/parlays", { credentials: "same-origin" }).then((res) => res.ok ? res
 }).catch(() => {});
 
 function liveFiltersDirty() {
-  return !!(liveLeagues.size || liveOnlyMine || liveByDivision || liveSpanChosen || liveOnlyId || liveZoom > 0);
+  return !!(liveLeagues.size || liveOnlyMine || liveStandSort || liveSpanChosen || liveOnlyId || liveZoom > 0);
 }
 
 function liveFilterSaySync() {
@@ -432,7 +437,7 @@ function liveFilterBar(bar, filters, liveN) {
 function liveFiltersClear() {
   liveLeagues.clear();
   liveOnlyMine = false;
-  liveByDivision = false;
+  liveStandSort = "";
   liveOnlyId = "";
   liveSpan = "";
   liveSpanHeld = false;
@@ -442,7 +447,8 @@ function liveFiltersClear() {
     localStorage.removeItem("liveSpan");
     localStorage.setItem("liveLeagues", "[]");
     localStorage.setItem("liveOnlyMine", "0");
-    localStorage.setItem("liveDivision", "0");
+    localStorage.removeItem("liveDivision");
+    localStorage.removeItem("liveStandSort");
   } catch (error) {}
   liveZoomApply(0, { master: true });
   if (liveLast) livePaint(liveLast, true);
@@ -454,7 +460,8 @@ function liveZoomBar() {
 
 function liveFilters() {
   const mine = liveOnlyMine ? " checked" : "";
-  const division = liveLeagues.size === 1 ? `<label class="live-court"><input type="checkbox" class="live-division-box"${liveByDivision ? " checked" : ""}/> Sort by division</label>` : "";
+  const stand = (id, label) => liveLeagues.size === 1 ? `<label class="live-court"><input type="checkbox" class="live-stand-box" data-stand="${id}"${liveStandSort === id ? " checked" : ""}/> ${label}</label>` : "";
+  const division = `${stand("conference", "Sort by conference")}${stand("division", "Sort by division")}`;
   return `<p class="live-filters">${division}<label class="live-court"><input type="checkbox" class="live-mine-box"${mine}/> Show only my bets</label></p>`;
 }
 
@@ -484,7 +491,7 @@ function liveDivisionLoad(sport) {
     liveTableWait.delete(sport);
     if (!data || !(data.teams || []).length) return;
     liveTables.set(sport, data.teams);
-    if (liveByDivision && liveLast) livePaint(liveLast, true);
+    if (liveStandSort && liveLast) livePaint(liveLast, true);
   }).catch(() => liveTableWait.delete(sport));
 }
 
@@ -566,9 +573,10 @@ function liveDivisionCards(list, sport) {
       byTeam.set(key, liveStandKeep(byTeam.get(key), next));
     });
   });
+  const byDivision = liveStandSort === "division";
   const rows = [...byTeam.values()].sort((a, b) => {
     const ar = a.row || blank, br = b.row || blank;
-    return ar.confOrder - br.confOrder || ar.divOrder - br.divOrder || br.rank - ar.rank || String(ar.short || "").localeCompare(String(br.short || ""));
+    return ar.confOrder - br.confOrder || (byDivision ? ar.divOrder - br.divOrder : 0) || br.rank - ar.rank || String(ar.short || "").localeCompare(String(br.short || ""));
   });
   const blocks = [];
   rows.forEach((item) => {
@@ -580,19 +588,19 @@ function liveDivisionCards(list, sport) {
       block = { conf, name, divs: [] };
       blocks.push(block);
     }
-    const title = String(row.division || "").replace(/\s+Division$/, "");
-    const shortTitle = block.name && title.toLowerCase().startsWith(`${String(block.name).toLowerCase()} `) ? title.slice(block.name.length).trim() : title;
+    const title = byDivision ? String(row.division || "").replace(/\s+Division$/, "") : "";
+    const shortTitle = byDivision && block.name && title.toLowerCase().startsWith(`${String(block.name).toLowerCase()} `) ? title.slice(block.name.length).trim() : title;
     let group = block.divs[block.divs.length - 1];
     if (!group || group.name !== shortTitle) { group = { name: shortTitle, rows: [] }; block.divs.push(group); }
     group.rows.push(item);
   });
   const grid = (divs) => `<div class="live-stand-grid">${divs.map((group) => `<section class="live-div">${group.name ? `<h3>${liveEsc(group.name)}</h3>` : ""}${group.rows.map((item, index) => liveStandRow(item, index + 1)).join("")}</section>`).join("")}</div>`;
-  return `<div class="live-stand">${blocks.map((block) => `<h2>${liveEsc(block.name)}</h2>${grid(block.divs)}`).join("")}</div>`;
+  return `<div class="live-stand">${blocks.map((block) => `<section class="live-conf"><h2>${liveEsc(block.name)}</h2>${grid(block.divs)}</section>`).join("")}</div>`;
 }
 
 function liveGrouped(title, list) {
   const sport = liveLeagues.size === 1 ? [...liveLeagues][0] : "";
-  if (!(liveByDivision && sport) || !(list || []).length) return "";
+  if (!(liveStandSort && sport) || !(list || []).length) return "";
   if (!liveTables.has(sport)) { liveDivisionLoad(sport); return ""; }
   return `${title}${liveDivisionCards(list, sport)}`;
 }
@@ -969,9 +977,13 @@ document.getElementById("live").addEventListener("change", (event) => {
     liveZoomEnd(event);
     return;
   }
-  if (event.target.matches("input.live-division-box")) {
-    liveByDivision = event.target.checked;
-    try { localStorage.setItem("liveDivision", liveByDivision ? "1" : "0"); } catch (error) {}
+  if (event.target.matches("input.live-stand-box")) {
+    liveStandSort = event.target.checked ? (event.target.dataset.stand || "") : "";
+    try {
+      if (liveStandSort) localStorage.setItem("liveStandSort", liveStandSort);
+      else localStorage.removeItem("liveStandSort");
+      localStorage.removeItem("liveDivision");
+    } catch (error) {}
     if (liveLast) livePaint(liveLast, true);
     return;
   }
