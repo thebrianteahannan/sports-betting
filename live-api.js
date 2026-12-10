@@ -266,6 +266,22 @@ function homeSlate(games) {
 }
 
 const TABLE_PATH = { NFL: "football/nfl", NBA: "basketball/nba", NHL: "hockey/nhl", MLB: "baseball/mlb", WNBA: "basketball/wnba" };
+const NFL_SPLIT = {
+  BUF: ["AFC", "East", 0, 0], MIA: ["AFC", "East", 0, 0], NE: ["AFC", "East", 0, 0], NYJ: ["AFC", "East", 0, 0],
+  BAL: ["AFC", "North", 0, 1], CIN: ["AFC", "North", 0, 1], CLE: ["AFC", "North", 0, 1], PIT: ["AFC", "North", 0, 1],
+  HOU: ["AFC", "South", 0, 2], IND: ["AFC", "South", 0, 2], JAX: ["AFC", "South", 0, 2], TEN: ["AFC", "South", 0, 2],
+  DEN: ["AFC", "West", 0, 3], KC: ["AFC", "West", 0, 3], LV: ["AFC", "West", 0, 3], LAC: ["AFC", "West", 0, 3],
+  DAL: ["NFC", "East", 1, 0], NYG: ["NFC", "East", 1, 0], PHI: ["NFC", "East", 1, 0], WSH: ["NFC", "East", 1, 0], WAS: ["NFC", "East", 1, 0],
+  CHI: ["NFC", "North", 1, 1], DET: ["NFC", "North", 1, 1], GB: ["NFC", "North", 1, 1], MIN: ["NFC", "North", 1, 1],
+  ATL: ["NFC", "South", 1, 2], CAR: ["NFC", "South", 1, 2], NO: ["NFC", "South", 1, 2], TB: ["NFC", "South", 1, 2],
+  ARI: ["NFC", "West", 1, 3], LAR: ["NFC", "West", 1, 3], LA: ["NFC", "West", 1, 3], SF: ["NFC", "West", 1, 3], SEA: ["NFC", "West", 1, 3]
+};
+
+function nflSplit(sport, short) {
+  const row = sport === "NFL" ? NFL_SPLIT[short] : null;
+  if (!row) return null;
+  return { conference: row[0], conferenceName: row[0], division: `${row[0]} ${row[1]}`, confOrder: row[2], divOrder: row[3] };
+}
 const tableMem = new Map();
 
 function tableNum(value) {
@@ -298,7 +314,7 @@ async function leagueTable(sport) {
   if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.teams;
   const keep = 30 * 60 * 1000;
   const [groups, stand] = await Promise.all([
-    json(`${BASE}/${path}/groups`, keep).catch(() => ({})),
+    json(`https://site.web.api.espn.com/apis/site/v2/sports/${path}/groups`, keep).catch(() => ({})),
     json(`https://site.web.api.espn.com/apis/v2/sports/${path}/standings`, keep).catch(() => ({})),
   ]);
   const place = new Map();
@@ -325,7 +341,7 @@ async function leagueTable(sport) {
       if (!short) return;
       const bag = {};
       (entry.stats || []).forEach((row) => { bag[row.name] = row.displayValue != null ? row.displayValue : row.value; });
-      const spot = place.get(short) || { conference: conf.abbreviation || conf.name || "", conferenceName: conf.name || "", division: "", confOrder: ci, divOrder: 50 };
+      const spot = place.get(short) || nflSplit(key, short) || { conference: conf.abbreviation || conf.name || "", conferenceName: conf.name || "", division: "", confOrder: ci, divOrder: 50 };
       teams.push({ short, name: team.displayName || short, conference: spot.conference, conferenceName: spot.conferenceName, division: spot.division, confOrder: spot.confOrder, divOrder: spot.divOrder, record: tableRecord(key, bag), rank: tableRank(key, bag) });
     });
   });

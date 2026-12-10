@@ -495,6 +495,25 @@ function liveDivisionLoad(sport) {
   }).catch(() => liveTableWait.delete(sport));
 }
 
+const LIVE_NFL_SPLIT = {
+  BUF: ["AFC", "East", 0, 0], MIA: ["AFC", "East", 0, 0], NE: ["AFC", "East", 0, 0], NYJ: ["AFC", "East", 0, 0],
+  BAL: ["AFC", "North", 0, 1], CIN: ["AFC", "North", 0, 1], CLE: ["AFC", "North", 0, 1], PIT: ["AFC", "North", 0, 1],
+  HOU: ["AFC", "South", 0, 2], IND: ["AFC", "South", 0, 2], JAX: ["AFC", "South", 0, 2], TEN: ["AFC", "South", 0, 2],
+  DEN: ["AFC", "West", 0, 3], KC: ["AFC", "West", 0, 3], LV: ["AFC", "West", 0, 3], LAC: ["AFC", "West", 0, 3],
+  DAL: ["NFC", "East", 1, 0], NYG: ["NFC", "East", 1, 0], PHI: ["NFC", "East", 1, 0], WSH: ["NFC", "East", 1, 0], WAS: ["NFC", "East", 1, 0],
+  CHI: ["NFC", "North", 1, 1], DET: ["NFC", "North", 1, 1], GB: ["NFC", "North", 1, 1], MIN: ["NFC", "North", 1, 1],
+  ATL: ["NFC", "South", 1, 2], CAR: ["NFC", "South", 1, 2], NO: ["NFC", "South", 1, 2], TB: ["NFC", "South", 1, 2],
+  ARI: ["NFC", "West", 1, 3], LAR: ["NFC", "West", 1, 3], LA: ["NFC", "West", 1, 3], SF: ["NFC", "West", 1, 3], SEA: ["NFC", "West", 1, 3]
+};
+
+function liveStandFill(sport, team, found) {
+  const short = String((team && team.short) || (found && found.short) || "").toUpperCase();
+  const known = sport === "NFL" ? LIVE_NFL_SPLIT[short] : null;
+  const row = found || { confOrder: 99, divOrder: 99, rank: -1, conference: "Other", conferenceName: "Other", division: "", short, record: "" };
+  if (!known || row.division) return row;
+  return { ...row, conference: row.conference && row.conference !== "Other" ? row.conference : known[0], conferenceName: row.conferenceName || known[0], division: `${known[0]} ${known[1]}`, confOrder: row.confOrder === 99 ? known[2] : row.confOrder, divOrder: known[3], short: row.short || short };
+}
+
 function liveTeamRow(sport, team) {
   const rows = liveTables.get(sport) || [];
   const short = String((team && team.short) || "").toUpperCase();
@@ -592,7 +611,7 @@ function liveDivisionCards(list, sport) {
     const kick = Date.parse(game.kickoff || game.when) || 0;
     ["away", "home"].forEach((side) => {
       const team = game[side] || { name: game[`${side}Name`] || "" };
-      const row = liveTeamRow(sport, team) || { ...blank, short: team.short || "", conferenceName: "Other" };
+      const row = liveStandFill(sport, team, liveTeamRow(sport, team)) || { ...blank, short: team.short || "", conferenceName: "Other" };
       const key = String(row.short || team.short || team.name || side).toUpperCase();
       const next = { game, side, team: { ...team, short: team.short || row.short }, row, kick };
       byTeam.set(key, liveStandKeep(byTeam.get(key), next));
