@@ -24,11 +24,32 @@ async function readJson(url) {
   return data;
 }
 
+function boardRow(board, body) {
+  const games = (board && board.games) || [];
+  const want = String((body && body.match) || "");
+  const kick = Date.parse((body && body.kickoff) || "");
+  const nick = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").trim().split(/\s+/).pop();
+  const sides = (text) => String(text || "").split(/\s+@\s+/);
+  const same = (row) => {
+    if (!row || !want) return false;
+    if (row.match === want) return true;
+    const left = sides(row.match), right = sides(want);
+    return left.length === 2 && right.length === 2 && nick(left[0]) === nick(right[0]) && nick(left[1]) === nick(right[1]);
+  };
+  const hits = games.filter(same);
+  if (!hits.length) return null;
+  if (Number.isFinite(kick)) {
+    const near = hits.filter((row) => Math.abs(Date.parse(row.kickoff || "") - kick) < 36 * 3600000);
+    if (near.length) return near.sort((a, b) => Math.abs(Date.parse(a.kickoff || "") - kick) - Math.abs(Date.parse(b.kickoff || "") - kick))[0];
+  }
+  return hits.slice().sort((a, b) => Date.parse(a.kickoff || "") - Date.parse(b.kickoff || ""))[0];
+}
+
 function boardGame(body, board) {
   const games = (board && board.games) || [];
   const id = String(body.espnId || "");
   const hit = id && games.find((game) => String(game.espnId || "") === id);
-  return hit || games.find((game) => game.match === body.match && game.kickoff === body.kickoff) || { match: body.match, sport: body.sport, kickoff: body.kickoff, espnId: id };
+  return hit || boardRow(board, body) || games.find((game) => game.match === body.match && game.kickoff === body.kickoff) || { match: body.match, sport: body.sport, kickoff: body.kickoff, espnId: id };
 }
 
 async function espnId(path, game) {
@@ -479,4 +500,4 @@ async function readGame(body, board) {
   return { lead, sections };
 }
 
-module.exports = { gameRead };
+module.exports = { gameRead, boardRow };

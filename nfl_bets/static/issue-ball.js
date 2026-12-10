@@ -137,6 +137,24 @@ function mountIssueBall() {
   document.body.append(ball);
 }
 
+function siteUpdateGo() {
+  const note = document.getElementById("site-update");
+  if (note) {
+    note.disabled = true;
+    note.textContent = "Updating…";
+  }
+  const next = new URL(location.href);
+  next.searchParams.set("fresh", String(Date.now()));
+  location.replace(next.pathname + next.search + next.hash);
+}
+
+function siteUpdateClean() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has("fresh")) return;
+  url.searchParams.delete("fresh");
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
+
 function siteUpdateShow() {
   if (window.siteUpdateOn || document.getElementById("site-update")) return;
   window.siteUpdateOn = true;
@@ -144,11 +162,12 @@ function siteUpdateShow() {
   note.type = "button";
   note.id = "site-update";
   note.textContent = "An update is available";
-  note.addEventListener("click", () => location.reload());
+  note.addEventListener("click", siteUpdateGo);
   document.body.append(note);
 }
 
 function siteUpdateWatch() {
+  siteUpdateClean();
   const mine = window.SITE_BUILD || "";
   if (!mine) return;
   const look = () => {

@@ -113,10 +113,18 @@ if (saveSeek.get("from") === "live") document.addEventListener("click", (event) 
   if (!event.target.closest || !event.target.closest("#desk-back") || !desk || desk.classList.contains("bird-on") || !document.querySelector("#desk-glass-in .find-board")) return;
   event.stopImmediatePropagation(); event.preventDefault(); window.location.href = "/live";
 }, true);
-function seekPaintGame(board, want, sport, kick, espn) {
+function seekBoardGame(want, sport, kick) {
   const same = (match) => match === want || (typeof findSameGame === "function" && findSameGame(match, want));
-  const posted = ((window.state && state.board && state.board.games) || []).find((row) => row && same(row.match) && (!sport || !row.sport || row.sport === sport));
+  const rows = ((window.state && state.board && state.board.games) || []).filter((row) => row && same(row.match) && (!sport || !row.sport || row.sport === sport));
+  const at = Date.parse(kick || "");
+  const near = Number.isFinite(at) ? rows.filter((row) => Math.abs(Date.parse(row.kickoff || "") - at) < 36 * 3600000) : rows;
+  return (near.length ? near : rows).slice().sort((a, b) => Math.abs(Date.parse(a.kickoff || "") - (Number.isFinite(at) ? at : Date.now())) - Math.abs(Date.parse(b.kickoff || "") - (Number.isFinite(at) ? at : Date.now())))[0] || null;
+}
+
+function seekPaintGame(board, want, sport, kick, espn) {
+  const posted = seekBoardGame(want, sport, kick);
   let fromBet = null;
+  const same = (match) => match === want || (typeof findSameGame === "function" && findSameGame(match, want));
   (board.people || []).forEach((person) => (person.bets || []).forEach((row) => {
     if (!row || !row.match || !same(row.match) || (sport && row.sport && row.sport !== sport)) return;
     if (!fromBet || Date.parse(row.kickoff || "") > Date.parse(fromBet.kickoff || "")) fromBet = row;
@@ -202,7 +210,7 @@ if (saveSeekGame) {
         const name = String(node.textContent || "").split(",")[0];
         return String(node.textContent || "").startsWith(saveSeekGame) || (typeof findSameGame === "function" && findSameGame(name, saveSeekGame));
       });
-      if (!hit && !((window.state && state.board && state.board.games) || []).length && seekTries < 80 && !seekEspn) return;
+      if (!hit && !seekBoardGame(saveSeekGame, seekSport, seekKick) && seekTries < 80 && !seekEspn) return;
       seekOpened = true;
       if (bet) { saveOpen(bet); document.querySelectorAll(".find-tray.find-shut").forEach((tray) => { const fold = tray.querySelector(".find-fold"); if (fold) { saveAutoShut.delete(tray); fold.click(); } }); }
       if (hit) hit.click();

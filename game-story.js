@@ -177,7 +177,7 @@ function plays(groups, game, boxes) {
 }
 
 async function build(body, board) {
-  const game = ((board && board.games) || []).find((row) => row.match === body.match && row.kickoff === body.kickoff);
+  const game = require("./game-read").boardRow(board, body);
   if (game && (game.sport === "NFL" || game.sport === "NHL")) return require("./sport-story").buildSport(game, board, body.props, body.lines);
   if (!game || game.sport !== "NBA") return { sections: [] };
   const [boxes, read] = await Promise.all([

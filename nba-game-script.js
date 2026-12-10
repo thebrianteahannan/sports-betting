@@ -6,7 +6,7 @@ const MEM = new Map();
 const KEEP = 10 * 60 * 1000;
 
 function nbaScript(body, board) {
-  const game = ((board && board.games) || []).find((row) => row.match === body.match && row.kickoff === body.kickoff);
+  const game = require("./game-read").boardRow(board, body);
   const py = game && { NBA: "nfl_bets.nba_script", NFL: "nfl_bets.nfl_script" }[game.sport];
   if (!py) return Promise.resolve({ parts: [] });
   const key = `${game.match}|${game.kickoff}`;

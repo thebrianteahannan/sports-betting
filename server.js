@@ -362,7 +362,7 @@ async function settleArchive(id, result) {
 
 function sendPage(res, html) {
   const id = JSON.stringify(require("./site-build").id());
-  send(res, 200, String(html).replace('window.SITE_BUILD=""', `window.SITE_BUILD=${id}`), TYPES[".html"]);
+  send(res, 200, String(html).replace('window.SITE_BUILD=""', `window.SITE_BUILD=${id}`), TYPES[".html"], "no-store, no-cache, must-revalidate, max-age=0");
 }
 
 function send(res, code, body, type, cache) {

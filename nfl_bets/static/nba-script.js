@@ -533,8 +533,21 @@ function scriptBetsBlock(bets, group, game, people, keep = {}, starsOnly = false
   return block;
 }
 
+function scriptBoardGame(game) {
+  if (!game || !game.match) return null;
+  const rows = (window.state && state.board && state.board.games) || [];
+  const kick = Date.parse(game.kickoff || "");
+  const same = (row) => row && (row.match === game.match || (typeof findSameGame === "function" && findSameGame(row.match, game.match)));
+  const hits = rows.filter(same);
+  const near = Number.isFinite(kick) ? hits.filter((row) => Math.abs(Date.parse(row.kickoff || "") - kick) < 36 * 3600000) : hits;
+  const hit = (near.length ? near : hits).slice().sort((a, b) => Math.abs(Date.parse(a.kickoff || "") - (Number.isFinite(kick) ? kick : Date.now())) - Math.abs(Date.parse(b.kickoff || "") - (Number.isFinite(kick) ? kick : Date.now())))[0];
+  if (hit) return { ...game, ...hit, sport: hit.sport || game.sport, kickoff: hit.kickoff || game.kickoff, espnId: hit.espnId || game.espnId || "" };
+  if (Number.isFinite(kick) && kick <= Date.now()) return game;
+  return /^(NBA|NFL|NHL)$/.test(String(game.sport || "")) ? game : null;
+}
+
 function nbaScript(holder, game, people) {
-  const full = game && (((window.state && state.board && state.board.games) || []).find((row) => row.match === game.match && row.kickoff === game.kickoff) || (Date.parse(game.kickoff) <= Date.now() ? game : null));
+  const full = scriptBoardGame(game);
   const match = full && /^(NBA|NFL|NHL)$/.test(full.sport) && [...holder.querySelectorAll(".find-match")].pop();
   if (!match || match.querySelector(":scope > .find-script:not(.find-news)")) { if (match && typeof gameWaitDone === "function") gameWaitDone(match, "script"); return; }
   const box = document.createElement("details");
