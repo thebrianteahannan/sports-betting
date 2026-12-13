@@ -186,7 +186,7 @@ function deskNavPaint() {
   const bets = onFind && deskSeeingBets();
   const badge = count ? ` <b>${count}</b>` : "";
   const button = (item) => {
-    const say = !window.deskWarmReady && { find: "Today's bets are loading.", live: "The games are loading.", rec: "Parlay's picks are loading.", manage: "Your bets are loading." }[item[2]];
+    const say = !(window.deskPartOn && deskPartOn(item[2])) && { find: "Today's bets are loading.", live: "The games are loading.", rec: "Parlay's picks are loading.", manage: "Your bets are loading." }[item[2]];
     return `<button type="button" data-go="${item[2]}"${say ? ` class="corner-wait" data-note="${say}"` : ""}>${say || `${item[1]}${item[0] === "manage" ? badge : ""}`}</button>`;
   };
   const mine = button(["manage", "My Bets", "manage"]);

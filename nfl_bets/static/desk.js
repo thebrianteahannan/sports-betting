@@ -401,7 +401,7 @@ function birdSay(text, picks) {
     else { button.dataset.tab = tab; if (aim) button.dataset.aim = aim; }
     button.dataset.label = label;
     button.textContent = label;
-    if (tab === "menu" && !window.deskWarmReady && MENU_LOAD[aim || ""]) {
+    if (tab === "menu" && MENU_LOAD[aim || ""] && !deskPartOn(aim)) {
       button.classList.add("corner-wait");
       button.dataset.note = MENU_LOAD[aim || ""];
       button.textContent = MENU_LOAD[aim || ""];
@@ -418,10 +418,18 @@ function birdSay(text, picks) {
 }
 
 const MENU_LOAD = { find: "Today's bets are loading.", live: "The games are loading.", news: "The news is loading.", rec: "Parlay's picks are loading.", shared: "Those bets are loading." };
+const DESK_PART = { find: "today", manage: "today", rec: "today", shared: "today", live: "live", news: "news" };
+
+function deskPartOn(aim) {
+  const part = DESK_PART[aim || ""];
+  if (!part) return true;
+  return !!(window.deskPart && window.deskPart[part]);
+}
+window.deskPartOn = deskPartOn;
 
 function menuWaitRelease() {
-  if (!window.deskWarmReady) return;
-  document.querySelectorAll("#bird-picks button.corner-wait[data-label]").forEach((button) => {
+  document.querySelectorAll("#bird-picks button.corner-wait[data-menu]").forEach((button) => {
+    if (!deskPartOn(button.dataset.menu)) return;
     button.classList.remove("corner-wait");
     button.textContent = button.dataset.label;
     delete button.dataset.note;

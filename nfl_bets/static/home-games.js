@@ -62,11 +62,13 @@ window.whenBucket = whenBucket;
 let startWeekGames = [], startWeekAt = 0, startWeekLoading = false, startWeekWait = [];
 
 function homeLaterLoad() {
-  if (homeLater.loading || Date.now() - homeLater.at < 60 * 1000 || typeof loadFind !== "function") return;
+  if (window.deskLiveHold) return;
+  if (homeLater.job) return homeLater.job;
+  if (Date.now() - homeLater.at < 60 * 1000 || typeof loadFind !== "function") return;
   homeLater.loading = true;
   const day = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), next = day(Date.now() + 24 * 60 * 60 * 1000);
   const week = typeof startNeedsWeek === "function" && startNeedsWeek() && Date.now() - homeLater.weekAt >= 5 * 60 * 1000 ? loadFind("week").then((data) => loadedGames(Array.isArray(data && data.people) ? data.people : [], "week")) : Promise.resolve(null);
-  Promise.all([fetch("/api/live?all=1", { credentials: "same-origin" }).then((reply) => (reply.ok ? reply.json() : null)), week]).then(([live, games]) => {
+  homeLater.job = Promise.all([fetch("/api/live?all=1", { credentials: "same-origin" }).then((reply) => (reply.ok ? reply.json() : null)), week]).then(([live, games]) => {
     homeLater.live = (live && live.live) || [];
     homeLater.done = (live && live.done) || [];
     if (games) {
@@ -76,7 +78,8 @@ function homeLaterLoad() {
       startWeekAt = homeLater.weekAt;
       homeLater.tomorrow = games.filter((game) => day(Date.parse(game.kickoff || "")) === next).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
     }
-  }).catch((error) => console.log("[home-games] could not load live and tomorrow", error)).finally(() => { homeLater.at = Date.now(); homeLater.loading = false; homeGamesPaint(); if (typeof quickAddLiveRefresh === "function") quickAddLiveRefresh(); if (typeof manageWhen !== "undefined" && (manageWhen === "live" || manageWhen === "today" || (typeof manageWhenHeld !== "undefined" && !manageWhenHeld)) && typeof manageRefresh === "function") manageRefresh(); });
+  }).catch((error) => console.log("[home-games] could not load live and tomorrow", error)).finally(() => { homeLater.at = Date.now(); homeLater.loading = false; homeLater.job = null; homeGamesPaint(); if (typeof quickAddLiveRefresh === "function") quickAddLiveRefresh(); if (typeof manageWhen !== "undefined" && (manageWhen === "live" || manageWhen === "today" || (typeof manageWhenHeld !== "undefined" && !manageWhenHeld)) && typeof manageRefresh === "function") manageRefresh(); });
+  return homeLater.job;
 }
 
 function startWeekMerge(board, people) {
