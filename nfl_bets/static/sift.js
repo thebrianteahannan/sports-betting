@@ -918,8 +918,11 @@ function paintTrayBuild(tray) {
   const group = [...parlayPick.values()];
   const covered = !group.length || group.every((person) => legs.some((bet) => typeof legOwns === "function" ? legOwns(person, bet) : String(bet.label || "").startsWith(person.name)));
   if (legs.length < 1 || !covered) return;
+  const quotedRow = window.parlayOpenId && typeof saveList === "function" && saveList().find((one) => one.id === window.parlayOpenId);
+  const quoted = quotedRow && quotedRow.slipOdds && typeof saveSig === "function" && saveSig(quotedRow.legs || []) === saveSig(legs) ? Number(String(quotedRow.slipOdds).replace(/[−–]/g, "-").replace(/[^\d.+-]/g, "")) : NaN;
   const dec = legs.reduce((p, leg) => p * (1 + findRank(leg.odds)), 1);
-  const price = dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1));
+  const made = dec >= 2 ? Math.round((dec - 1) * 100) : Math.round(-100 / (dec - 1));
+  const price = Number.isFinite(quoted) && quoted ? quoted : made;
   const stake = typeof parlayStakeOf === "function" ? parlayStakeOf() : 5;
   const shown = Number.isInteger(stake) ? String(stake) : stake.toFixed(2);
   const cash = findCash(price, stake);

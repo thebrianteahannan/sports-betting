@@ -302,6 +302,7 @@ function saveNow() {
   entry.stake = stake;
   if (window.parlayStakeTyped || (at >= 0 && list[at].stakeTyped)) entry.stakeTyped = true;
   window.parlayStake = stake;
+  if (at >= 0 && list[at].slipOdds && saveSig(entry.legs) === saveSig(list[at].legs || [])) entry.slipOdds = list[at].slipOdds;
   if (at >= 0) list[at] = entry; else list.unshift(entry);
   saveStore(list);
   window.parlayOpenId = entry.id;
@@ -446,7 +447,7 @@ function saveRowStake(row) {
 }
 
 function saveRowWin(row) {
-  const price = savePrice(row.legs || []);
+  const price = (row && row.locked && row.lockedOdds) || (row && row.slipOdds) || savePrice((row && row.legs) || []);
   const n = Number(String(price).replace("+", ""));
   const stake = saveRowStake(row);
   if (!Number.isFinite(n) || !n || !(stake > 0)) return 0;

@@ -136,8 +136,8 @@ function manageCash(stake, legs) {
 
 function manageOddsSaid(row) {
   if (row.locked && row.lockedOdds) return row.lockedOdds;
-  const made = typeof savePrice === "function" ? savePrice(row.legs || []) : "";
-  return made || row.slipOdds || "";
+  if (row.slipOdds) return row.slipOdds;
+  return typeof savePrice === "function" ? savePrice(row.legs || []) : "";
 }
 
 function manageMoney(n) {

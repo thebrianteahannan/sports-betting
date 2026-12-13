@@ -314,6 +314,15 @@ function shotWait(board, file, go) {
     done() { clearInterval(timer); URL.revokeObjectURL(url); card.remove(); if (label) label.textContent = "Paste a bet"; },
   };
 }
+function shotStripTicket(data) {
+  const ticket = shotOdds(data && data.odds);
+  if (!ticket || !data) return data;
+  const clear = (leg) => (leg && shotOdds(leg.odds) === ticket ? { ...leg, odds: "" } : leg);
+  const legs = Array.isArray(data.legs) ? data.legs.map(clear) : data.legs;
+  const bets = Array.isArray(data.bets) ? data.bets.map((bet) => (bet && Array.isArray(bet.legs) ? { ...bet, legs: bet.legs.map(clear) } : bet)) : data.bets;
+  return { ...data, legs, bets };
+}
+
 function shotTickets(data) {
   if (Array.isArray(data.bets) && data.bets.length > 1) return data.bets.map((bet) => ({ legs: bet.legs || [] }));
   const legs = (data && data.legs) || [];
@@ -522,7 +531,7 @@ async function shotRead(board, file) {
     if (wait.signal.aborted) return;
     data = shotFill(data, wait);
     if (data == null) return;
-    data = shotUseEdits(data, wait.edits());
+    data = shotStripTicket(shotUseEdits(data, wait.edits()));
     if (!data || !Array.isArray(data.legs) || !data.legs.length) {
       if (!response.ok) { console.log("[bet-shot] read failed", response.status, data); throw new Error((data && data.error) || `I could not read a bet on that screenshot. The server answered ${response.status}.`); }
       throw new Error("I could not read a bet on that screenshot.");
@@ -567,7 +576,7 @@ async function shotRead(board, file) {
         if (entry) {
           entry.stake = row.stake;
           const ticket = shotOdds(data.odds);
-          if (ticket && !(entry.legs || []).some((leg) => Number(leg.odds))) entry.slipOdds = ticket > 0 ? `+${ticket}` : String(ticket);
+          if (ticket) entry.slipOdds = ticket > 0 ? `+${ticket}` : String(ticket);
           if (group) entry.group = group;
           saveStore(list);
         }
@@ -584,7 +593,8 @@ async function shotRead(board, file) {
     const more = matched.length > 1 ? ` Saved ${matched.length} bets from that screenshot${group ? " in My stacks" : ""}.` : "";
     const told = [drafts.length && `FanDuel doesn't have ${drafts.map(({ leg }) => say(leg)).join(", ")} at that number. Keep the screenshot line, pick one of theirs, or leave it off.`, lost.length && `Not on FanDuel: ${lost.map(say).join(", ")}. Keep that line, or leave it off.`].filter(Boolean).join(" ");
     shotNote(board, `${told}${more}`.trim() || (missed.length ? "Keep the screenshot line, or leave it off." : ""));
-    if (matched.length === 1 && first) shotAskOdds(board, first, data.odds, typeof savePrice === "function" ? savePrice(((typeof saveList === "function" && saveList().find((one) => one.id === first)) || {}).legs || []) : "");
+    if (shotOdds(data.odds) && typeof paintParlay === "function") paintParlay();
+    else if (matched.length === 1 && first) shotAskOdds(board, first, data.odds, typeof savePrice === "function" ? savePrice(((typeof saveList === "function" && saveList().find((one) => one.id === first)) || {}).legs || []) : "");
     shotNearPaint(board, (matched.length > 1 ? openMissed : missed).map((leg) => ({ text: say(leg), leg, near: shotNear(people, leg, shotGame(people, leg, matched.length > 1 ? openFound : found)) })));
   } catch (error) {
     if (wait.signal.aborted) return;

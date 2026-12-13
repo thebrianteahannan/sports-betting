@@ -394,11 +394,24 @@ async function loadIssues() {
   }
 }
 
+function issueShotBig(src) {
+  const old = document.getElementById("issue-shot-big");
+  if (old) old.remove();
+  if (!src) return;
+  const pop = Object.assign(document.createElement("button"), { id: "issue-shot-big", type: "button", innerHTML: `<img alt="" src="${String(src).replace(/"/g, "&quot;")}">` });
+  pop.setAttribute("aria-label", "Close the screenshot");
+  pop.addEventListener("click", () => pop.remove());
+  document.body.append(pop);
+}
+
 function bindIssues() {
   const list = document.getElementById("admin-issues");
   if (!list || list.dataset.bound) return;
   list.dataset.bound = "1";
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") { const open = document.getElementById("issue-shot-big"); if (open) open.remove(); } });
   list.addEventListener("click", async (event) => {
+    const shot = event.target.closest("img.issue-shot");
+    if (shot) { event.preventDefault(); event.stopPropagation(); issueShotBig(shot.currentSrc || shot.src); return; }
     const statusBtn = event.target.closest("[data-issue-status]");
     if (statusBtn) {
       const id = statusBtn.dataset.issueId || "";
