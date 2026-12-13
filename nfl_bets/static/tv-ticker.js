@@ -36,7 +36,7 @@ function tvTickCardHtml(pick, guest) {
   const price = odds > 0 ? `+${odds}` : String(odds);
   const win = (odds > 0 ? (5 * odds) / 100 : (5 * 100) / Math.abs(odds)).toFixed(2);
   const when = pick.kickoff ? new Date(pick.kickoff).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET" : "";
-  const share = `<button type="button" class="tv-tick-share" data-tick-share>Share with a friend</button>`;
+  const share = `<button type="button" class="tv-tick-share" data-tick-share>Share</button>`;
   const open = guest ? `<p class="gate-sample-more">Sign up or sign in to open the game and the rest of tonight's picks.</p><button type="button" class="tv-tick-open" data-tick-join>Start free for 7 days</button>` : `<button type="button" class="tv-tick-open" data-tick-open>Open the game &#8250;</button>`;
   const acts = guest ? `${share}${open}` : `<div class="tv-tick-acts">${share}${open}</div>`;
   const more = guest ? `<button type="button" class="tv-tick-more" data-tick-login>Sign in</button>` : `<button type="button" class="tv-tick-more" data-tick-more>View more recommended bets &#8250;</button>`;
