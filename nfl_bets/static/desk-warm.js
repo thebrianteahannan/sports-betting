@@ -9,6 +9,7 @@ function deskWarmStart() {
   const finish = () => {
     if (window.deskWarmReady) return;
     window.deskWarmReady = true;
+    if (typeof menuWaitRelease === "function") menuWaitRelease();
     if (typeof tvTickWarmGo === "function") tvTickWarmGo();
   };
   loadFind("today").then((data) => {

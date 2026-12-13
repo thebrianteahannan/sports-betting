@@ -169,7 +169,7 @@ function deskNavPaint() {
     nav.id = "desk-nav";
     nav.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-go]");
-      if (!button) return;
+      if (!button || button.classList.contains("corner-wait")) return;
       if (button.dataset.go === "quick") { deskOpenQuick(); return; }
       if (button.dataset.go === "picks") { deskScrollTo(document.querySelector("#desk-glass-in .find-board > .find-start")); return; }
       if (button.dataset.go === "manage") { deskOpenBets(); return; }
@@ -185,7 +185,10 @@ function deskNavPaint() {
   const onRec = page && page.page === "rec";
   const bets = onFind && deskSeeingBets();
   const badge = count ? ` <b>${count}</b>` : "";
-  const button = (item) => `<button type="button" data-go="${item[2]}">${item[1]}${item[0] === "manage" ? badge : ""}</button>`;
+  const button = (item) => {
+    const say = !window.deskWarmReady && { find: "Today's bets are loading.", live: "The games are loading.", rec: "Parlay's picks are loading.", manage: "Your bets are loading." }[item[2]];
+    return `<button type="button" data-go="${item[2]}"${say ? ` class="corner-wait" data-note="${say}"` : ""}>${say || `${item[1]}${item[0] === "manage" ? badge : ""}`}</button>`;
+  };
   const mine = button(["manage", "My Bets", "manage"]);
   const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : mine) : onRec ? mine : "";
   const html = toggle + DESK_NAV.filter((item) => item[0] !== here && !((onFind || onRec) && (item[0] === "find" || item[0] === "manage"))).map(button).join("");

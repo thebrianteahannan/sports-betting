@@ -31,9 +31,24 @@ async function load(readKey) {
   return { issues: Array.isArray(data.issues) ? data.issues : [] };
 }
 
+function stampNumbers(issues) {
+  let max = issues.reduce((top, item) => Math.max(top, Number(item.n) || 0), 0);
+  let changed = false;
+  [...issues].reverse().forEach((item) => {
+    if (item.n) return;
+    max += 1;
+    item.n = max;
+    item.prompt = promptOf(item);
+    changed = true;
+  });
+  return changed;
+}
+
 function promptOf(row) {
   const kind = KINDS[row.kind] || "Something looks wrong";
-  const lines = ["Something is wrong on Parlay of the Day. Fix it.", ""];
+  const lines = [];
+  if (row.n) lines.push(`Issue #${row.n}`, "");
+  lines.push("Something is wrong on Parlay of the Day. Fix it.", "");
   lines.push(`Page: ${row.page || "/"}`);
   if (row.heading) lines.push(`On screen: ${row.heading}`);
   if (row.doing) lines.push(`They were: ${row.doing}`);
@@ -52,6 +67,7 @@ async function save(readKey, writeKey, user, body) {
   const kind = KINDS[body.kind] ? body.kind : "wrong";
   const row = {
     id: crypto.randomBytes(8).toString("hex"),
+    n: 0,
     at: new Date().toISOString(),
     userId: (user && user.id) || "",
     name: clip((user && (user.name || user.email)) || "Guest", 80) || "Guest",
@@ -68,8 +84,10 @@ async function save(readKey, writeKey, user, body) {
   };
   const shot = shotOf(body);
   if (shot) { row.shot = shot.shot; row.shotMime = shot.shotMime; }
-  row.prompt = promptOf(row);
   const data = await load(readKey);
+  stampNumbers(data.issues);
+  row.n = data.issues.reduce((top, item) => Math.max(top, Number(item.n) || 0), 0) + 1;
+  row.prompt = promptOf(row);
   data.issues.unshift(row);
   data.issues = data.issues.slice(0, 40);
   data.issues.forEach((item, index) => { if (index > 24) { delete item.shot; delete item.shotMime; } });
@@ -80,6 +98,7 @@ async function save(readKey, writeKey, user, body) {
 function view(row) {
   return {
     id: row.id,
+    n: Number(row.n) || 0,
     at: row.at,
     name: row.name || "Guest",
     kind: row.kind,
@@ -126,8 +145,9 @@ async function mark(readKey, writeKey, body) {
   return list(readKey);
 }
 
-async function list(readKey) {
+async function list(readKey, writeKey) {
   const data = await load(readKey);
+  if (writeKey && stampNumbers(data.issues)) await writeKey(KEY, data);
   return { issues: data.issues.slice(0, 40).map(view) };
 }
 

@@ -696,7 +696,8 @@ window.addEventListener("popstate", () => {
 });
 
 document.getElementById("bird-guide").addEventListener("pointerdown", (event) => {
-  const star = event.target.closest("#greet-rate [data-card]"); if (star && window.openStrategy) { event.preventDefault(); openStrategy(star.dataset.card, star.dataset.part || ""); return; } const menu = event.target.closest("[data-menu]");
+  const star = event.target.closest("#greet-rate [data-card]"); if (star && window.openStrategy) { event.preventDefault(); openStrategy(star.dataset.card, star.dataset.part || ""); return; }   const menu = event.target.closest("[data-menu]");
+  if (menu && menu.classList.contains("corner-wait")) { event.preventDefault(); return; }
   if (menu) { event.preventDefault(); window.asking = true; goFull(); birdMenu(menu.dataset.menu); return; }
   if (!event.target.closest("#bird-picks button")) return;
   const line = (document.getElementById("bird-line") || {}).textContent || "";

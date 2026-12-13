@@ -744,7 +744,7 @@ async function onRequest(req, res) {
     if (req.method === "GET" && url.pathname === "/api/issues") {
       const user = await memberFrom(req);
       if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
-      sendJson(res, await issuesApi.list(readKey));
+      sendJson(res, await issuesApi.list(readKey, writeKey));
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/issues/shot") {

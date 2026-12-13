@@ -399,7 +399,14 @@ function birdSay(text, picks) {
     button.type = "button";
     if (tab === "quiz" || tab === "ask" || tab === "menu" || tab === "parrot") button.dataset[tab] = aim || "";
     else { button.dataset.tab = tab; if (aim) button.dataset.aim = aim; }
-    button.textContent = label; if (off === "off") button.disabled = true; else if (off === "on") button.classList.add("on");
+    button.dataset.label = label;
+    button.textContent = label;
+    if (tab === "menu" && !window.deskWarmReady && MENU_LOAD[aim || ""]) {
+      button.classList.add("corner-wait");
+      button.dataset.note = MENU_LOAD[aim || ""];
+      button.textContent = MENU_LOAD[aim || ""];
+    }
+    if (off === "off") button.disabled = true; else if (off === "on") button.classList.add("on");
     row.append(button);
   });
   box.hidden = false;
@@ -409,6 +416,19 @@ function birdSay(text, picks) {
   void head.offsetWidth;
   head.classList.add("bird-talk");
 }
+
+const MENU_LOAD = { find: "Today's bets are loading.", live: "The games are loading.", news: "The news is loading.", rec: "Parlay's picks are loading.", shared: "Those bets are loading." };
+
+function menuWaitRelease() {
+  if (!window.deskWarmReady) return;
+  document.querySelectorAll("#bird-picks button.corner-wait[data-label]").forEach((button) => {
+    button.classList.remove("corner-wait");
+    button.textContent = button.dataset.label;
+    delete button.dataset.note;
+  });
+  if (typeof deskNavPaint === "function") deskNavPaint();
+}
+window.menuWaitRelease = menuWaitRelease;
 
 function birdBump() {
   clearTimeout(birdTimer);

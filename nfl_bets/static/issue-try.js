@@ -93,7 +93,7 @@ function issueTryTaps(clicks, note, token) {
 
 function issueTestSave(row) {
   try {
-    sessionStorage.setItem("pod-issue-try", JSON.stringify({ id: (row && row.id) || "", note: (row && row.note) || "", clicks: (row && row.clicks) || "" }));
+    sessionStorage.setItem("pod-issue-try", JSON.stringify({ id: (row && row.id) || "", n: (row && row.n) || 0, note: (row && row.note) || "", clicks: (row && row.clicks) || "" }));
   } catch (error) {}
 }
 
@@ -108,12 +108,43 @@ function issueTestShow(row) {
       if (event.target.closest("[data-issue-fix]")) issueTestFix();
       else if (event.target.closest("[data-issue-back]")) issueTestReturn();
     });
+    issueTestDrag(bar);
     document.body.append(bar);
   }
   bar.dataset.id = row.id;
   const note = bar.querySelector(".issue-test-note");
-  if (note) note.textContent = row.note ? `Testing. ${row.note}` : "Testing this report.";
+  if (note) note.textContent = `${row.n ? `#${row.n}. ` : ""}${row.note ? `Testing. ${row.note}` : "Testing this report."}`;
   document.body.classList.add("issue-testing");
+}
+
+function issueTestDrag(bar) {
+  const note = bar.querySelector(".issue-test-note");
+  if (!note) return;
+  note.addEventListener("pointerdown", (event) => {
+    if (event.button != null && event.button !== 0) return;
+    event.preventDefault();
+    const box = bar.getBoundingClientRect();
+    const dx = event.clientX - box.left;
+    const dy = event.clientY - box.top;
+    bar.style.right = "auto";
+    bar.style.bottom = "auto";
+    bar.classList.add("issue-test-drag");
+    const place = (ev) => {
+      const x = Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, ev.clientX - dx));
+      const y = Math.max(8, Math.min(window.innerHeight - bar.offsetHeight - 8, ev.clientY - dy));
+      bar.style.left = `${x}px`;
+      bar.style.top = `${y}px`;
+    };
+    place(event);
+    const move = (ev) => place(ev);
+    const up = () => {
+      bar.classList.remove("issue-test-drag");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  });
 }
 
 function issueTestClear() {

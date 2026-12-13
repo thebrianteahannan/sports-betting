@@ -368,13 +368,13 @@ function paintIssues(payload) {
   const statusBtn = (row, status, label) => `<button type="button" data-issue-id="${esc(row.id)}" data-issue-status="${status}"${row.status === status ? " class=\"on\"" : ""}>${label}</button>`;
   list.innerHTML = rows.map((row) => {
     issuePrompts[row.id] = row.prompt || "";
-    issueTries[row.id] = { id: row.id, page: row.page || "/", doing: row.doing || "", clicks: row.clicks || "", note: row.note || "" };
+    issueTries[row.id] = { id: row.id, n: row.n || 0, page: row.page || "/", doing: row.doing || "", clicks: row.clicks || "", note: row.note || "" };
     const stamp = typeof when === "function" ? `${when(row.at)} ET` : String(row.at || "");
     const wrote = row.note ? `<p>${esc(row.note)}</p>` : "";
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
     const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
-    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
+    return `<div class="rec-bet issue-${esc(status)}"><b>#${row.n || "?"} · ${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
   }).join("");
 }
 
