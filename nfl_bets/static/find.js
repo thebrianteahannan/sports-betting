@@ -93,6 +93,32 @@ function loadFind(span) {
   return pending;
 }
 
+const FIND_TODAY = "pod-find-today";
+
+function findTodayRead() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FIND_TODAY) || "");
+    if (!saved || !saved.data) return null;
+    return loadFindReady(saved.data);
+  } catch (error) {
+    return null;
+  }
+}
+
+function findTodayWrite(data) {
+  try { localStorage.setItem(FIND_TODAY, JSON.stringify({ at: Date.now(), data })); } catch (error) {}
+}
+
+function findStale(board) {
+  if (!board || board.querySelector(".find-stale")) return;
+  const note = document.createElement("p");
+  note.className = "quiet find-stale";
+  note.textContent = "Prices are from the last visit.";
+  const head = board.querySelector("h2");
+  if (head) head.after(note);
+  else board.prepend(note);
+}
+
 function paintFind() {
   if (!window.pageUrlHold && typeof pageUrl === "function") pageUrl("find");
   window.asking = true;
@@ -119,16 +145,29 @@ function paintFind() {
   board.className = "rec-board find-board";
   board.dataset.page = "find";
   if (typeof quickAddReset === "function") quickAddReset({ when: true });
-  const saved = findParts.today && findParts.today.data && Date.now() - findParts.today.at < 30 * 60 * 1000;
-  if (!saved) board.innerHTML = `<div class="bet-load"><span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Looking up the board.</p></div>`;
+  const fresh = findParts.today && findParts.today.data && Date.now() - findParts.today.at < 30 * 60 * 1000 ? findParts.today.data : null;
+  const cached = fresh || findTodayRead();
+  if (!cached) board.innerHTML = `<div class="bet-load"><span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Looking up the board.</p></div>`;
   const hold = document.getElementById("desk-hold");
   if (hold) [...row.children].forEach((node) => hold.append(node));
   row.append(board);
   row.scrollTop = 0;
+  if (cached) {
+    fillFind(board, cached);
+    if (!fresh) findStale(board);
+  }
   loadFind("today").then((data) => {
     if (!board.isConnected) return;
-    fillFind(board, data);
-  }).catch(() => { if (board.isConnected && !board.querySelector("h2")) fillFind(board, {}); });
+    findTodayWrite(data);
+    const note = board.querySelector(".find-stale");
+    if (note) note.remove();
+    if (board.reloadPeople) board.reloadPeople(data);
+    else fillFind(board, data);
+  }).catch(() => {
+    if (!board.isConnected) return;
+    if (board.people) { if (!fresh) findStale(board); return; }
+    if (!board.querySelector("h2")) fillFind(board, {});
+  });
 }
 
 function mergeFindWeek(board, more) {

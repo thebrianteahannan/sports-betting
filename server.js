@@ -23,6 +23,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { createIgnore } = require("./desk-ignore");
 const { createAdmins } = require("./desk-admins");
 const { createDocs } = require("./desk-docs"); const { chooseBet } = require("./choose-api");
@@ -365,23 +366,42 @@ function sendPage(res, html) {
   send(res, 200, String(html).replace('window.SITE_BUILD=""', `window.SITE_BUILD=${id}`), TYPES[".html"], "no-store, no-cache, must-revalidate, max-age=0");
 }
 
+const zipMemo = new Map();
+
+function zipBody(res, plain, type) {
+  const kind = String(type || "");
+  if (!res.gzipOk || plain.length < 1024 || !/javascript|text\/css|json/.test(kind)) return plain;
+  const key = crypto.createHash("sha1").update(plain).digest("hex");
+  let hit = zipMemo.get(key);
+  if (!hit) {
+    hit = zlib.gzipSync(plain);
+    zipMemo.set(key, hit);
+    if (zipMemo.size > 30) zipMemo.delete(zipMemo.keys().next().value);
+  }
+  return hit;
+}
+
 function send(res, code, body, type, cache) {
-  const raw = Buffer.from(body);
-  res.writeHead(code, {
+  const plain = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  const raw = zipBody(res, plain, type);
+  const headers = {
     "Content-Type": type || "application/json; charset=utf-8",
     "Cache-Control": cache || "no-store",
     "Content-Length": raw.length,
-  });
+  };
+  if (raw !== plain) { headers["Content-Encoding"] = "gzip"; headers.Vary = "Accept-Encoding"; }
+  res.writeHead(code, headers);
   res.end(raw);
 }
 
 function sendJson(res, payload, code, headers) {
-  const raw = Buffer.from(JSON.stringify(payload));
+  const plain = Buffer.from(JSON.stringify(payload));
+  const raw = zipBody(res, plain, "application/json; charset=utf-8");
   res.writeHead(code || 200, Object.assign({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Content-Length": raw.length,
-  }, headers || {}));
+  }, raw !== plain ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}, headers || {}));
   res.end(raw);
 }
 
@@ -649,7 +669,9 @@ function serveStatic(res, name, cache) {
 const server = http.createServer((req, res) => require("./egress").scope(() => onRequest(req, res)));
 
 async function onRequest(req, res) {
+  res.gzipOk = /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
   const url = new URL(req.url || "/", "http://localhost");
+  pageHold += 1;
   try {
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/fantasy" || url.pathname === "/build" || url.pathname === "/recommended" || url.pathname === "/history" || url.pathname === "/movement" || url.pathname === "/bets" || url.pathname === "/strategies")) {
       let made = null;
@@ -661,11 +683,19 @@ async function onRequest(req, res) {
       send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], keepFor(url));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/bundle.css") {
+      send(res, 200, require("./script-bundle").bundlePage().css, TYPES[".css"], keepFor(url));
+      return;
+    }
     if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
       serveStatic(res, url.pathname.slice(1), keepFor(url));
       return;
     }
     if (req.method === "GET" && url.pathname.startsWith("/scene/") && !url.pathname.includes("..")) {
+      serveStatic(res, url.pathname.slice(1), keepFor(url));
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/marks/") && !url.pathname.includes("..")) {
       serveStatic(res, url.pathname.slice(1), keepFor(url));
       return;
     }
@@ -1236,15 +1266,64 @@ async function onRequest(req, res) {
     sendJson(res, { error: "not found" }, 404);
   } catch (err) {
     sendJson(res, { error: err.message || "The site could not answer." }, 400);
+  } finally {
+    pageHold -= 1;
   }
+}
+
+let pageHold = 0;
+const tickJobs = new Map();
+let tickPump = false;
+
+function afterPage() {
+  if (pageHold > 0) return new Promise((resolve) => setTimeout(resolve, 25)).then(afterPage);
+  return Promise.resolve();
+}
+
+function pumpTicks() {
+  if (tickPump) return;
+  tickPump = true;
+  const step = () => {
+    if (pageHold > 0) { setTimeout(step, 25); return; }
+    const next = tickJobs.keys().next();
+    if (next.done) { tickPump = false; return; }
+    const name = next.value;
+    const job = tickJobs.get(name);
+    tickJobs.delete(name);
+    Promise.resolve().then(job).catch((error) => console.error(name + " failed:", error)).finally(() => setImmediate(step));
+  };
+  setImmediate(step);
+}
+
+function wantTick(name, job) {
+  tickJobs.set(name, job);
+  pumpTicks();
 }
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log("Parlay of the Day site on port " + PORT);
-  require("./price-log").prime();
-  const warm = () => { board().then((now) => Promise.all([require("./live-recs").recWarm(now), require("./game-keep").keepWarm(now), require("./line-clock").lineTick(now), require("./price-log").tick(now).then(() => require("./price-trends").tick())])).catch((error) => console.error("live recs warm failed:", error)); require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error)); };
-  const fair = () => require("./live-recs").fairTick().catch((error) => console.error("fair price failed:", error));
-  const liveTick = () => require("./live-api").liveBoard(true, { refresh: true }).catch((error) => console.error("live board tick failed:", error));
+  wantTick("prime", () => require("./price-log").prime());
+  const warm = () => wantTick("warm", async () => {
+    try {
+      const now = await board();
+      await afterPage();
+      await require("./live-recs").recWarm(now);
+      await afterPage();
+      await require("./game-keep").keepWarm(now);
+      await afterPage();
+      await require("./line-clock").lineTick(now);
+      await afterPage();
+      await require("./price-log").tick(now);
+      await afterPage();
+      await require("./price-trends").tick();
+    } catch (error) {
+      console.error("live recs warm failed:", error);
+    }
+    await afterPage();
+    require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error));
+  });
+  const fair = () => wantTick("fair", () => require("./live-recs").fairTick().catch((error) => console.error("fair price failed:", error)));
+  const liveTick = () => wantTick("live", () => require("./live-api").liveBoard(true, { refresh: true }).catch((error) => console.error("live board tick failed:", error)));
   setTimeout(liveTick, 8000); setInterval(liveTick, 20000);
   setTimeout(warm, 30000); setInterval(warm, 10 * 60000);
   setTimeout(fair, 45000); setInterval(fair, 30 * 60000);

@@ -16,9 +16,33 @@ function json(url, keep = KEEP) {
   return promise;
 }
 
+function savedMark(name) {
+  const logos = teamLogos() || {};
+  if (!name) return "";
+  if (logos[name]) return logos[name];
+  const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
+  const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+  const exact = keys.find((key) => flat(key) === flat(name));
+  if (exact) return logos[exact];
+  const word = ` ${String(name).split(/\s+/).pop()}`;
+  const near = keys.filter((key) => key.endsWith(word));
+  return near.length === 1 ? logos[near[0]] : "";
+}
+
+function stampGame(game) {
+  if (!game) return;
+  ["away", "home"].forEach((slot) => {
+    const team = game[slot];
+    if (!team || typeof team !== "object") return;
+    const saved = savedMark(team.name || game[`${slot}Name`] || "");
+    if (saved) team.logo = saved;
+  });
+}
+
 function side(comp, where) {
   const row = (comp.competitors || []).find((item) => item.homeAway === where) || {}, team = row.team || {};
-  return { name: team.displayName || "", short: team.abbreviation || "", logo: team.logo || ((team.logos || [])[0] || {}).href || "", color: team.color ? `#${team.color}` : "", score: row.score == null ? "" : String(row.score) };
+  const name = team.displayName || "";
+  return { name, short: team.abbreviation || "", logo: savedMark(name) || team.logo || ((team.logos || [])[0] || {}).href || "", color: team.color ? `#${team.color}` : "", score: row.score == null ? "" : String(row.score) };
 }
 
 function boxOf(data) {
@@ -125,7 +149,9 @@ function sawGames(board) {
 }
 
 function shapeSnap(saved, all) {
-  return { at: saved.at, live: saved.live || [], next: saved.next || [], ...(all ? { done: saved.done || [] } : {}) };
+  const board = { at: saved.at, live: saved.live || [], next: saved.next || [], ...(all ? { done: saved.done || [] } : {}) };
+  ["live", "next", "done"].forEach((key) => (board[key] || []).forEach(stampGame));
+  return board;
 }
 
 async function readSnap() {
@@ -214,24 +240,11 @@ async function liveWeek(board) {
   const tail = (name) => String(name || "").toLowerCase().trim().split(/\s+/).pop(), slate = [];
   const days = [...new Set(games.map((game) => `${game.sport}|${fmt.format(Date.parse(game.kickoff)).replace(/-/g, "")}`))];
   await Promise.all(LEAGUES.flatMap(([sport, path]) => days.filter((day) => day.startsWith(`${sport}|`)).map((day) => [sport, path, day.split("|")[1]])).map(([sport, path, day]) => json(`${BASE}/${path}/scoreboard?dates=${day}`).then((data) => (data.events || []).forEach((ev) => { const comp = (ev.competitions || [])[0] || {}; slate.push({ sport, when: ev.date, away: side(comp, "away"), home: side(comp, "home") }); })).catch(() => null)));
-  const logos = teamLogos() || {};
-  const mark = (name) => {
-    if (!name) return "";
-    if (logos[name]) return logos[name];
-    const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
-    const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
-    const exact = keys.find((key) => flat(key) === flat(name));
-    if (exact) return logos[exact];
-    const word = ` ${String(name).split(/\s+/).pop()}`;
-    const near = keys.filter((key) => key.endsWith(word));
-    return near.length === 1 ? logos[near[0]] : "";
-  };
   games.forEach((game) => {
     const [away, home] = game.match.split(" @ "), hit = slate.find((ev) => ev.sport === game.sport && tail(ev.away.name) === tail(game.awayName || away) && tail(ev.home.name) === tail(game.homeName || home) && Math.abs(Date.parse(ev.when) - Date.parse(game.kickoff)) < 12 * 3600000);
     game.away = hit ? { ...hit.away, score: "" } : { name: game.awayName || away || "" };
     game.home = hit ? { ...hit.home, score: "" } : { name: game.homeName || home || "" };
-    if (!game.away.logo) game.away.logo = mark(game.away.name || game.awayName || away);
-    if (!game.home.logo) game.home.logo = mark(game.home.name || game.homeName || home);
+    stampGame(game);
   });
   weekMem = { at: Date.now(), games };
   return lineWeek(games);

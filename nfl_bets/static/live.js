@@ -34,25 +34,41 @@ function liveTime(when) {
 }
 
 let liveLogoMap = null;
+function liveSavedSrc(name) {
+  const logos = liveLogoMap;
+  if (!logos || !name) return "";
+  if (logos[name]) return logos[name];
+  const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
+  const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
+  const want = flat(name);
+  const hit = logos[keys.find((key) => flat(key) === want) || ""] || "";
+  if (hit) return hit;
+  const word = ` ${String(name).split(/\s+/).pop()}`;
+  const near = keys.filter((key) => key.endsWith(word));
+  return near.length === 1 ? logos[near[0]] : "";
+}
+
+function liveMarkHtml(team) {
+  const saved = liveSavedSrc(team && team.name) || (team && String(team.logo || "").startsWith("/marks/") ? team.logo : "");
+  return saved ? `<img src="${liveEsc(saved)}" alt=""/>` : "";
+}
+
 function liveLogoFill(box) {
-  const bare = [...box.querySelectorAll(".live-side")].filter((node) => !node.querySelector("img"));
-  if (!bare.length) return;
+  const sides = [...box.querySelectorAll(".live-side")];
+  if (!sides.length) return;
   const apply = (logos) => {
-    const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
-    const flat = (text) => String(text || "").toLowerCase().replace(/^los angeles\b/, "la").replace(/[^a-z0-9]/g, "");
-    bare.forEach((node) => {
-      if (node.querySelector("img")) return;
-      const name = (node.querySelector("b") || {}).textContent || "";
-      const want = flat(name);
-      const hit = logos[name] || logos[keys.find((key) => flat(key) === want) || ""] || "";
-      const word = ` ${name.split(/\s+/).pop()}`;
-      const near = keys.filter((key) => key.endsWith(word));
-      const logo = hit || (near.length === 1 ? logos[near[0]] : "");
+    liveLogoMap = logos;
+    sides.forEach((node) => {
+      const name = node.dataset.name || (node.querySelector("b") || {}).textContent || "";
+      const logo = liveSavedSrc(name);
       if (!logo) return;
-      const img = document.createElement("img");
-      img.alt = "";
-      img.src = logo;
-      node.prepend(img);
+      let img = node.querySelector("img");
+      if (!img) {
+        img = document.createElement("img");
+        img.alt = "";
+        node.prepend(img);
+      }
+      if (img.getAttribute("src") !== logo) img.src = logo;
     });
   };
   if (liveLogoMap) { apply(liveLogoMap); return; }
@@ -65,7 +81,8 @@ function liveLogoFill(box) {
 }
 
 function liveSide(team, lead, key, record, mark) {
-  return `<span class="live-side${lead ? " lead" : ""}${mark ? ` ${mark}` : ""}">${team.logo ? `<img src="${liveEsc(team.logo)}" alt=""/>` : ""}<b>${liveEsc(team.short || team.name)}</b>${record ? `<em class="live-record">${liveEsc(record)}</em>` : ""}<i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
+  const name = team.name ? ` data-name="${liveEsc(team.name)}"` : "";
+  return `<span class="live-side${lead ? " lead" : ""}${mark ? ` ${mark}` : ""}"${name}>${liveMarkHtml(team)}<b>${liveEsc(team.short || team.name)}</b>${record ? `<em class="live-record">${liveEsc(record)}</em>` : ""}<i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
 }
 
 const LIVE_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["Payout", "Picked for the price. Judged by the dollars it makes over many bets."] };
@@ -607,14 +624,15 @@ function liveStandRow(item, place) {
   const foe = item.side === "away" ? (item.game.home || {}) : (item.game.away || {});
   const mark = item.side === "away" ? "@" : "vs";
   const foeName = foe.short || String(foe.name || item.game[item.side === "away" ? "homeName" : "awayName"] || "").split(/\s+/).pop();
-  const logo = team.logo ? `<img src="${liveEsc(team.logo)}" alt="">` : "";
+  const logo = liveMarkHtml(team);
   const when = liveStandWhen(item.game);
   const whenHtml = `${when.later ? `<em>${liveEsc(when.later)}</em>` : ""}${liveEsc(when.text)}`;
   const key = liveStandKey(item);
   const open = liveStandPick === key;
   const more = open ? "" : liveStandMore(item);
   const card = open ? `<div class="live-stand-card">${liveStandCard(item)}</div>` : "";
-  return `<div class="live-stand-row${open ? " is-open" : ""}"><button type="button" class="live-stand-line" data-stand="${liveEsc(key)}" aria-expanded="${open ? "true" : "false"}"><span class="seed">${place}</span><span class="live-side">${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></button>${more ? `<div class="live-stand-more">${more}</div>` : ""}${card}</div>`;
+  const teamName = team.name ? ` data-name="${liveEsc(team.name)}"` : "";
+  return `<div class="live-stand-row${open ? " is-open" : ""}"><button type="button" class="live-stand-line" data-stand="${liveEsc(key)}" aria-expanded="${open ? "true" : "false"}"><span class="seed">${place}</span><span class="live-side"${teamName}>${logo}<b>${liveEsc(team.short || item.row.short || team.name || "")}</b></span><span class="rec">${liveEsc(item.row.record || "")}</span><span class="opp">${liveEsc(`${mark} ${foeName}`)}</span><span class="when">${whenHtml}</span></button>${more ? `<div class="live-stand-more">${more}</div>` : ""}${card}</div>`;
 }
 
 function liveDivisionCards(list, sport) {
