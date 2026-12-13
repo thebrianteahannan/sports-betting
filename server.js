@@ -955,6 +955,13 @@ async function onRequest(req, res) {
         sendJson(res, await issuesApi.save(readKey, writeKey, user, body || {}));
         return;
       }
+      if (url.pathname === "/api/admin/fantasy-use") {
+        const user = await memberFrom(req);
+        if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+        const dropped = await require("./fantasy-use").drop(readKey, writeKey, (body || {}).name);
+        sendJson(res, dropped, dropped.error ? 400 : 200);
+        return;
+      }
       if (url.pathname === "/api/billing/checkout" || url.pathname === "/api/billing/portal") {
         const user = await memberFrom(req);
         if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }

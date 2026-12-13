@@ -1546,14 +1546,6 @@ if (typeof saveTips === "function") {
 if (typeof paintParlay === "function") {
   const paintParlayStart = paintParlay;
   paintParlay = function () {
-    if (window.saveStacksOpen) {
-      window.saveStacksOpen = false;
-      if (typeof showTab === "function") showTab("profile");
-      if (typeof showAdminTab === "function") showAdminTab("strategies");
-      if (typeof paintAdminStrategies === "function") paintAdminStrategies();
-      const host = document.getElementById("admin-strategies");
-      if (host) setTimeout(() => host.scrollIntoView({ block: "start" }), 60);
-    }
     paintParlayStart.apply(this, arguments); startPlace();
   };
 }

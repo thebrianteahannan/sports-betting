@@ -164,9 +164,9 @@ function archiveGame(key, rows, day) {
 }
 
 function archivePanel() {
-  const panel = document.createElement("div");
+  const panel = document.createElement("details");
   panel.className = "find-done";
-  const top = document.createElement("p");
+  const top = document.createElement("summary");
   top.className = "find-done-top";
   top.innerHTML = `<b>Bet history</b><span>${esc(archiveTally(window.archiveRows.filter((row) => row.done)))}</span>`;
   panel.append(top);

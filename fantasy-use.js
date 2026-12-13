@@ -39,6 +39,23 @@ function note(readKey, writeKey, name) {
   return run;
 }
 
+async function dropNow(readKey, writeKey, name) {
+  const id = String(name || "").trim().replace(/^@/, "").toLowerCase();
+  if (!id) return { error: "Pick a username." };
+  const data = (await readKey(KEY)) || {};
+  const users = data.users && typeof data.users === "object" ? data.users : {};
+  if (!users[id]) return { error: "That username is already gone." };
+  delete users[id];
+  await writeKey(KEY, { users });
+  return { users: list({ users }) };
+}
+
+function drop(readKey, writeKey, name) {
+  const run = chain.then(() => dropNow(readKey, writeKey, name));
+  chain = run.catch((error) => { console.error("fantasy use:", error); return { error: "Could not delete that username." }; });
+  return run;
+}
+
 function list(data) {
   const now = Date.now();
   const today = dayKey(now);
@@ -58,4 +75,4 @@ function list(data) {
   }).filter((row) => row.name).sort((a, b) => Date.parse(b.last || 0) - Date.parse(a.last || 0));
 }
 
-module.exports = { note, list, KEY };
+module.exports = { note, list, drop, KEY };

@@ -22,7 +22,7 @@ function chatButton(label, fn, className) {
 async function chatCall(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { chat.on = false; chat.signedOut = true; chat.open = false; chatBubble(); chatPaint(); throw new Error("Sign in."); }
+  if (res.status === 401) { chat.on = false; chat.signedOut = document.body.classList.contains("needs-member"); chat.open = false; chatBubble(); chatPaint(); throw new Error("Sign in."); }
   if (!res.ok || data.error) throw new Error(data.error || "That did not go through.");
   return data;
 }
@@ -92,13 +92,14 @@ async function chatLoad() {
   const prev = chat.notifySnap;
   try {
     const data = await chatCall("/api/chat");
-    chat.on = true; chat.me = data.me; chat.rooms = data.rooms || [];
+    chat.on = true; chat.signedOut = false; chat.me = data.me; chat.rooms = data.rooms || [];
     if (chat.room && chat.view === "room" && chat.seen) { const row = chat.rooms.find((room) => room.id === chat.room.id); if (row) row.unread = chat.msgs.filter((msg) => !msg.gone && msg.from !== chat.me && msg.id > chat.seen).length; }
     if (chat.view === "list") chat.note = "";
   } catch (error) {
     if (chat.on) chat.note = error.message;
     console.log("[chat] list", error.message);
   } finally { chatListBusy = false; }
+  if (chat.again && !document.body.classList.contains("needs-member")) { chat.again = false; chat.signedOut = false; chatLoad(); return; }
   chatNotifyCheck(prev);
   chat.notifySnap = chatNotifySnap();
   chat.notifyReady = true;
@@ -124,12 +125,13 @@ function chatBubble() {
   if (who && go.parentElement !== who) who.prepend(go);
   else if (!who && !go.isConnected) document.body.append(go);
   if (who && !who.dataset.chatWatch) { who.dataset.chatWatch = "1"; new MutationObserver(() => { if (!who.contains(document.getElementById("chat-go"))) chatBubble(); }).observe(who, { childList: true }); }
+  const guest = document.body.classList.contains("needs-member");
   const live = !!chat.on && !chat.signedOut;
-  const locked = !live && (chat.signedOut || document.body.classList.contains("needs-member"));
   go.hidden = false;
   go.classList.toggle("corner-wait", !live);
-  go.disabled = !live && !locked;
-  if (locked) go.dataset.note = "Log in to open chats.";
+  go.disabled = false;
+  if (!live && (guest || chat.signedOut)) go.dataset.note = "Log in to open chats.";
+  else if (!live) go.dataset.note = "Chats are opening.";
   else delete go.dataset.note;
   let badge = go.querySelector(":scope > b");
   if (!badge) { badge = document.createElement("b"); badge.hidden = true; go.append(badge); }
@@ -615,3 +617,14 @@ setInterval(() => {
 }, 4000);
 chatBubble();
 chatLoad();
+let chatWasGuest = document.body.classList.contains("needs-member");
+new MutationObserver(() => {
+  const guest = document.body.classList.contains("needs-member");
+  if (chatWasGuest && !guest) {
+    chat.signedOut = false;
+    if (chatListBusy) chat.again = true;
+    else chatLoad();
+  }
+  chatWasGuest = guest;
+  chatBubble();
+}).observe(document.body, { attributes: true, attributeFilter: ["class"] });

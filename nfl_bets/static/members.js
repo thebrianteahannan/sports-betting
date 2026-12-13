@@ -107,9 +107,8 @@ function showMember(payload) {
   cornerReady("member-profile", "Profile", member.name || "");
   const wait = document.getElementById("gate-wait");
   if (wait) wait.hidden = true;
-  const heading = document.querySelector("#activity h2");
   window.memberAdmin = admin;
-  if (heading) heading.innerHTML = `${esc(member.name || "Your membership")}${admin ? `<a class="admin-tag" href="#profile-admin">Admin</a>` : ""}`;
+  memberHeading(member.name, admin);
   window.memberName = member.name || "";
   window.memberBorn = member.born || "";
   window.memberState = member.state || "";
@@ -233,6 +232,12 @@ function gateFromUrl() {
   if (gate !== "join" && gate !== "login" && gate !== "forgot") return;
   history.replaceState(null, "", "/");
   showGateMode(gate);
+}
+
+function memberHeading(name, admin) {
+  const heading = document.querySelector("#activity h2");
+  if (!heading) return;
+  heading.innerHTML = `${esc(name || "Your membership")}${admin ? `<a class="admin-tag" href="#profile-admin">Admin</a>` : ""}<button type="button" id="member-out">Sign out</button>`;
 }
 
 function cornerReady(id, label, name) {
@@ -442,8 +447,7 @@ async function saveCalledName(raw) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) return;
   window.memberName = (payload.member && payload.member.name) || "";
-  const heading = document.querySelector("#activity h2");
-  if (heading) heading.innerHTML = `${esc(window.memberName || "Your membership")}${window.memberAdmin ? `<a class="admin-tag" href="#profile-admin">Admin</a>` : ""}`;
+  memberHeading(window.memberName, window.memberAdmin);
   const call = document.getElementById("call-name");
   if (call) call.value = window.memberName;
   const who = document.querySelector("#member-profile");
