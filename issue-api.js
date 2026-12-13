@@ -16,6 +16,16 @@ function clip(text, n) {
   return String(text || "").replace(/\s+/g, " ").trim().slice(0, n);
 }
 
+function shotOf(body) {
+  const image = String((body && body.shot) || "").split(",").pop();
+  if (!image || image.length < 80) return null;
+  const blob = Buffer.from(image, "base64");
+  if (blob.length < 32 || blob.length > 700000) return null;
+  const mime = blob[0] === 0xff && blob[1] === 0xd8 ? "image/jpeg" : blob[0] === 0x89 ? "image/png" : "";
+  if (!mime) return null;
+  return { shot: image, shotMime: mime };
+}
+
 async function load(readKey) {
   const data = (await readKey(KEY)) || {};
   return { issues: Array.isArray(data.issues) ? data.issues : [] };
@@ -32,6 +42,7 @@ function promptOf(row) {
   if (row.clicks) lines.push(`Last taps: ${row.clicks}`);
   if (row.errors) lines.push(`Page errors: ${row.errors}`);
   if (row.view) lines.push(`Screen: ${row.view}`);
+  if (row.shot) lines.push("A screenshot of that screen is saved with this report.");
   if (row.stale) lines.push("They were on an older copy of the site.");
   lines.push("", "Change this page so the thing they were doing works. Leave the rest of the site alone.");
   return lines.join("\n");
@@ -55,10 +66,13 @@ async function save(readKey, writeKey, user, body) {
     stale: !!body.stale,
     status: "todo"
   };
+  const shot = shotOf(body);
+  if (shot) { row.shot = shot.shot; row.shotMime = shot.shotMime; }
   row.prompt = promptOf(row);
   const data = await load(readKey);
   data.issues.unshift(row);
-  data.issues = data.issues.slice(0, 80);
+  data.issues = data.issues.slice(0, 40);
+  data.issues.forEach((item, index) => { if (index > 24) { delete item.shot; delete item.shotMime; } });
   await writeKey(KEY, data);
   return { ok: true };
 }
@@ -76,8 +90,16 @@ function view(row) {
     doing: row.doing || "",
     prompt: row.prompt || promptOf(row),
     status: STATUS[row.status] ? row.status : "todo",
-    statusSay: STATUS[row.status] || "Todo"
+    statusSay: STATUS[row.status] || "Todo",
+    shot: !!row.shot
   };
+}
+
+async function shot(readKey, id) {
+  const data = await load(readKey);
+  const row = data.issues.find((item) => item.id === String(id || ""));
+  if (!row || !row.shot) return null;
+  return { mime: row.shotMime || "image/jpeg", image: row.shot };
 }
 
 async function mark(readKey, writeKey, body) {
@@ -97,4 +119,4 @@ async function list(readKey) {
   return { issues: data.issues.slice(0, 40).map(view) };
 }
 
-module.exports = { save, list, mark };
+module.exports = { save, list, mark, shot };

@@ -227,7 +227,7 @@ function tvTickBox() {
     if (event.target.closest("[data-tick-state]")) { event.stopPropagation(); const code = (document.getElementById("tv-tick-state-pick") || {}).value; if (code && window.saveState) saveState(code); return; }
     if (event.target.closest("[data-tick-book]")) { event.stopPropagation(); const picked = typeof bookChecks === "function" ? bookChecks(document.getElementById("tv-tick-book-pick")) : []; if (picked.length && window.saveBook) saveBook(picked); return; }
     if (event.target.closest("[data-tick-help]")) { event.stopPropagation(); tvTickHelpPoint(); return; }
-    if (event.target.closest("[data-tick-start]")) { event.stopPropagation(); tvTickStartDesk(); return; }
+    if (event.target.closest("[data-tick-start]")) { event.stopPropagation(); tvTick.enter = true; if (window.deskWarmReady) tvTickStartDesk(); else { const start = event.target.closest("[data-tick-start]"); if (start) start.textContent = "One second."; } return; }
     if (event.target.closest("[data-tick-teams]")) { event.stopPropagation(); if (typeof favTeamsOpen === "function") favTeamsOpen(() => {}); return; }
     if (event.target.closest("[data-tick-teams-skip]")) { event.stopPropagation(); if (typeof favTeamsSave === "function") favTeamsSave([]); return; }
   });
@@ -499,6 +499,19 @@ function tvTickTalkDone(box) {
   if (tip) tip.classList.add("on");
   if (acts) acts.hidden = false;
   tvTickMeetRead();
+  if (window.deskWarmReady || tvTick.enter) tvTickStartDesk();
+  else {
+    const start = box && box.querySelector("[data-tick-start]");
+    if (start) start.textContent = "One second.";
+  }
+}
+
+function tvTickWarmGo() {
+  if (!window.deskWarmReady || tvTick.at !== "meet") return;
+  const done = document.querySelector("#tv-tick-meet .tv-talk.tv-talk-done");
+  if (!done && !tvTick.enter) return;
+  tvTick.enter = false;
+  tvTickStartDesk();
 }
 
 function tvTickTalk(slot) {
@@ -808,6 +821,7 @@ window.tvTickRest = tvTickRest;
 window.tvTickStay = tvTickStay;
 window.tvTickRelease = tvTickRelease;
 window.tvTickMeetFirst = tvTickMeetFirst;
+window.tvTickWarmGo = tvTickWarmGo;
 window.tvTickPaintCards = tvTickPaintCards;
 
 document.addEventListener("input", (event) => {

@@ -40,13 +40,123 @@ function issueNow() {
   return { heading, doing: bits.join(". ") };
 }
 
+let issueShotHold = "";
+
+function issueRank(node) {
+  let rank = 0;
+  let current = node;
+  while (current && current !== document.documentElement) {
+    const style = getComputedStyle(current);
+    if (style.position !== "static" && style.zIndex !== "auto") rank += Number(style.zIndex) || 0;
+    current = current.parentElement;
+  }
+  return rank;
+}
+
+function issueStyle(cs, box) {
+  const bits = [
+    "position:absolute", `left:${box.left}px`, `top:${box.top}px`, `width:${box.width}px`, `height:${box.height}px`,
+    "overflow:hidden", "box-sizing:border-box", `color:${cs.color}`, `font:${cs.font}`,
+    `line-height:${cs.lineHeight}`, `letter-spacing:${cs.letterSpacing}`, `text-align:${cs.textAlign}`,
+    `border-radius:${cs.borderRadius}`, `opacity:${cs.opacity}`,
+    `padding:${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`
+  ];
+  if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)") bits.push(`background-color:${cs.backgroundColor}`);
+  ["Top", "Right", "Bottom", "Left"].forEach((side) => {
+    const width = cs[`border${side}Width`];
+    if (width && width !== "0px") bits.push(`border-${side.toLowerCase()}:${width} ${cs[`border${side}Style`]} ${cs[`border${side}Color`]}`);
+  });
+  if (cs.boxShadow && cs.boxShadow !== "none") bits.push(`box-shadow:${cs.boxShadow}`);
+  return bits.join(";");
+}
+
+function issueDrawBoxes(ctx, boxes, width, height) {
+  if (!boxes.length) return Promise.resolve();
+  const holder = document.createElement("div");
+  holder.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  holder.setAttribute("style", `position:relative;width:${width}px;height:${height}px;overflow:hidden;`);
+  boxes.forEach((node) => holder.append(node));
+  const xml = new XMLSerializer().serializeToString(holder);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}">${xml}</foreignObject></svg>`;
+  const img = new Image();
+  return new Promise((resolve) => {
+    img.onload = () => { ctx.drawImage(img, 0, 0, width, height); resolve(); };
+    img.onerror = () => resolve();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+}
+
+async function issueGrab() {
+  const width = window.innerWidth, height = window.innerHeight;
+  const rows = [];
+  document.body.querySelectorAll("*").forEach((node, index) => {
+    if (node.namespaceURI === "http://www.w3.org/2000/svg") return;
+    const box = node.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1 || box.bottom < 0 || box.right < 0 || box.top > height || box.left > width) return;
+    const cs = getComputedStyle(node);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return;
+    rows.push({ node, box, cs, index, rank: issueRank(node) });
+  });
+  rows.sort((a, b) => a.rank - b.rank || a.index - b.index);
+  const scale = Math.min(1, 960 / width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = getComputedStyle(document.body).backgroundColor || "#05080c";
+  ctx.fillRect(0, 0, width, height);
+  let batch = [];
+  const flush = async () => {
+    const boxes = batch;
+    batch = [];
+    await issueDrawBoxes(ctx, boxes, width, height);
+  };
+  for (const row of rows) {
+    const { node, box, cs } = row;
+    const picture = node.tagName === "IMG" && node.currentSrc;
+    const bg = cs.backgroundImage && cs.backgroundImage !== "none" && /url\(/.test(cs.backgroundImage) ? (cs.backgroundImage.match(/url\(["']?([^"')]+)/) || [])[1] : "";
+    if (picture || bg) {
+      await flush();
+      try {
+        const img = picture ? node : await new Promise((resolve) => {
+          const one = new Image();
+          one.onload = () => resolve(one);
+          one.onerror = () => resolve(null);
+          one.src = bg;
+        });
+        if (img) ctx.drawImage(img, box.left, box.top, box.width, box.height);
+      } catch (error) {}
+    }
+    const text = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join("");
+    const icon = node.querySelector && node.querySelector(":scope > svg");
+    const plain = cs.backgroundColor === "rgba(0, 0, 0, 0)" && (!cs.boxShadow || cs.boxShadow === "none") && cs.borderTopWidth === "0px";
+    if (!text.trim() && !icon && plain) continue;
+    const el = document.createElement("div");
+    el.setAttribute("style", issueStyle(cs, box));
+    if (text.trim()) el.textContent = text;
+    if (icon && !text.trim()) el.innerHTML = icon.outerHTML;
+    batch.push(el);
+    if (batch.length > 40) await flush();
+  }
+  await flush();
+  return canvas.toDataURL("image/jpeg", 0.62);
+}
+
 function issueClose() {
   const pop = document.getElementById("issue-pop");
   if (pop) pop.remove();
 }
 
-function issueOpen() {
+let issueOpening = false;
+
+async function issueOpen() {
   if (document.getElementById("issue-pop")) { issueClose(); return; }
+  if (issueOpening) return;
+  issueOpening = true;
+  try { issueShotHold = await issueGrab(); } catch (error) { issueShotHold = ""; }
+  issueOpening = false;
+  if (document.getElementById("issue-pop")) return;
   const pop = document.createElement("div");
   pop.id = "issue-pop";
   const card = document.createElement("form");
@@ -82,6 +192,13 @@ function issueOpen() {
   say.hidden = true;
   acts.append(send, stop);
   card.append(title, pick, note, acts, say);
+  if (issueShotHold) {
+    const preview = document.createElement("img");
+    preview.className = "issue-shot";
+    preview.alt = "";
+    preview.src = issueShotHold;
+    card.insertBefore(preview, acts);
+  }
   if (window.siteUpdateOn) {
     const warn = document.createElement("p");
     warn.className = "issue-update";
@@ -109,7 +226,8 @@ async function issueSend(card, send, say) {
     clicks: issueClicks.join(", "),
     errors: issueErrors.join(" | "),
     view: `${window.innerWidth}x${window.innerHeight}`,
-    stale: !!window.siteUpdateOn
+    stale: !!window.siteUpdateOn,
+    shot: issueShotHold
   };
   send.disabled = true;
   say.hidden = false;
@@ -206,7 +324,8 @@ function paintIssues(payload) {
     const wrote = row.note ? `<p>${esc(row.note)}</p>` : "";
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
-    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button></p></div>`;
+    const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
+    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button></p></div>`;
   }).join("");
 }
 

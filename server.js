@@ -747,6 +747,16 @@ async function onRequest(req, res) {
       sendJson(res, await issuesApi.list(readKey));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/api/issues/shot") {
+      const user = await memberFrom(req);
+      if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+      const shot = await issuesApi.shot(readKey, url.searchParams.get("id"));
+      if (!shot) { sendJson(res, { error: "That screenshot is not here." }, 404); return; }
+      const blob = Buffer.from(shot.image, "base64");
+      res.writeHead(200, { "Content-Type": shot.mime, "Cache-Control": "private, no-store", "Content-Length": blob.length });
+      res.end(blob);
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/api/reports") {
       const user = await memberFrom(req);
       if (!user) { sendJson(res, { error: "Sign in." }, 401); return; }

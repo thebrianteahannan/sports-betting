@@ -158,6 +158,36 @@ function manageTurnClearOpen(ids) {
   if (typeof parlayPick !== "undefined") parlayPick.clear();
 }
 
+function manageTurnJoin(targetId, sourceId) {
+  if (typeof saveList !== "function" || typeof saveStore !== "function") return false;
+  const list = saveList();
+  const target = list.find((row) => row.id === targetId);
+  const source = list.find((row) => row.id === sourceId);
+  if (!target || !source || target.id === source.id || target.locked || source.locked) return false;
+  const plan = manageTurnGather([target, source]);
+  if (plan.over || plan.used.length < 2) return false;
+  const stake = Math.round(plan.used.reduce((sum, row) => sum + (Number(row.stake) > 0 ? Number(row.stake) : 5), 0) * 100) / 100;
+  const picks = [];
+  const seen = new Set();
+  plan.used.forEach((row) => (row.picks || []).forEach((one) => {
+    const key = one.key || one.name;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    picks.push(one);
+  }));
+  const next = list.filter((row) => row.id !== source.id).map((row) => (row.id === target.id ? { ...row, at: Date.now(), stake, stakeTyped: true, legs: plan.legs, picks } : row));
+  if (window.parlayOpenId === target.id || window.parlayOpenId === source.id) {
+    window.parlayOpenId = "";
+    if (typeof parlayLeg !== "undefined") parlayLeg.clear();
+    if (typeof parlayPick !== "undefined") parlayPick.clear();
+  }
+  if (window.manageCombine) window.manageCombine.delete(source.id);
+  saveStore(next);
+  if (typeof saveOpen === "function") saveOpen(target.id);
+  else if (typeof paintParlay === "function") paintParlay();
+  return true;
+}
+
 function manageTurnMake() {
   const picked = manageTurnRows().filter((row) => window.manageCombine && window.manageCombine.has(row.id));
   const plan = manageTurnGather(picked);
@@ -402,4 +432,6 @@ window.betCurrentMark = betCurrentMark;
 window.betCurrentOpen = betCurrentOpen;
 window.manageCombineFlip = manageCombineFlip;
 window.manageSplit = manageSplit;
+window.manageTurnGather = manageTurnGather;
+window.manageTurnJoin = manageTurnJoin;
 window.manageTurnMount = manageTurnMount;

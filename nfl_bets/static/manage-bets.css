@@ -587,7 +587,12 @@
 .manage-card.editing .manage-change { display: inline-flex !important; align-items: center; width: auto !important; min-height: 0 !important; height: auto !important; margin: 0 0.2rem !important; padding: 0.05rem 0.45rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font-size: 11px !important; font-weight: 800 !important; letter-spacing: 0 !important; line-height: 1.3 !important; text-transform: none !important; cursor: pointer; }
 .manage-card.editing .manage-change.on { background: #3dff6e !important; color: #04140c !important; }
 .manage-card.editing .manage-change.manage-leg-drop { border-color: #ff5a6a !important; color: #ff5a6a !important; }
-.manage-board .manage-n { display: inline-flex; align-items: center; gap: 0.35rem; }
+.manage-board .manage-n { display: inline-flex; align-items: center; gap: 0.35rem; cursor: grab; touch-action: none; user-select: none; }
+.manage-board .manage-card.bet-drag-from { opacity: 0.45; }
+.manage-board .manage-card.bet-drag-join { box-shadow: inset 0 0 0 2px #3dff6e !important; }
+.manage-board .manage-card.bet-drag-before { box-shadow: inset 0 3px 0 #3dff6e !important; }
+.manage-board .manage-card.bet-drag-after { box-shadow: inset 0 -3px 0 #3dff6e !important; }
+.bet-drag-ghost { position: fixed; z-index: 80; max-width: 16rem; padding: 0.35rem 0.7rem; border: 1px solid #3dff6e; border-radius: 999px; background: rgba(4, 16, 12, 0.96); color: #f4f7fb; font: 700 13px Outfit, sans-serif; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .manage-board .manage-combine-box { display: none; width: 1rem !important; height: 1rem !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; accent-color: #3dff6e; cursor: pointer; flex: none; }
 .manage-board.manage-combining .manage-card .manage-combine-box { display: inline-block; }
 .manage-board.manage-combining .manage-card.on-pick { box-shadow: inset 3px 0 0 #3dff6e !important; }
