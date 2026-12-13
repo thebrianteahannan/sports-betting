@@ -74,6 +74,7 @@ function manageProfileFill(host, page, board) {
 }
 
 let manageWhen = "today";
+let manageWhenHeld = false;
 
 function manageEtParts(when) {
   const at = when == null ? Date.now() : typeof when === "number" ? when : Date.parse(when);
@@ -122,14 +123,18 @@ function manageWhenOk(row) {
 }
 
 function manageLand(list) {
-  if (manageWhen !== "today" || (typeof manageFilter === "string" && manageFilter !== "all")) return;
-  if ((list || []).some((row) => manageShown(row))) return;
-  manageWhen = "live";
-  const live = (list || []).some((row) => manageShown(row));
-  if (live) {
-    if (typeof homeLaterLoad === "function") homeLaterLoad();
-    if (typeof trayLiveLoad === "function") trayLiveLoad();
-    return;
+  if (manageWhenHeld || manageWhen === "slate") return;
+  if (typeof manageFilter === "string" && manageFilter !== "all") return;
+  const rows = list || [];
+  for (const span of ["today", "live", "week", "all"]) {
+    manageWhen = span;
+    if (rows.some((row) => manageShown(row))) {
+      if (span !== "today") {
+        if (typeof homeLaterLoad === "function") homeLaterLoad();
+        if (typeof trayLiveLoad === "function") trayLiveLoad();
+      }
+      return;
+    }
   }
   manageWhen = "today";
   if (typeof homeLaterLoad === "function") homeLaterLoad();
@@ -154,9 +159,9 @@ function manageReveal(row) {
   if (typeof manageFilter !== "undefined" && manageFilter === "locked" && !ticket.locked) manageFilter = "all";
   if (typeof manageFilter !== "undefined" && manageFilter === "open" && ticket.locked) manageFilter = "all";
   if (manageWhenOk(ticket)) return;
-  for (const span of ["today", "week", "all"]) {
+  for (const span of ["today", "live", "week", "all"]) {
     manageWhen = span;
-    if (manageWhenOk(ticket)) break;
+    if (manageWhenOk(ticket)) { manageWhenHeld = true; break; }
   }
 }
 
@@ -175,7 +180,7 @@ function manageFilterSay(list, shown) {
     const clear = document.createElement("button");
     clear.type = "button";
     clear.textContent = "Clear";
-    clear.addEventListener("click", () => { manageWhen = "today"; if (typeof manageFilter !== "undefined") manageFilter = "all"; if (typeof manageRefresh === "function") manageRefresh(); });
+    clear.addEventListener("click", () => { manageWhenHeld = false; manageWhen = "today"; if (typeof manageFilter !== "undefined") manageFilter = "all"; if (typeof manageRefresh === "function") manageRefresh(); });
     line.append(clear);
   }
   return line;
@@ -201,7 +206,7 @@ function manageFilters(box) {
   [["all", "All"], ["locked", "Locked"], ["open", "Still Building"]].forEach(([key, label]) => chip(row, label, manageFilter === key, () => { manageFilter = key; }));
   const when = document.createElement("span");
   when.className = "manage-when";
-  [["all", "Any day"], ["live", "Live"], ["today", "Upcoming today"], ["week", "This week"]].forEach(([key, label]) => chip(when, label, manageWhen === key, () => { manageWhen = key; if (key === "live") { if (typeof homeLaterLoad === "function") homeLaterLoad(); if (typeof trayLiveLoad === "function") trayLiveLoad(); } }));
+  [["all", "Any day"], ["live", "Live"], ["today", "Upcoming today"], ["week", "This week"]].forEach(([key, label]) => chip(when, label, manageWhen === key, () => { manageWhenHeld = true; manageWhen = key; if (key === "live") { if (typeof homeLaterLoad === "function") homeLaterLoad(); if (typeof trayLiveLoad === "function") trayLiveLoad(); } }));
   row.append(when);
   fold.append(summary, row);
   box.append(fold);

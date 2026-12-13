@@ -137,7 +137,7 @@ function rosterPlus(button, person) {
       window.manageEditLevel = { id: row.id, level: 2 };
       if (typeof manageShown === "function" && !manageShown(row)) {
         if (typeof manageFilter !== "undefined" && manageFilter === "locked") manageFilter = "all";
-        if (typeof manageWhen !== "undefined") manageWhen = "all";
+        if (typeof manageWhen !== "undefined") { manageWhen = "all"; if (typeof manageWhenHeld !== "undefined") manageWhenHeld = true; }
       }
     }
     window.saveGone = false;

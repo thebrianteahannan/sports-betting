@@ -219,6 +219,18 @@ function quickAddBare(name) {
   return raw.replace(/ (jr|sr|ii|iii|iv|v)$/, "");
 }
 
+function quickAddSamePlayer(a, b) {
+  const left = quickAddBare(a), right = quickAddBare(b);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  const aw = left.split(" "), bw = right.split(" ");
+  if (aw.length < 2 || bw.length < 2 || aw[aw.length - 1] !== bw[bw.length - 1]) return false;
+  const af = aw.slice(0, -1).join(" "), bf = bw.slice(0, -1).join(" ");
+  const short = af.length <= bf.length ? af : bf;
+  const long = af.length <= bf.length ? bf : af;
+  return short.length >= 3 && long.startsWith(short);
+}
+
 function quickAddOnSide(person, side, game, people) {
   if (!side) return true;
   const club = quickAddResolveSide(person, game, quickAdd.sport, people) || quickAddPersonClub(person, game);
@@ -377,7 +389,7 @@ function quickAddResolveSide(person, game, sport, people) {
   const bare = quickAddBare(person && person.name);
   const bag = quickAddGameRosters.get(quickAddRosterBag(game, sport || quickAdd.sport || game.sport));
   if (bag && sides.every((side) => bag.has(side))) {
-    const hits = sides.filter((side) => [...bag.get(side)].some((one) => one === bare || quickAddBare(one) === bare));
+    const hits = sides.filter((side) => [...bag.get(side)].some((one) => quickAddSamePlayer(one, person.name)));
     if (hits.length === 1) return hits[0];
   }
   return "";
@@ -1124,11 +1136,9 @@ function quickAddBox(board) {
     const teams = quickAddTeams(people, quickAdd.sport, quickAdd.team);
     if (typeof teamTd === "function" && people && !people.tdBook) teamTd(people, "", game.match, game.kickoff || "");
     const bySide = new Map(sides.map((side) => [side, []]));
-    const loose = [];
     players.forEach((person) => {
       const side = quickAddResolveSide(person, game, quickAdd.sport, people);
       if (side && bySide.has(side)) bySide.get(side).push(person);
-      else loose.push(person);
     });
     sides.forEach((side) => {
       const card = document.createElement("div");
@@ -1160,23 +1170,6 @@ function quickAddBox(board) {
       if (row.childElementCount) card.append(row);
       picks.append(card);
     });
-    if (loose.length) {
-      const block = document.createElement("div");
-      block.className = "quick-add-team-block";
-      const row = document.createElement("div");
-      row.className = "quick-add-team-picks";
-      loose.slice().sort((a, b) => Number(quickAddPersonRec(b, quickAdd.sport, quickAdd.team)) - Number(quickAddPersonRec(a, quickAdd.sport, quickAdd.team)) || a.name.localeCompare(b.name)).forEach((person) => {
-        if (quickAddHideDef && quickAddIsDefense(person)) return;
-        row.append(quickAddChip(quickAddPersonSay(person), quickAdd.player === person.key, () => {
-          quickAddPick(person.key);
-          paint();
-        }, { rec: quickAddPersonRec(person, quickAdd.sport, quickAdd.team) }));
-      });
-      if (row.childElementCount) {
-        block.append(row);
-        picks.append(block);
-      }
-    }
   } else {
     quickAddPlayerGroups(players, quickAdd.sport, quickAdd.team, game, people).forEach((group) => {
       const block = document.createElement("div");
@@ -1210,9 +1203,16 @@ function quickAddBox(board) {
   box.append(who);
 
   const person = quickAddPerson(people.concat(past));
+  const putStep = (step) => {
+    const on = picks.querySelector(".quick-add-chip.on");
+    const card = on && on.closest(".quick-add-team-card, .quick-add-team-block");
+    if (card) card.append(step);
+    else if (on && on.parentNode) on.after(step);
+    else box.append(step);
+  };
   if (!person) {
     if ((quickAdd.when === "done" || quickAdd.when === "live") && game && quickAddLive(game) && quickAddRosterReady(game, quickAdd.sport) && !players.length) {
-      box.append(quickAddStep("1. Prop", [quickAddLiveForm(null, game)], "prop"));
+      putStep(quickAddStep("1. Prop", [quickAddLiveForm(null, game)], "prop"));
     }
     return box;
   }
@@ -1255,7 +1255,7 @@ function quickAddBox(board) {
     more.append(moreBox, " Show the rest");
     propStep.append(more);
   }
-  box.append(propStep);
+  putStep(propStep);
 
   if (!quickAdd.prop) return box;
 
@@ -1296,7 +1296,7 @@ function quickAddBox(board) {
       valueStep.append(less);
     }
   }
-  box.append(valueStep);
+  putStep(valueStep);
 
   if (!quickAdd.value) return box;
 
@@ -1313,7 +1313,7 @@ function quickAddBox(board) {
   fresh.textContent = "Add to New Bet";
   fresh.addEventListener("click", () => quickAddPut(board, true));
   acts.append(current, fresh);
-  box.append(acts);
+  putStep(acts);
   return box;
 }
 
