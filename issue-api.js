@@ -88,6 +88,7 @@ function view(row) {
     page: row.page || "/",
     heading: row.heading || "",
     doing: row.doing || "",
+    clicks: row.clicks || "",
     prompt: row.prompt || promptOf(row),
     status: STATUS[row.status] ? row.status : "todo",
     statusSay: STATUS[row.status] || "Todo",

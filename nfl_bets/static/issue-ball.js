@@ -9,6 +9,7 @@ const ISSUE_KINDS = [
 const issueErrors = [];
 const issueClicks = [];
 const issuePrompts = {};
+const issueTries = {};
 
 function issueNoteError(text) {
   const line = String(text || "").replace(/\s+/g, " ").trim().slice(0, 180);
@@ -359,6 +360,7 @@ function paintIssues(payload) {
   if (tab) tab.textContent = open ? `Issues (${open})` : "Issues";
   if (!list) return;
   Object.keys(issuePrompts).forEach((id) => delete issuePrompts[id]);
+  Object.keys(issueTries).forEach((id) => delete issueTries[id]);
   if (!rows.length) {
     list.innerHTML = "<p>No reports yet.</p>";
     return;
@@ -366,12 +368,13 @@ function paintIssues(payload) {
   const statusBtn = (row, status, label) => `<button type="button" data-issue-id="${esc(row.id)}" data-issue-status="${status}"${row.status === status ? " class=\"on\"" : ""}>${label}</button>`;
   list.innerHTML = rows.map((row) => {
     issuePrompts[row.id] = row.prompt || "";
+    issueTries[row.id] = { id: row.id, page: row.page || "/", doing: row.doing || "", clicks: row.clicks || "", note: row.note || "" };
     const stamp = typeof when === "function" ? `${when(row.at)} ET` : String(row.at || "");
     const wrote = row.note ? `<p>${esc(row.note)}</p>` : "";
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
     const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
-    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
+    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
   }).join("");
 }
 
@@ -407,6 +410,12 @@ function bindIssues() {
         statusBtn.disabled = false;
         list.insertAdjacentHTML("afterbegin", `<p class="issue-say">${esc(String((error && error.message) || error))}</p>`);
       }
+      return;
+    }
+    const again = event.target.closest("[data-issue-try]");
+    if (again) {
+      const row = issueTries[again.dataset.issueTry || ""];
+      if (row && typeof issueTry === "function") issueTry(row);
       return;
     }
     const drop = event.target.closest("[data-issue-drop]");
@@ -457,7 +466,7 @@ window.addEventListener("error", (event) => issueNoteError(event.message));
 window.addEventListener("unhandledrejection", (event) => issueNoteError((event.reason && event.reason.message) || event.reason));
 document.addEventListener("click", (event) => {
   const node = event.target.closest("button, a, [role='button']");
-  if (!node || node.closest("#issue-pop, #issue-ball, #admin-issues")) return;
+  if (!node || node.closest("#issue-pop, #issue-ball, #admin-issues, #issue-test")) return;
   const label = (node.getAttribute("aria-label") || node.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!label) return;
   issueClicks.push(label);

@@ -118,7 +118,16 @@
 #admin-issues .rec-bet.issue-fixed { opacity: 0.62; }
 #admin-issues .issue-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0 0.6rem; }
 #admin-issues .issue-acts button { margin: 0; }
+#admin-issues .issue-try { border-color: #8fb4ff; color: #d6e4ff; }
 #admin-issues .issue-drop { border-color: #ff4d4d; color: #ffb4b4; }
 #admin-issues .issue-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.35rem 0 0.6rem; color: #f4f7fb; }
 #admin-issues .issue-ask button { margin: 0; }
 #admin-issues .issue-ask .yes { background: #ff4d4d; border-color: #ff4d4d; color: #1a0808; }
+body.issue-testing::before { content: ""; position: fixed; inset: 0; z-index: 70; pointer-events: none; box-shadow: inset 0 0 0 3px #8fb4ff; }
+#issue-test { position: fixed; z-index: 80; left: 0.6rem; right: 0.6rem; bottom: 0.6rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: 0.55rem 0.7rem; border: 1px solid #8fb4ff; border-radius: 14px; background: rgba(7, 16, 24, 0.94); color: #d6e4ff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+#issue-test p { margin: 0; }
+#issue-test .issue-test-note { flex: 1 1 14rem; min-width: 0; color: #f4f7fb; font-size: 14px; line-height: 1.35; }
+#issue-test .issue-test-say { flex: 1 1 100%; color: #ffb4b4; font-size: 13px; }
+#issue-test button { margin: 0; padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+#issue-test [data-issue-fix] { background: #3dff6e; border-color: #3dff6e; color: #04140c; }
+#issue-test [data-issue-back] { background: transparent; border-color: #8fb4ff; color: #d6e4ff; }
