@@ -249,10 +249,11 @@ function cornerReady(id, label, name) {
   button.id = id;
   button.type = "button";
   button.disabled = false;
-  button.classList.remove("corner-wait");
+  button.classList.toggle("corner-wait", id === "gate-profile");
+  if (id === "gate-profile") button.dataset.note = "Log in to see your profile.";
+  else delete button.dataset.note;
   button.setAttribute("aria-label", label);
-  if (id === "gate-profile") button.title = "Sign in";
-  else button.removeAttribute("title");
+  button.removeAttribute("title");
   if (name) button.setAttribute("data-name", name);
   else button.removeAttribute("data-name");
   if (!button.querySelector("svg")) button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg>`;

@@ -118,16 +118,19 @@ function chatBubble() {
   }
   if (!go.dataset.chatBound) {
     go.dataset.chatBound = "1";
-    go.addEventListener("click", () => chatToggle());
+    go.addEventListener("click", () => { if (go.classList.contains("corner-wait")) return; chatToggle(); });
   }
   const who = document.getElementById("who");
   if (who && go.parentElement !== who) who.prepend(go);
   else if (!who && !go.isConnected) document.body.append(go);
   if (who && !who.dataset.chatWatch) { who.dataset.chatWatch = "1"; new MutationObserver(() => { if (!who.contains(document.getElementById("chat-go"))) chatBubble(); }).observe(who, { childList: true }); }
   const live = !!chat.on && !chat.signedOut;
+  const locked = !live && (chat.signedOut || document.body.classList.contains("needs-member"));
   go.hidden = false;
   go.classList.toggle("corner-wait", !live);
-  go.disabled = !live;
+  go.disabled = !live && !locked;
+  if (locked) go.dataset.note = "Log in to open chats.";
+  else delete go.dataset.note;
   let badge = go.querySelector(":scope > b");
   if (!badge) { badge = document.createElement("b"); badge.hidden = true; go.append(badge); }
   const unread = chatUnread();
