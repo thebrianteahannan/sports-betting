@@ -194,10 +194,19 @@ async function nameBook(games, offerLegs, span) {
 
 async function nameBookBuild(open, offerLegs, key, now) {
   const pools = [];
+  const one = async (game) => {
+    try {
+      const offer = await Promise.race([
+        offerLegs(game),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("offer timeout")), 8000)),
+      ]);
+      return [game, (offer && offer.rows) || []];
+    } catch (error) {
+      return [game, []];
+    }
+  };
   for (let i = 0; i < open.length; i += 8) {
-    const chunk = await Promise.all(open.slice(i, i + 8).map(async (game) => {
-      try { const offer = await offerLegs(game); return [game, offer.rows || []]; } catch (error) { return [game, []]; }
-    }));
+    const chunk = await Promise.all(open.slice(i, i + 8).map(one));
     pools.push(...chunk);
   }
   const book = await bookOf(pools);

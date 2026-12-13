@@ -53,7 +53,7 @@ _TEAM_WORDS.update(BEATS.get("NHL", {}))
 _VOICE_LAST = {name.split()[-1] for names in NATIONAL.values() for name in names}
 _INITIAL = re.compile(r"\b((?:[A-Z]\.){1,3}\s*[A-Z][A-Za-z]+)\b")
 _SHORT = re.compile(r"\b([A-Z]{2,3}\s+[A-Z][a-z]+)\b")
-_WORD = r"[A-Z][a-z]*(?:[A-Z][a-z]+)*"
+_WORD = r"[A-Z][a-z]*(?:'[A-Za-z]+)?(?:[A-Z][a-z]+)*"
 _NAME = re.compile(rf"\b({_WORD}(?:\s+{_WORD}){{1,2}}(?:\s+(?:Jr|Sr|II|III|IV))?)\b")
 _ONE = re.compile(r"\b([A-Z][a-z]{2,})\b")
 _SKIP_ONE = {"The", "This", "That", "There", "What", "Here", "They", "Them", "Then", "When", "Where", "How", "Why", "His", "Her", "Their", "With", "From", "After", "Before", "About", "Today", "Tonight", "Tomorrow", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sources", "Coach", "Staff", "Expected", "Weather", "Rain", "Wind", "Snow", "Game", "Week", "Report"}

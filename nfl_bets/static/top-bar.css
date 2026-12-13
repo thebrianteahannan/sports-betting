@@ -20,7 +20,11 @@
 #desk.tv-full.has-nav .rec-board > h2 > :is(button.find-build-go, button.find-rec-go, button.find-mine-go, button.find-games-go) { display: none !important; }
 @media (max-width: 760px) {
   #desk.tv-full.has-nav #desk-glass-in { border-top-width: 8.6rem; }
-  #desk.tv-full.has-nav #desk-nav:not([hidden]) { top: 4.7rem; left: 0.7rem; right: 0.7rem; height: auto; max-width: none; justify-content: flex-start; }
+  #desk.tv-full.has-nav #desk-nav:not([hidden]) {
+    top: 4.7rem; left: 0.7rem; right: 0.7rem; height: auto; max-width: none;
+    justify-content: flex-start; flex-wrap: wrap; overflow: hidden;
+  }
+  #desk-nav button { padding: 0.24rem 0.55rem; font-size: 12px; }
   #desk.tv-full.has-nav #desk-where { visibility: hidden; }
   #desk.tv-full.has-nav:has(.find-board.find-rec-page) #desk-where { visibility: visible; height: 4.7rem; }
   #desk.tv-full.has-nav .find-board.find-rec-page > h2 { display: none !important; }

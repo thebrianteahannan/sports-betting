@@ -395,7 +395,8 @@ function send(res, code, body, type, cache) {
 }
 
 function sendJson(res, payload, code, headers) {
-  if (!res || res.destroyed || res.writableEnded || (res.req && (res.req.destroyed || res.req.aborted))) return;
+  // Do not bail on req.aborted — Node can mark that during a long choose while the socket is still live.
+  if (!res || res.destroyed || res.writableEnded) return;
   const plain = Buffer.from(JSON.stringify(payload));
   const raw = zipBody(res, plain, "application/json; charset=utf-8");
   res.writeHead(code || 200, Object.assign({

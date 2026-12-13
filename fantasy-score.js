@@ -295,7 +295,8 @@ function suggestSwaps(optimalStart, currentIds, players) {
     const open = !currentId || currentId === "0" || !byId.has(currentId);
     const victim = open ? null : byId.get(currentId);
     if (victim && (victim.gameLocked || victim.ir || victim.bye)) return;
-    if (victim && optimalIds.has(String(victim.id)) && currentSet.has(String(incoming.id))) return;
+    // Only bench → starter (or empty slot). Never suggest one starter over another.
+    if (victim && currentSet.has(String(incoming.id))) return;
     const slot = String(spot.slot || incoming.pos || "").toUpperCase();
     const coming = { id: incoming.id, name: incoming.name, pos: incoming.pos, score: rankOf(incoming) };
     if (!victim) {

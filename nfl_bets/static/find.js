@@ -88,7 +88,24 @@ function loadFind(span) {
     return Promise.resolve(saved.data);
   }
   if (saved && saved.pending) return saved.pending;
-  const pending = fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "lookup", when: span, game: span === "today" && typeof saveSeekGame === "string" ? saveSeekGame : "", gameSport: typeof saveSeek === "object" ? saveSeek.get("sport") || "" : "" }) }).then((res) => res.json()).then((data) => { const plain = loadFindReady(data); findParts[span] = { at: Date.now(), data: plain }; return plain; }).catch((error) => { delete findParts[span]; throw error; });
+  const last = findTodayRead();
+  const pending = fetch("/api/choose", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ list: "lookup", when: span, game: span === "today" && typeof saveSeekGame === "string" ? saveSeekGame : "", gameSport: typeof saveSeek === "object" ? saveSeek.get("sport") || "" : "" }),
+    signal: AbortSignal.timeout(12000),
+  }).then((res) => res.json()).then((data) => {
+    const plain = loadFindReady(data);
+    findParts[span] = { at: Date.now(), data: plain };
+    return plain;
+  }).catch((error) => {
+    delete findParts[span];
+    if (span === "today" && last) {
+      findParts[span] = { at: Date.now() - 25 * 60 * 1000, data: last };
+      return last;
+    }
+    throw error;
+  });
   findParts[span] = { pending };
   return pending;
 }
@@ -140,13 +157,29 @@ function paintFind() {
   }
   const row = document.getElementById("desk-glass-in");
   if (!row) return;
+  const fresh = findParts.today && findParts.today.data && Date.now() - findParts.today.at < 30 * 60 * 1000 ? findParts.today.data : null;
+  const cached = fresh || findTodayRead();
+  const here = row.querySelector(":scope > .find-board[data-page='find']");
+  // Same board already open with people: refresh in place. Do not rebuild the page.
+  if (here && here.people && here.reloadPeople && (cached || findParts.today && findParts.today.pending)) {
+    if (cached) {
+      here.reloadPeople(cached);
+      if (!fresh) findStale(here);
+    }
+    loadFind("today").then((data) => {
+      if (!here.isConnected) return;
+      findTodayWrite(data);
+      const note = here.querySelector(".find-stale");
+      if (note) note.remove();
+      here.reloadPeople(data);
+    }).catch(() => { if (here.isConnected && !fresh) findStale(here); });
+    return;
+  }
   document.querySelectorAll(".rec-board").forEach((node) => node.remove());
   const board = document.createElement("div");
   board.className = "rec-board find-board";
   board.dataset.page = "find";
   if (typeof quickAddReset === "function") quickAddReset({ when: true });
-  const fresh = findParts.today && findParts.today.data && Date.now() - findParts.today.at < 30 * 60 * 1000 ? findParts.today.data : null;
-  const cached = fresh || findTodayRead();
   if (!cached) board.innerHTML = `<div class="bet-load"><span class="bet-bird"><img src="/scene/parrot-head.webp?v=1" alt=""></span><p>Looking up the board.</p></div>`;
   const hold = document.getElementById("desk-hold");
   if (hold) [...row.children].forEach((node) => hold.append(node));

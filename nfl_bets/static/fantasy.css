@@ -1599,6 +1599,21 @@
 }
 
 @media (max-width: 720px) {
+  #desk.tv-full #desk-glass .fantasy-board .fantasy-head,
+  .fantasy-board .fantasy-head {
+    gap: 0.3rem;
+  }
+  #desk.tv-full #desk-glass .fantasy-board button.fantasy-back,
+  #desk.tv-full #desk-glass .fantasy-board button.fantasy-go,
+  #desk.tv-full #desk-glass .fantasy-board button.fantasy-league,
+  #desk.tv-full #desk-glass .fantasy-board button.fantasy-seek-toggle,
+  .fantasy-board button.fantasy-back,
+  .fantasy-board button.fantasy-go,
+  .fantasy-board button.fantasy-league,
+  .fantasy-board button.fantasy-seek-toggle {
+    padding: 0.32rem 0.65rem !important;
+    font-size: 12px !important;
+  }
   #desk.tv-full #desk-glass .fantasy-board .fantasy-zoom,
   .fantasy-board .fantasy-zoom {
     flex: 1 1 100%;
