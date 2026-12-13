@@ -57,7 +57,7 @@ function paintMoves() {
   const here = document.querySelector("#desk-glass-in .find-board");
   if (here && here.dataset.page === "rec" && typeof startPaint === "function") startPaint(1);
   else paintRec();
-  if (location.pathname === "/movement") history.replaceState({ page: "rec" }, "", "/recommended");
+  if (typeof pageUrl === "function") pageUrl("rec");
 }
 
 function recPageOpen() {

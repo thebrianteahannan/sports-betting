@@ -345,6 +345,13 @@ function calledName() {
 
 function birdGreet() {
   if (typeof liveHide === "function") liveHide();
+  if (typeof pageUrlHome === "function") pageUrlHome();
+  const desk = document.getElementById("desk");
+  const full = document.getElementById("desk-full");
+  if (desk && full && desk.classList.contains("tv-full")) {
+    full.click();
+    if (document.querySelector(".rec-board") && !desk.classList.contains("tv-full")) return;
+  }
   if (!window.memberReady || document.body.classList.contains("needs-member") || !window.birdSay) return;
   const called = calledName();
   if (!called) return birdAskName();
@@ -533,19 +540,14 @@ function recLine(leg) {
   return `<span class="leg-line" data-player="${esc(leg.player || "")}" data-sport="${esc(leg.sport || "")}" data-market="${esc(market)}" data-label="${esc(head)}"><b>${named}</b><i>${esc([tag, leg.pct, where].filter(Boolean).join(" · "))}</i></span>`;
 }
 
-const PAGE_URL = { find: "/build", rec: "/recommended", history: "/history", moves: "/movement", manage: "/bets", bets: "/strategies" };
 const PAGE_FROM = { "/build": "find", "/recommended": "rec", "/history": "history", "/movement": "moves", "/bets": "manage", "/strategies": "bets" };
-let pageUrlQuiet = false;
 
-function pageUrl(kind, replace) {
-  const path = PAGE_URL[kind];
-  if (!path || pageUrlQuiet || location.pathname === path) return;
-  history[replace ? "replaceState" : "pushState"]({ page: kind }, "", path);
+function pageUrl(kind) {
+  window.deskPage = kind || "home";
 }
 
 function pageUrlHome() {
-  if (pageUrlQuiet || !PAGE_FROM[location.pathname]) return;
-  history.replaceState({ page: "home" }, "", "/");
+  window.deskPage = "home";
 }
 
 function pageOpen(kind) {
@@ -671,36 +673,21 @@ window.pageUrl = pageUrl;
 window.pageUrlHome = pageUrlHome;
 
 function pageFromUrl() {
-  const kind = PAGE_FROM[location.pathname];
+  const kind = PAGE_FROM[location.pathname] || (location.pathname === "/fantasy" ? "fantasy" : "");
   if (!kind) return;
-  window.deskGoing = true;
   const wait = setInterval(() => {
     if (!window.memberReady || typeof birdMenu !== "function") return;
     clearInterval(wait);
-    pageUrlQuiet = true;
-    try { pageOpen(kind); } finally { pageUrlQuiet = false; }
+    pageOpen(kind);
+    pageUrl(kind === "manage" ? "find" : kind);
   }, 250);
 }
 pageFromUrl();
 
-window.addEventListener("popstate", () => {
-  if (location.pathname === "/fantasy" || location.pathname === "/live" || location.pathname === "/guide") return;
-  const kind = PAGE_FROM[location.pathname];
-  pageUrlQuiet = true;
-  try {
-    if (kind) pageOpen(kind);
-    else if (location.pathname === "/") {
-      const desk = document.getElementById("desk");
-      const btn = document.getElementById("desk-full");
-      if (desk && desk.classList.contains("tv-full") && btn) { window.tvSkip = true; btn.click(); window.tvSkip = false; }
-    }
-  } finally { pageUrlQuiet = false; }
-});
-
 document.getElementById("bird-guide").addEventListener("pointerdown", (event) => {
   const star = event.target.closest("#greet-rate [data-card]"); if (star && window.openStrategy) { event.preventDefault(); openStrategy(star.dataset.card, star.dataset.part || ""); return; }   const menu = event.target.closest("[data-menu]");
   if (menu && menu.classList.contains("corner-wait")) { event.preventDefault(); return; }
-  if (menu) { event.preventDefault(); window.asking = true; goFull(); birdMenu(menu.dataset.menu); return; }
+  if (menu) { event.preventDefault(); window.asking = true; if (menu.dataset.menu !== "live") goFull(); birdMenu(menu.dataset.menu); return; }
   if (!event.target.closest("#bird-picks button")) return;
   const line = (document.getElementById("bird-line") || {}).textContent || "";
   const note = window.lawNote ? lawNote() : "";

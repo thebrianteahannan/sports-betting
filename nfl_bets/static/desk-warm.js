@@ -29,13 +29,19 @@ function liveHide() {
   document.body.classList.remove("live-on");
 }
 
+function liveFrameSrc(frame) {
+  const src = frame && frame.getAttribute("src");
+  return src && src !== "about:blank" ? src : "";
+}
+
 function paintLive(query) {
   const frame = document.getElementById("live-frame");
   if (!frame) { window.location.href = query ? `/live?${query}` : "/live"; return; }
   const path = query ? `/live?${query}` : "/live";
-  if (!frame.getAttribute("src") || query) frame.src = path;
+  if (!liveFrameSrc(frame) || query) frame.src = path;
   document.body.classList.add("live-on");
   frame.hidden = false;
+  if (typeof pageUrl === "function") pageUrl("live");
 }
 
 function deskWarmLive() {
@@ -43,9 +49,14 @@ function deskWarmLive() {
   if (!frame) { deskPartMark("live"); return; }
   if (frame.dataset.ready) { deskPartMark("live"); return; }
   const done = () => { frame.dataset.ready = "1"; deskPartMark("live"); };
-  frame.addEventListener("load", done, { once: true });
-  if (!frame.getAttribute("src")) frame.src = "/live";
-  setTimeout(done, 12000);
+  const start = () => {
+    if (liveFrameSrc(frame)) { if (frame.dataset.ready) done(); return; }
+    frame.addEventListener("load", done, { once: true });
+    frame.src = "/live";
+    setTimeout(done, 12000);
+  };
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
 }
 
 window.addEventListener("message", (event) => {

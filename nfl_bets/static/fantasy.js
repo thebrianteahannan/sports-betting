@@ -1375,7 +1375,7 @@ function paintFantasy(keep, opts) {
   if (window.birdQuiet) birdQuiet();
   if (!desk || !desk.classList.contains("tv-full")) { if (!guest && window.goFull) goFull(); }
   if (!desk || !desk.classList.contains("tv-full")) { window.asking = false; return; }
-  if (location.pathname !== "/fantasy") history.pushState({ page: "fantasy" }, "", "/fantasy");
+  if (typeof pageUrl === "function") pageUrl("fantasy");
   desk.classList.remove("bird-on", "solo", "dug");
   if (window.tvForce) tvForce();
   if (window.tvPush) tvPush();
@@ -1545,7 +1545,7 @@ window.addEventListener("popstate", () => {
 });
 
 function fantasyLeave() {
-  if (location.pathname === "/fantasy") history.replaceState({ page: "home" }, "", "/");
+  if (typeof pageUrlHome === "function") pageUrlHome();
   if (!document.body.classList.contains("needs-member")) return;
   if (window.memberCard) {
     if (window.showGateMode) showGateMode(window.memberCard.mustChangePass ? "pass" : "trial");

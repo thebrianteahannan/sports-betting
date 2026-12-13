@@ -178,7 +178,7 @@ function deskNavPaint() {
     desk.append(nav);
   }
   nav.hidden = false;
-  const here = DESK_HERE[location.pathname] || "";
+  const here = window.deskPage || DESK_HERE[location.pathname] || "";
   const count = typeof saveList === "function" ? saveList().length : 0;
   const page = (deskBoard() || {}).dataset;
   const onFind = page && page.page === "find";

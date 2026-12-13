@@ -674,7 +674,12 @@ async function onRequest(req, res) {
   const url = new URL(req.url || "/", "http://localhost");
   pageHold += 1;
   try {
-    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/fantasy" || url.pathname === "/build" || url.pathname === "/recommended" || url.pathname === "/history" || url.pathname === "/movement" || url.pathname === "/bets" || url.pathname === "/strategies")) {
+    if (req.method === "GET" && ["/build", "/recommended", "/history", "/movement", "/bets", "/strategies", "/fantasy"].includes(url.pathname)) {
+      res.writeHead(302, { Location: "/", "Cache-Control": "no-store" });
+      res.end();
+      return;
+    }
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
       let made = null;
       try { if (!url.searchParams.has("nobundle")) made = require("./script-bundle").bundlePage(); } catch (error) { console.error("script bundle failed:", error); }
       if (made) sendPage(res, made.page); else sendPage(res, fs.readFileSync(path.join(STATIC, "index.html"), "utf8"));

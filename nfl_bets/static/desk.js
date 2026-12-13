@@ -466,7 +466,7 @@ function birdLand() {
 
 function startGuide() {
   const hello = () => {
-    if (location.pathname === "/fantasy") {
+    if (window.deskPage === "fantasy" || location.pathname === "/fantasy") {
       if (window.fantasyGo) fantasyGo();
       return;
     }
@@ -476,7 +476,7 @@ function startGuide() {
     setTimeout(function land(tryN) {
       if (window.deskGoing) return;
       if (!birdOn || ((birdHeld || window.asking) && (document.getElementById("bird-line") || {}).textContent !== "Aight, bet!") || document.body.classList.contains("needs-member")) return; if (new URLSearchParams(location.search).get("p") && window.birdMenu) { if (!((window.state && window.state.board && window.state.board.archive) || []).length && (tryN || 0) < 20) { setTimeout(() => land((tryN || 0) + 1), 300); return; } birdMenu("bets"); return; }
-      if (location.pathname === "/fantasy") {
+      if (window.deskPage === "fantasy" || location.pathname === "/fantasy") {
         if (!document.querySelector('.rec-board[data-page="fantasy"]') && window.fantasyGo) fantasyGo();
         return;
       }

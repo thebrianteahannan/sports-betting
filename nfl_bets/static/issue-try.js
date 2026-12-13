@@ -158,7 +158,7 @@ function issueTestClear() {
 }
 
 function issueTestOpenIssues() {
-  if (location.pathname === "/fantasy") history.replaceState({ page: "home" }, "", "/");
+  if (typeof pageUrlHome === "function") pageUrlHome();
   if (typeof openProfile === "function") openProfile();
   if (typeof showAdminTab === "function") showAdminTab("issues");
   if (typeof loadIssues === "function") loadIssues();
@@ -223,7 +223,7 @@ function issueTry(row) {
   if (page === "/fantasy" || /fantasy/i.test(doing)) {
     if (typeof goFull === "function") goFull();
     if (typeof paintFantasy === "function") paintFantasy();
-    if (location.pathname !== "/fantasy") history.pushState({ page: "fantasy" }, "", "/fantasy");
+    if (typeof pageUrl === "function") pageUrl("fantasy");
     issueTryTaps(row.clicks, row.note, token);
     return;
   }
