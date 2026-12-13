@@ -355,21 +355,25 @@ function siteUpdateWatch() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 }
 
-function paintIssues(payload) {
+const ISSUE_TABS = [["todo", "Todo"], ["progress", "In Progress"], ["test", "In Test"], ["still", "Still An Issue"], ["fixed", "Fixed"]];
+let issueStatusTab = "todo", issueRows = [];
+
+function paintIssues(payload, keepTab) {
   const list = document.getElementById("admin-issues");
   const tab = document.querySelector('[data-admin-tab="issues"]');
-  const rows = (payload && payload.issues) || [];
+  const rows = issueRows = (payload && payload.issues) || [];
   const open = rows.filter((row) => row.status !== "fixed").length;
   if (tab) tab.textContent = open ? `Issues (${open})` : "Issues";
   if (!list) return;
   Object.keys(issuePrompts).forEach((id) => delete issuePrompts[id]);
   Object.keys(issueTries).forEach((id) => delete issueTries[id]);
-  if (!rows.length) {
-    list.innerHTML = "<p>No reports yet.</p>";
-    return;
-  }
+  const counts = Object.fromEntries(ISSUE_TABS.map(([id]) => [id, 0]));
+  rows.forEach((row) => { const s = row.status || "todo"; counts[counts[s] != null ? s : "todo"] += 1; });
+  if (!keepTab && !counts[issueStatusTab] && ISSUE_TABS.some(([id]) => counts[id])) issueStatusTab = (ISSUE_TABS.find(([id]) => counts[id]) || ["todo"])[0];
+  const filters = `<nav class="tabs issue-filters">${ISSUE_TABS.map(([id, label]) => `<button type="button" class="tab${issueStatusTab === id ? " on" : ""}" data-issue-filter="${id}">${label}${counts[id] ? ` (${counts[id]})` : ""}</button>`).join("")}</nav>`;
+  if (!rows.length) { list.innerHTML = `${filters}<p>No reports yet.</p>`; return; }
   const statusBtn = (row, status, label) => `<button type="button" data-issue-id="${esc(row.id)}" data-issue-status="${status}"${row.status === status ? " class=\"on\"" : ""}>${label}</button>`;
-  list.innerHTML = rows.map((row) => {
+  const cards = rows.filter((row) => (row.status || "todo") === issueStatusTab).map((row) => {
     issuePrompts[row.id] = row.prompt || "";
     issueTries[row.id] = { id: row.id, n: row.n || 0, page: row.page || "/", doing: row.doing || "", clicks: row.clicks || "", note: row.note || "" };
     const stamp = typeof when === "function" ? `${when(row.at)} ET` : String(row.at || "");
@@ -377,8 +381,9 @@ function paintIssues(payload) {
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
     const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
-    return `<div class="rec-bet issue-${esc(status)}"><b>#${row.n || "?"} · ${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "still", "Still An Issue")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
+    return `<div class="rec-bet issue-${esc(status)}"><b>#${row.n || "?"} · ${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${ISSUE_TABS.map(([id, label]) => statusBtn(row, id, label)).join("")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
   }).join("");
+  list.innerHTML = `${filters}${cards || "<p>No reports in this status.</p>"}`;
 }
 
 async function loadIssues() {
@@ -410,6 +415,8 @@ function bindIssues() {
   list.dataset.bound = "1";
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") { const open = document.getElementById("issue-shot-big"); if (open) open.remove(); } });
   list.addEventListener("click", async (event) => {
+    const filter = event.target.closest("[data-issue-filter]");
+    if (filter) { issueStatusTab = filter.dataset.issueFilter || "todo"; paintIssues({ issues: issueRows }, true); return; }
     const shot = event.target.closest("img.issue-shot");
     if (shot) { event.preventDefault(); event.stopPropagation(); issueShotBig(shot.currentSrc || shot.src); return; }
     const statusBtn = event.target.closest("[data-issue-status]");
@@ -463,15 +470,9 @@ function bindIssues() {
     if (!button) return;
     const text = issuePrompts[button.dataset.issueCopy] || "";
     if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (error) {
+    try { await navigator.clipboard.writeText(text); } catch (error) {
       const box = document.createElement("textarea");
-      box.value = text;
-      document.body.append(box);
-      box.select();
-      document.execCommand("copy");
-      box.remove();
+      box.value = text; document.body.append(box); box.select(); document.execCommand("copy"); box.remove();
     }
     const was = button.textContent;
     button.textContent = "Copied";

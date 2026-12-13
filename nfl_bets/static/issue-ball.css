@@ -101,6 +101,8 @@
 #issue-shot-big { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; margin: 0; padding: 1rem; border: 0; border-radius: 0; box-shadow: none; background: rgba(0, 0, 0, 0.88); cursor: zoom-out; text-transform: none; letter-spacing: 0; }
 #issue-shot-big img { max-width: 100%; max-height: calc(100vh - 2rem); object-fit: contain; border-radius: 10px; background: #05080c; }
 #admin-issues .issue-wait { display: inline-block; margin: 0.7rem 0 0.15rem; padding: 0.45rem 0.85rem; border: 1px solid rgba(201, 212, 221, 0.45); border-radius: 999px; background: rgba(4, 16, 12, 0.88); color: #9aa6b2; font-weight: 700; }
+#admin-issues .issue-filters { margin: 0.55rem 0 0.85rem; }
+#admin-issues .issue-filters .tab { min-height: 0; padding: 0.28rem 0.7rem; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0.02em; }
 #admin-issues .issue-prompt {
   white-space: pre-wrap;
   margin: 0.4rem 0;
