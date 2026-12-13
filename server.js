@@ -395,6 +395,7 @@ function send(res, code, body, type, cache) {
 }
 
 function sendJson(res, payload, code, headers) {
+  if (!res || res.destroyed || res.writableEnded || (res.req && (res.req.destroyed || res.req.aborted))) return;
   const plain = Buffer.from(JSON.stringify(payload));
   const raw = zipBody(res, plain, "application/json; charset=utf-8");
   res.writeHead(code || 200, Object.assign({

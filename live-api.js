@@ -230,9 +230,17 @@ async function liveBoard(all, opts) {
 }
 
 let weekMem = { at: 0, games: [] };
+let weekWait = null;
 
-async function liveWeek(board) {
+function liveWeek(board) {
   if (Date.now() - weekMem.at < 5 * 60000) return lineWeek(weekMem.games);
+  if (weekWait) return weekWait;
+  const job = liveWeekBuild(board).finally(() => { if (weekWait === job) weekWait = null; });
+  weekWait = job;
+  return job;
+}
+
+async function liveWeekBuild(board) {
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
   const today = fmt.format(Date.now()), end = fmt.format(Date.now() + 14 * 24 * 3600000);
   const games = ((await board()).games || []).filter((game) => { const kick = Date.parse(game.kickoff || ""); const sport = game.sport || ""; return /^(NFL|NBA|MLB|NHL|WNBA)$/.test(sport) && fmt.format(kick) <= end && kick > Date.now(); })

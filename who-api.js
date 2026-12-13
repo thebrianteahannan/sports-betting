@@ -157,6 +157,7 @@ async function bookOf(pools) {
 }
 
 const bookCache = new Map();
+const bookWait = new Map();
 
 function etDay(ms) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(ms);
@@ -183,6 +184,15 @@ async function nameBook(games, offerLegs, span) {
   const key = `${span || "all"}:${open.map((game) => String(game.id || "")).sort().join(",")}`;
   const saved = bookCache.get(key);
   if (saved && now - saved.at < (open.some((game) => Date.parse(game.kickoff || "") <= now) ? 3 : 30) * 60 * 1000) return saved.book;
+  const pending = bookWait.get(key);
+  if (pending) return pending;
+  const job = nameBookBuild(open, offerLegs, key, now);
+  bookWait.set(key, job);
+  job.finally(() => { if (bookWait.get(key) === job) bookWait.delete(key); });
+  return job;
+}
+
+async function nameBookBuild(open, offerLegs, key, now) {
   const pools = [];
   for (let i = 0; i < open.length; i += 8) {
     const chunk = await Promise.all(open.slice(i, i + 8).map(async (game) => {
