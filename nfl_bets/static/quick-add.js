@@ -1,6 +1,6 @@
 /** Quick add above Recommended: today/week → league → team or player → player → prop → value → current or new bet. */
 const QUICK_WHEN = [["done", "Finished Today"], ["live", "Live"], ["next", "Upcoming Today"], ["tomorrow", "Tomorrow"], ["week", "This Week"]];
-const quickAdd = { when: "next", sport: "", team: "", side: "", player: "", prop: "", value: "", q: "" };
+const quickAdd = { when: "next", sport: "", team: "", side: "", player: "", prop: "", value: "", q: "", td: false };
 let quickAddHideDef = true;
 try { quickAddHideDef = localStorage.getItem("quickAddHideDef") !== "0"; } catch (error) {}
 
@@ -17,6 +17,7 @@ function quickAddReset(keep) {
   quickAdd.valuesMore = false;
   quickAdd.q = "";
   quickAdd.added = "";
+  quickAdd.td = false;
 }
 
 function quickAddPick(key, side) {
@@ -975,6 +976,112 @@ function quickAddFoldValue(bet) {
   });
 }
 
+function quickAddTdRows(people) {
+  const shot = (price) => (price < 0 ? Math.abs(price) / (Math.abs(price) + 100) : 100 / (price + 100));
+  const rows = new Map();
+  (people || []).forEach((person) => {
+    if (!person || person.kind === "team") return;
+    (person.bets || []).forEach((bet) => {
+      if (String(bet.sport || "").toUpperCase() !== "NFL") return;
+      if (!/any\s*time touchdown scorer/i.test(String(bet.market || ""))) return;
+      const odds = Number(bet.odds);
+      if (!odds) return;
+      const chance = shot(odds);
+      const id = person.key || person.name;
+      const had = rows.get(id);
+      if (!had || chance > had.chance) rows.set(id, { person, bet, chance, odds });
+    });
+  });
+  return [...rows.values()].sort((a, b) => b.chance - a.chance || String(a.person.name).localeCompare(String(b.person.name)));
+}
+
+function quickAddTdButton(row, on, go) {
+  const price = row.odds;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `quick-add-line${on ? " on" : ""}`;
+  button.setAttribute("aria-pressed", String(!!on));
+  const game = { match: row.bet.match, kickoff: row.bet.kickoff, sport: "NFL" };
+  const side = quickAddResolveSide(row.person, game, "NFL", row.people);
+  const cash = typeof findCash === "function" ? findCash(price) : "";
+  const short = typeof gameShort === "function" ? gameShort(row.bet.match) : row.bet.match;
+  const inner = document.createElement("span");
+  inner.className = "quick-add-line-in";
+  inner.innerHTML = [
+    side && quickAddLogoImg(side),
+    `<i class="who">${esc(row.person.name)}</i>`,
+    `<i class="px">${esc(price > 0 ? `+${price}` : String(price))}</i>`,
+    typeof findPct === "function" && findPct(price) && `<i class="pct">${esc(findPct(price))}</i>`,
+    cash && `<i class="pay">${esc(`$5 profits ${cash}`)}</i>`,
+    short && `<i class="prop">${esc(short)}</i>`,
+  ].filter(Boolean).join("");
+  button.append(inner);
+  button.addEventListener("click", () => go(side));
+  return button;
+}
+
+function quickAddTdStep(people, board, paint) {
+  if (typeof teamTd === "function" && people && !people.tdBook) teamTd(people, "", "", "");
+  const step = document.createElement("div");
+  step.className = "quick-add-step";
+  step.dataset.quick = "td";
+  const head = document.createElement("b");
+  head.textContent = "Anytime TD";
+  const search = document.createElement("input");
+  search.type = "search";
+  search.className = "quick-add-search";
+  search.placeholder = "Type a player";
+  search.value = quickAdd.q;
+  search.addEventListener("input", () => { quickAdd.q = search.value; paint(search.selectionStart); });
+  const q = quickAdd.q.trim().toLowerCase();
+  const rows = quickAddTdRows(people).filter((row) => !q || String(row.person.name).toLowerCase().includes(q));
+  rows.forEach((row) => { row.people = people; });
+  const lines = document.createElement("div");
+  lines.className = "quick-add-lines";
+  if (!rows.length) {
+    const none = document.createElement("p");
+    none.className = "quick-add-none";
+    none.textContent = q ? "No one by that name." : "No anytime touchdowns posted.";
+    lines.append(none);
+  } else {
+    rows.forEach((row) => {
+      const key = typeof parlayKey === "function" ? parlayKey(row.bet) : "";
+      lines.append(quickAddTdButton(row, !!key && quickAdd.value === key, (side) => {
+        quickAdd.player = row.person.key || "";
+        quickAdd.side = side || "";
+        quickAdd.prop = "touchdowns";
+        quickAdd.value = key;
+        quickAdd.team = "";
+        paint();
+      }));
+    });
+  }
+  step.append(head, search, lines);
+  if (quickAdd.added && !quickAdd.value) {
+    const note = document.createElement("p");
+    note.className = quickAdd.addedFlash ? "quick-add-added find-flash" : "quick-add-added";
+    quickAdd.addedFlash = false;
+    note.textContent = `${quickAdd.added} is on the bet. Pick the next leg.`;
+    step.insertBefore(note, lines);
+  }
+  if (!quickAdd.value) return step;
+  const acts = document.createElement("div");
+  acts.className = "quick-add-acts";
+  const current = document.createElement("button");
+  current.type = "button";
+  current.className = "quick-add-go";
+  current.textContent = "Add to Current Bet";
+  current.addEventListener("click", () => quickAddPut(board, false));
+  const fresh = document.createElement("button");
+  fresh.type = "button";
+  fresh.className = "quick-add-go new";
+  fresh.textContent = "Add to New Bet";
+  fresh.addEventListener("click", () => quickAddPut(board, true));
+  acts.append(current, fresh);
+  step.append(acts);
+  return step;
+}
+
 function quickAddBox(board) {
   const box = document.createElement("div");
   box.className = "quick-add";
@@ -1062,14 +1169,26 @@ function quickAddBox(board) {
     quickAdd.value = "";
     quickAdd.q = "";
   };
-  box.append(quickAddStep("League", [
-    quickAddChip("All", !quickAdd.sport, () => { quickAdd.sport = ""; clearWho(); paint(); }),
+  const league = quickAddStep("League", [
+    quickAddChip("All", !quickAdd.sport, () => { quickAdd.sport = ""; quickAdd.td = false; clearWho(); paint(); }),
     ...sports.map((sport) => quickAddChip(sport, quickAdd.sport === sport, () => {
       quickAdd.sport = sport;
+      if (sport !== "NFL") quickAdd.td = false;
       clearWho();
       paint();
     })),
-  ], "league"));
+  ], "league");
+  if (quickAdd.sport === "NFL") {
+    const tdRow = document.createElement("div");
+    tdRow.className = "quick-add-picks quick-add-td-go";
+    tdRow.append(quickAddChip("Anytime TDs", !!quickAdd.td, () => {
+      quickAdd.td = !quickAdd.td;
+      clearWho();
+      paint();
+    }));
+    league.append(tdRow);
+  }
+  box.append(league);
 
   const games = quickAddGames(people, quickAdd.sport, quickAdd.when);
   const game = games.find((row) => quickAddGameKey(row) === quickAdd.team) || null;
@@ -1077,6 +1196,12 @@ function quickAddBox(board) {
     const sides = String(game.match || "").split(/\s+@\s+/).map((side) => side.trim());
     if (!sides.some((side) => quickAddClubMatch(side, quickAdd.side) || quickAddFold(side) === quickAddFold(quickAdd.side))) quickAdd.side = "";
   } else if (quickAdd.side && !game) quickAdd.side = "";
+  if (quickAdd.sport !== "NFL") quickAdd.td = false;
+  if (quickAdd.td) {
+    box.append(quickAddTdStep(people, board, paint));
+    return box;
+  }
+
   const who = document.createElement("div");
   who.className = "quick-add-step";
   who.dataset.quick = "who";

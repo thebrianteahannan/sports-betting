@@ -10,6 +10,9 @@
 .quick-add-hide { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.55rem; color: #c4cde0; font-size: 13px; font-weight: 650; cursor: pointer; }
 .quick-add-hide input { accent-color: #3dff6e; }
 .find-board .quick-add-picks { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: flex-start; }
+.find-board .quick-add-td-go { margin-top: 0.55rem; }
+.find-board .quick-add-line i.who { font-weight: 800; }
+.find-board .quick-add-line .desk-team-logo { width: 18px; height: 18px; margin: 0; object-fit: contain; flex: none; }
 /* Matchup chip owns the first row so team cards never sit beside it on a narrow screen. */
 .find-board .quick-add-picks:has(> .quick-add-team-card) > .quick-add-chip {
   flex: 1 0 100%;

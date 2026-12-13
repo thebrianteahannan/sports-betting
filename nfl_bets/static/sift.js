@@ -213,7 +213,7 @@ function paintScores(holder, game, people, list, hits) {
   (people || []).forEach((person) => { if (!person || person.kind !== "player") return; (person.bets || []).forEach((bet) => { if (bet.match !== game.match || bet.kickoff !== game.kickoff || !isTd(bet)) return; const price = Number(bet.odds); if (!price) return; const chance = shot(price); const had = best.get(person.name); if (!had || chance > had.chance) best.set(person.name, { person, chance, odds: price }); }); });
   const picked = [...best.values()].sort((a, b) => b.chance - a.chance);
   if (!picked.length) return;
-  const box = document.createElement("details"); box.className = "find-score find-td find-team-bets"; box.open = false; box.style.gridColumn = "1 / -1";
+  const box = document.createElement("details"); box.className = "find-score find-td find-team-bets"; box.open = true; box.style.gridColumn = "1 / -1";
   const title = document.createElement("summary"); title.innerHTML = `<b class="find-script-head">Touchdowns</b>`;
   const note = document.createElement("div"); note.className = "find-td-note";
   const paintNote = (team) => {
@@ -285,17 +285,18 @@ function paintScores(holder, game, people, list, hits) {
       const everyone = match && match.querySelector(":scope > .find-everyone");
       const rosterRoot = (panel && !panel.hidden && panel) || everyone || null;
       const have = rosterRoot && [...rosterRoot.querySelectorAll(".find-roster .find-names button, .find-roster .find-names span, .find-roster .find-chip")].map((node) => (typeof plainName === "function" ? plainName((node.firstElementChild || node).textContent.replace(/, out$/, "")) : ""));
-      const mine = rows.filter((button) => {
+      const onTeam = (button) => {
         const who = typeof plainName === "function" ? plainName(button.dataset.who) : button.dataset.who;
-        if (recOnly.checked && !button.classList.contains("find-td-rec")) return false;
         if (!team) return true;
         if (have && have.length) return have.some((name) => name === who || name.startsWith(`${who} `) || who.startsWith(`${name} `));
         const person = picked.find((row) => (typeof plainName === "function" ? plainName(row.person.name) : row.person.name) === who);
         const club = person && (person.person.team || "");
         return club && (typeof plainName === "function" ? plainName(team) === plainName(club) || plainName(team).endsWith(` ${plainName(club)}`) || plainName(club).endsWith(plainName(team).split(/\s+/).pop()) : String(team).endsWith(club));
-      });
+      };
+      const teamRows = rows.filter(onTeam);
+      const recs = teamRows.filter((button) => button.classList.contains("find-td-rec"));
       rows.forEach((button) => { button.hidden = true; });
-      const show = recOnly.checked ? mine : mine.slice(0, 5);
+      const show = (recOnly.checked && recs.length ? recs : teamRows).slice(0, 8);
       show.forEach((button) => { button.hidden = false; });
       empty.hidden = show.length > 0;
     } finally {

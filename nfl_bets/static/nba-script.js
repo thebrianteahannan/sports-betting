@@ -589,7 +589,7 @@ function nbaScript(holder, game, people) {
       const fresh = scriptBetsBox(recBets, full, people);
       scriptRecKeep(recBets, full);
       scriptRecMark(match, recBets);
-      fresh.open = !!(oldBets && oldBets.open);
+      fresh.open = true;
       if (oldBets) oldBets.replaceWith(fresh);
       else { const outs = match.querySelector(":scope > .find-outs"); const next = box.nextElementSibling; (outs || (next && next.classList.contains("find-brief") ? next : box)).after(fresh); }
       const odds = match.querySelector(":scope > .find-odds");
@@ -616,6 +616,7 @@ function nbaScript(holder, game, people) {
     ((story && story.sections) || []).forEach((part) => { const block = document.createElement("div"); block.className = "find-script-part"; block.innerHTML = `<b>${esc(part.title || "")}</b>${(part.lines || []).map((line) => `<p>${esc(line)}</p>`).join("")}`; add(block); });
     ((nba && nba.parts) || []).forEach((part) => { const block = document.createElement("div"); block.className = "find-script-part"; block.innerHTML = `<b>${esc(part.title || "")}</b><p>${esc(part.text || "")}</p>${String(part.proof || "").split("\n").filter(Boolean).map((line) => `<p class="find-script-proof">${esc(line)}</p>`).join("")}`; add(block); });
     if (got.nbaDone && got.storyDone && typeof gameWaitDone === "function") gameWaitDone(match, "script");
+    box.open = true;
   };
   ask("nba").then((data) => { got.nba = data; got.nbaDone = true; paint(); });
   ask("story").then((data) => { got.story = data; got.storyDone = true; paint(); });
