@@ -8,7 +8,7 @@ let startPickGames = new Set();
 let startFoldOpen = { league: false, games: false, filters: false };
 let startFiltersAuto = false;
 let startFiltersMute = 0;
-const startKinds = new Set(), START_KINDS = [["safe", "Safe"], ["balanced", "Balanced"], ["payout", "Payout"], ["good", "Good bet"], ["math", "Math"], ["script", "Script"], ["solid", "Steady role"], ["cushion", "Cushion"]];
+const startKinds = new Set(), START_KINDS = [["safe", "Safe"], ["balanced", "Balanced"], ["payout", "EV"], ["good", "Good bet"], ["math", "Math"], ["script", "Script"], ["solid", "Steady role"], ["cushion", "Cushion"]];
 
 function startKindOf(pick) {
   const key = typeof scriptKindSay === "function" ? scriptKindSay(pick).key : "";
@@ -996,7 +996,7 @@ function startRecStats(opts) {
     return [
       line("Safe", "safe", "A $5 bet on every settled Safe recommendation. Safe is -150 or shorter."),
       line("Balanced", "balanced", "A $5 bet on every settled Balanced recommendation. Balanced is -149 to +100."),
-      line("Payout", "payout", "A $5 bet on every settled Payout recommendation. Payout is longer than +100."),
+      line("EV", "payout", "A $5 bet on every settled EV recommendation. EV is longer than +100."),
     ].join("");
   };
   fetch("/api/live?all=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {

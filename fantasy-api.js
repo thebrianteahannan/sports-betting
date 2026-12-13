@@ -718,6 +718,8 @@ function rosterDrops(pack, players, protectIds) {
   const active = (players || []).filter((row) => row && row.id && countsOnRoster(row, pack));
   const over = active.length - spots;
   if (over <= 0) return [];
+  // This week's points are not a dynasty cut. A zero projection is how Drake Maye got named.
+  if (pack.league && pack.league.dynasty) return [{ dynasty: true, over }];
   const protect = protectIds || new Set();
   const pts = (row) => {
     const n = Number(row.rankScore != null ? row.rankScore : row.sleeperPts != null ? row.sleeperPts : row.pts);

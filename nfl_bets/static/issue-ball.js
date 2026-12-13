@@ -53,6 +53,41 @@ function issueRank(node) {
   return rank;
 }
 
+function issueClip(node, box, width, height) {
+  let left = Math.max(0, box.left);
+  let top = Math.max(0, box.top);
+  let right = Math.min(width, box.right);
+  let bottom = Math.min(height, box.bottom);
+  let current = node.parentElement;
+  while (current && current !== document.documentElement) {
+    const style = getComputedStyle(current);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return null;
+    const parent = current.getBoundingClientRect();
+    if (style.overflowX !== "visible") {
+      left = Math.max(left, parent.left);
+      right = Math.min(right, parent.right);
+    }
+    if (style.overflowY !== "visible") {
+      top = Math.max(top, parent.top);
+      bottom = Math.min(bottom, parent.bottom);
+    }
+    current = current.parentElement;
+  }
+  if (right - left < 1 || bottom - top < 1) return null;
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
+function issueSeen(node, clip) {
+  const y = clip.top + Math.min(clip.height / 2, 6);
+  const spots = [clip.left + 2, clip.left + clip.width / 2, clip.right - 2];
+  return spots.some((x) => {
+    const hit = document.elementFromPoint(Math.max(0, Math.min(x, clip.right - 1)), y);
+    if (!hit) return false;
+    if (hit === node || node.contains(hit)) return true;
+    return hit.contains(node) && getComputedStyle(node).pointerEvents === "none";
+  });
+}
+
 function issueStyle(cs, box) {
   const bits = [
     "position:absolute", `left:${box.left}px`, `top:${box.top}px`, `width:${box.width}px`, `height:${box.height}px`,
@@ -70,14 +105,14 @@ function issueStyle(cs, box) {
   return bits.join(";");
 }
 
-function issueDrawBoxes(ctx, boxes, width, height) {
-  if (!boxes.length) return Promise.resolve();
-  const holder = document.createElement("div");
-  holder.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-  holder.setAttribute("style", `position:relative;width:${width}px;height:${height}px;overflow:hidden;`);
-  boxes.forEach((node) => holder.append(node));
-  const xml = new XMLSerializer().serializeToString(holder);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}">${xml}</foreignObject></svg>`;
+function issueDrawBoxes(ctx, items, width, height) {
+  if (!items.length) return Promise.resolve();
+  const chunks = items.map((item, i) => {
+    const xml = new XMLSerializer().serializeToString(item.el);
+    const clip = item.clip;
+    return `<clipPath id="ic${i}"><rect x="${clip.left}" y="${clip.top}" width="${clip.width}" height="${clip.height}"/></clipPath><g clip-path="url(#ic${i})"><foreignObject x="0" y="0" width="${width}" height="${height}">${xml}</foreignObject></g>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${chunks}</svg>`;
   const img = new Image();
   return new Promise((resolve) => {
     img.onload = () => { ctx.drawImage(img, 0, 0, width, height); resolve(); };
@@ -91,11 +126,14 @@ async function issueGrab() {
   const rows = [];
   document.body.querySelectorAll("*").forEach((node, index) => {
     if (node.namespaceURI === "http://www.w3.org/2000/svg") return;
+    if (node.closest("[hidden]")) return;
     const box = node.getBoundingClientRect();
     if (box.width < 1 || box.height < 1 || box.bottom < 0 || box.right < 0 || box.top > height || box.left > width) return;
     const cs = getComputedStyle(node);
     if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return;
-    rows.push({ node, box, cs, index, rank: issueRank(node) });
+    const clip = issueClip(node, box, width, height);
+    if (!clip || !issueSeen(node, clip)) return;
+    rows.push({ node, box, cs, clip, index, rank: issueRank(node) });
   });
   rows.sort((a, b) => a.rank - b.rank || a.index - b.index);
   const scale = Math.min(1, 960 / width);
@@ -113,7 +151,7 @@ async function issueGrab() {
     await issueDrawBoxes(ctx, boxes, width, height);
   };
   for (const row of rows) {
-    const { node, box, cs } = row;
+    const { node, box, cs, clip } = row;
     const picture = node.tagName === "IMG" && node.currentSrc;
     const bg = cs.backgroundImage && cs.backgroundImage !== "none" && /url\(/.test(cs.backgroundImage) ? (cs.backgroundImage.match(/url\(["']?([^"')]+)/) || [])[1] : "";
     if (picture || bg) {
@@ -125,7 +163,14 @@ async function issueGrab() {
           one.onerror = () => resolve(null);
           one.src = bg;
         });
-        if (img) ctx.drawImage(img, box.left, box.top, box.width, box.height);
+        if (img) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(clip.left, clip.top, clip.width, clip.height);
+          ctx.clip();
+          ctx.drawImage(img, box.left, box.top, box.width, box.height);
+          ctx.restore();
+        }
       } catch (error) {}
     }
     const text = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join("");
@@ -133,10 +178,11 @@ async function issueGrab() {
     const plain = cs.backgroundColor === "rgba(0, 0, 0, 0)" && (!cs.boxShadow || cs.boxShadow === "none") && cs.borderTopWidth === "0px";
     if (!text.trim() && !icon && plain) continue;
     const el = document.createElement("div");
+    el.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
     el.setAttribute("style", issueStyle(cs, box));
     if (text.trim()) el.textContent = text;
     if (icon && !text.trim()) el.innerHTML = icon.outerHTML;
-    batch.push(el);
+    batch.push({ el, clip });
     if (batch.length > 40) await flush();
   }
   await flush();
@@ -325,7 +371,7 @@ function paintIssues(payload) {
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
     const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
-    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button></p></div>`;
+    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
   }).join("");
 }
 
@@ -361,6 +407,30 @@ function bindIssues() {
         statusBtn.disabled = false;
         list.insertAdjacentHTML("afterbegin", `<p class="issue-say">${esc(String((error && error.message) || error))}</p>`);
       }
+      return;
+    }
+    const drop = event.target.closest("[data-issue-drop]");
+    if (drop) {
+      const id = drop.dataset.issueDrop || "";
+      const card = drop.closest(".rec-bet");
+      if (!id || !card || card.querySelector(".issue-ask")) return;
+      const ask = document.createElement("p");
+      ask.className = "issue-ask";
+      ask.innerHTML = `Delete this report? <button type="button" class="yes">Yes, delete</button> <button type="button">Cancel</button>`;
+      drop.parentElement.after(ask);
+      ask.querySelector("button:not(.yes)").addEventListener("click", () => ask.remove());
+      ask.querySelector(".yes").addEventListener("click", async () => {
+        ask.querySelector(".yes").disabled = true;
+        try {
+          const res = await fetch("/api/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "delete", id }) });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Could not delete the report.");
+          paintIssues(data);
+        } catch (error) {
+          ask.remove();
+          list.insertAdjacentHTML("afterbegin", `<p class="issue-say">${esc(String((error && error.message) || error))}</p>`);
+        }
+      });
       return;
     }
     const button = event.target.closest("[data-issue-copy]");

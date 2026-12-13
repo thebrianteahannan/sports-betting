@@ -10,7 +10,7 @@ const KINDS = {
   wrong: "Something looks wrong",
   error: "I saw an error"
 };
-const STATUS = { todo: "Todo", progress: "In Progress", fixed: "Fixed" };
+const STATUS = { todo: "Todo", progress: "In Progress", test: "In Test", fixed: "Fixed" };
 
 function clip(text, n) {
   return String(text || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -102,6 +102,17 @@ async function shot(readKey, id) {
   return { mime: row.shotMime || "image/jpeg", image: row.shot };
 }
 
+async function drop(readKey, writeKey, body) {
+  const id = String((body && body.id) || "").trim();
+  if (!id) return { error: "That report is gone." };
+  const data = await load(readKey);
+  const next = data.issues.filter((item) => item.id !== id);
+  if (next.length === data.issues.length) return { error: "That report is gone." };
+  data.issues = next;
+  await writeKey(KEY, data);
+  return list(readKey);
+}
+
 async function mark(readKey, writeKey, body) {
   const status = STATUS[body.status] ? body.status : "";
   const id = String(body.id || "").trim();
@@ -119,4 +130,4 @@ async function list(readKey) {
   return { issues: data.issues.slice(0, 40).map(view) };
 }
 
-module.exports = { save, list, mark, shot };
+module.exports = { save, list, mark, drop, shot };

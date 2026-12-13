@@ -38,10 +38,11 @@ function edgeStyleSide(label) {
 
 function edgeStyleBand(pick) {
   const kind = pick.kind || "";
-  if (kind === "safe" || kind === "balanced" || kind === "payout") return kind[0].toUpperCase() + kind.slice(1);
+  if (kind === "payout") return "EV";
+  if (kind === "safe" || kind === "balanced") return kind[0].toUpperCase() + kind.slice(1);
   const odds = Number(pick.odds);
   if (!Number.isFinite(odds) || !odds) return "";
-  return odds <= -150 ? "Safe" : odds <= 100 ? "Balanced" : "Payout";
+  return odds <= -150 ? "Safe" : odds <= 100 ? "Balanced" : "EV";
 }
 
 function edgeStyleTags(pick) {

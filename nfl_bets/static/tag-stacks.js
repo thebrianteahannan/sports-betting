@@ -35,13 +35,13 @@ function tagStackNeed(odds) {
   return price < 0 ? Math.abs(price) / (Math.abs(price) + 100) : 100 / (price + 100);
 }
 
-const TAG_ORDER = ["Safe", "Balanced", "Payout", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"];
+const TAG_ORDER = ["Safe", "Balanced", "EV", "Good bet", "Math", "Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"];
 const TAG_ENOUGH = 8;
 const TAG_LEAGUE = new Set(["Script", "Steady role", "Thin role", "Cushion", "Game flow", "Weather", "Pace", "Usage"]);
 const TAG_SAY = {
   Safe: "The price is −150 or shorter. Picked to hit, and judged by how often it wins.",
   Balanced: "The price runs from −149 to +100. Near even money, judged by the wins and the dollars.",
-  Payout: "The price is longer than +100. Picked for the payout, and judged by the dollars over many bets.",
+  EV: "The price is longer than +100. Picked for the price, and judged by the dollars over many bets.",
   "Good bet": "The record clears the price. A short record, an edge that looks too big, or a long price keeps it off the recommended list.",
   Math: "His record beats the price.",
   Script: { NBA: "The game script points to it. Paint, threes, free throws, and extra possessions.", NFL: "The defense allows more of that stat than usual. Passing yards, rushing yards, or that position's receiving yards.", NHL: "The other team allows more of that stat than usual. Shots on goal, goals, or points." },
@@ -89,7 +89,7 @@ function tagStackTags(pick) {
   if (pick.tier === "good") tags.push("Good bet");
   else if (pick.kind === "safe") tags.push("Safe");
   else if (pick.kind === "balanced") tags.push("Balanced");
-  else if (pick.kind === "payout") tags.push("Payout");
+  else if (pick.kind === "payout") tags.push("EV");
   if (pick.basis === "math" || pick.basis === "both") tags.push("Math");
   if (pick.basis === "script" || pick.basis === "both") tags.push(tagStackBit("Script", sport));
   if (pick.role === "solid") tags.push(tagStackBit("Steady role", sport));
@@ -115,8 +115,8 @@ function tagStackWalk(history, onPick) {
 }
 
 function tagStackRecent(history) {
-  const names = { safe: "Safe", balanced: "Balanced", payout: "Payout" };
-  const out = { "All time": tagStackBag(), Safe: tagStackBag(), Balanced: tagStackBag(), Payout: tagStackBag(), "Good bet": tagStackBag() };
+  const names = { safe: "Safe", balanced: "Balanced", payout: "EV" };
+  const out = { "All time": tagStackBag(), Safe: tagStackBag(), Balanced: tagStackBag(), EV: tagStackBag(), "Good bet": tagStackBag() };
   (history || []).forEach((row) => {
     const recent = tagStackDay(row && row.kickoff) >= tagStackCut();
     (row && row.picks || []).forEach((pick) => {

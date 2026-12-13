@@ -48,7 +48,7 @@ function scriptRecLearn(bets) {
   picks.forEach((pick) => scriptRecAll.set(`${pick.label}|${pick.market}`, { kind: pick.kind, basis: pick.basis, tier: pick.tier, drop: pick.drop, hits: pick.hits, n: pick.n, role: pick.role, cushion: !!pick.cushion, cushionRoom: pick.cushionRoom, cushionPct: pick.cushionPct, avg: pick.avg, reach: pick.reach, how: pick.how || "", text: pick.text || "", label: pick.label }));
   return picks;
 }
-const SCRIPT_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["Payout", "Picked for the price. Judged by the dollars it makes over many bets."] };
+const SCRIPT_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["EV", "Picked for the price. Judged by the dollars it makes over many bets."] };
 const SCRIPT_BASIS = { math: ["Math", "His record beats the price."], script: ["Script", "The game script points to it."], both: ["Math + script", "His record beats the price and the game script points to it."] };
 
 function scriptKindOf(odds) {

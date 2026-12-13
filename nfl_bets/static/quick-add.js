@@ -460,6 +460,7 @@ function quickAddTeamHead(club) {
 }
 
 const quickAddRosterJobs = new Set();
+let quickAddRosterDraw = 0;
 const quickAddRosterPaint = new Map();
 const quickAddGameRosters = new Map();
 
@@ -491,14 +492,20 @@ function quickAddLoadRosters(game, sport, paint) {
           if (typeof clubOf !== "undefined") clubOf.set(bare, side);
           if (row && row.pos && typeof clubSpot !== "undefined") clubSpot.set(bare, String(row.pos));
         });
-        if (set.size && typeof clubRemember === "function") clubRemember();
+        // An empty roster used to paint again, which started another fetch, which painted again.
+        if (!set.size) {
+          quickAddRosterJobs.delete(job);
+          return;
+        }
+        if (typeof clubRemember === "function") clubRemember();
         bag.set(side, set);
-        // Empty or failed roster must retry — do not treat clubAsked as done.
-        if (!set.size) quickAddRosterJobs.delete(job);
-        else if (typeof manageRefresh === "function") manageRefresh();
+        if (typeof manageRefresh === "function") manageRefresh();
         const draw = quickAddRosterPaint.get(job);
         quickAddRosterPaint.delete(job);
-        if (typeof draw === "function") draw();
+        if (typeof draw === "function") {
+          clearTimeout(quickAddRosterDraw);
+          quickAddRosterDraw = setTimeout(draw, 60);
+        }
       })
       .catch(() => { quickAddRosterJobs.delete(job); });
   });

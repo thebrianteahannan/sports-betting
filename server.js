@@ -957,9 +957,11 @@ async function onRequest(req, res) {
       const body = await readBody(req);
       if (url.pathname === "/api/issues") {
         const user = await memberFrom(req);
-        if ((body || {}).action === "status") {
+        if ((body || {}).action === "status" || (body || {}).action === "delete") {
           if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
-          sendJson(res, await issuesApi.mark(readKey, writeKey, body || {}));
+          const act = (body || {}).action === "delete" ? issuesApi.drop : issuesApi.mark;
+          const result = await act(readKey, writeKey, body || {});
+          sendJson(res, result, result.error ? 400 : 200);
           return;
         }
         sendJson(res, await issuesApi.save(readKey, writeKey, user, body || {}));

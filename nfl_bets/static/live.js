@@ -85,7 +85,7 @@ function liveSide(team, lead, key, record, mark) {
   return `<span class="live-side${lead ? " lead" : ""}${mark ? ` ${mark}` : ""}"${name}>${liveMarkHtml(team)}<b>${liveEsc(team.short || team.name)}</b>${record ? `<em class="live-record">${liveEsc(record)}</em>` : ""}<i data-k="${liveEsc(key)}">${liveEsc(team.score)}</i></span>`;
 }
 
-const LIVE_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["Payout", "Picked for the price. Judged by the dollars it makes over many bets."] };
+const LIVE_KIND = { safe: ["Safe", "Picked to hit. Judged by how often it wins."], balanced: ["Balanced", "Near even money. Judged by wins and dollars both."], payout: ["EV", "Picked for the price. Judged by the dollars it makes over many bets."] };
 const LIVE_BASIS = { math: ["Math", "His record beats the price."], script: ["Script", "The game script points to it."], both: ["Math + script", "His record beats the price and the game script points to it."] };
 const liveKindOf = (odds) => (Number(odds) <= -150 ? "safe" : Number(odds) <= 100 ? "balanced" : "payout");
 
@@ -373,7 +373,7 @@ let liveOnlyMine = false, liveStandSort = "", liveStandPick = "", liveStandScrol
 try { liveOnlyMine = localStorage.getItem("liveOnlyMine") === "1"; } catch (error) {}
 try {
   liveStandSort = localStorage.getItem("liveStandSort") || "";
-  if (!liveStandSort && localStorage.getItem("liveDivision") === "1") liveStandSort = "conference";
+  if (!liveStandSort && localStorage.getItem("liveDivision") === "1") liveStandSort = "division";
 } catch (error) {}
 
 function liveCardSlider(more) {

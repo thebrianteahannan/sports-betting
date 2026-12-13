@@ -279,6 +279,14 @@
   gap: 0.35rem;
   margin: 0 0.15rem 0 0.45rem;
 }
+@media (max-width: 800px) {
+  .fantasy-board:not([data-match-zoom="4"]) .fantasy-leagues .fantasy-team {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+  }
+  .fantasy-board .fantasy-leagues .fantasy-row-acts { margin: 0.15rem 0 0.35rem; }
+  .fantasy-board .fantasy-leagues button.fantasy-league { max-width: 100%; }
+}
 
 .fantasy-board[data-match-zoom="4"] .fantasy-leagues .fantasy-row-acts {
   display: none;

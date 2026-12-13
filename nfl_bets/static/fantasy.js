@@ -857,7 +857,14 @@ function fantasyWireLast(name) {
 }
 
 function fantasyDropSay(drops) {
-  const list = drops || [];
+  const held = drops || [];
+  const dynasty = held.find((row) => row && row.dynasty);
+  if (dynasty) {
+    const n = Number(dynasty.over) || 1;
+    const over = n === 1 ? "one player over" : `${n} players over`;
+    return `You're ${over} the roster limit, so no moves until you cut someone. This week's score is not the cut.`;
+  }
+  const list = held.filter((row) => row && row.name);
   const last = (name) => fantasyWireLast(name);
   const names = list.map((row) => row.name);
   const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;

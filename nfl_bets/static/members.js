@@ -264,6 +264,14 @@ function cornerReady(id, label, name) {
   if (!button.querySelector("svg")) button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg>`;
 }
 
+let memberChecking = true;
+let profileWhenIn = false;
+
+function openProfile() {
+  if (typeof goFull === "function") goFull();
+  if (typeof showTab === "function") showTab("profile");
+}
+
 async function bootMember() {
   const say = document.getElementById("gate-wait-say");
   const slow = setTimeout(() => { if (say) say.textContent = "Still checking."; }, 2000);
@@ -272,13 +280,17 @@ async function bootMember() {
     response = await memberFetch("/api/me", { cache: "no-store" });
   } catch (error) {
     clearTimeout(slow);
+    memberChecking = false;
     showGate();
+    if (profileWhenIn) { profileWhenIn = false; if (typeof goFull === "function") goFull(); showGateMode("login"); }
     document.documentElement.classList.remove("desk-going");
     return;
   }
   clearTimeout(slow);
+  memberChecking = false;
   if (!response.ok) {
     showGate();
+    if (profileWhenIn) { profileWhenIn = false; if (typeof goFull === "function") goFull(); showGateMode("login"); }
     gateFromUrl();
     document.documentElement.classList.remove("desk-going");
     if (location.pathname === "/fantasy" && window.fantasyGo) fantasyGo();
@@ -287,11 +299,16 @@ async function bootMember() {
   const payload = await response.json();
   showMember(payload);
   if (payload.member && (payload.member.mustChangePass || payload.member.board === false)) {
+    profileWhenIn = false;
     document.documentElement.classList.remove("desk-going");
     if (location.pathname === "/fantasy" && payload.member.board === false && !payload.member.mustChangePass && window.fantasyGo) fantasyGo();
     return;
   }
   if (window.startDesk) window.startDesk();
+  if (profileWhenIn && payload.member && payload.member.board !== false && !payload.member.mustChangePass) {
+    profileWhenIn = false;
+    openProfile();
+  }
   if (location.pathname === "/fantasy" && window.fantasyGo) fantasyGo();
   if (new URLSearchParams(location.search).get("go") === "profile") { history.replaceState(null, "", "/"); setTimeout(() => { const me = document.getElementById("member-profile"); if (me) me.click(); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("desk-going"))); }, 600); }
 }
@@ -306,7 +323,14 @@ window.fetch = async function memberAwareFetch(url, options) {
 };
 
 document.getElementById("who").addEventListener("click", (event) => {
-  if (event.target.closest("#member-profile")) { const desk = document.getElementById("desk"); if (desk && desk.classList.contains("tv-full") && document.querySelector("#desk-glass-in > #pane-profile:not([hidden])")) { document.getElementById("desk-back").click(); if (document.querySelector("#desk-glass-in > #pane-profile:not([hidden])")) { showTab("today"); setTimeout(() => document.getElementById("desk-home").click()); } return; } goFull(); showTab("profile"); } else if (event.target.closest("#gate-profile")) { goFull(); showGateMode("login"); if (window.tvTickStay) tvTickStay(); else if (window.tvTickRest) tvTickRest(); }
+  if (event.target.closest("#member-profile")) openProfile();
+  else if (event.target.closest("#gate-profile")) {
+    if (memberChecking) { profileWhenIn = true; return; }
+    goFull();
+    showGateMode("login");
+    if (window.tvTickStay) tvTickStay();
+    else if (window.tvTickRest) tvTickRest();
+  }
 });
 document.addEventListener("click", (event) => {
   if (!event.target.closest("a.admin-tag")) return;
