@@ -77,13 +77,33 @@ function newsRemember() {
   if (glass && document.querySelector(".news-list .news-item")) newsScroll = glass.scrollTop;
 }
 
+const NEWS_KEY = "pod-beat-news";
+
+function newsRead() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(NEWS_KEY) || "");
+    if (!saved || !Array.isArray(saved.news)) return null;
+    window.beatNews = saved.news;
+    window.beatRows = saved.rows || [];
+    newsAt = saved.at || newsAt;
+    return saved;
+  } catch (error) { return null; }
+}
+window.newsRead = newsRead;
+
+function newsWrite(news, rows) {
+  try { sessionStorage.setItem(NEWS_KEY, JSON.stringify({ at: Date.now(), news, rows })); } catch (error) {}
+}
+
 function newsLoad(fresh) {
   if (!fresh && Array.isArray(window.beatNews) && Date.now() - newsAt < 60000) return Promise.resolve({ news: window.beatNews, rows: window.beatRows });
+  if (!fresh && !window.beatNews) newsRead();
   if (!fresh && window.beatNewsWait) return window.beatNewsWait;
   const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
     window.beatRows = (data && data.rows) || [];
     window.beatNews = ((data && data.news) || []).filter((item) => newsLive(item) && newsReal(item));
     newsAt = Date.now();
+    newsWrite(window.beatNews, window.beatRows);
     return { news: window.beatNews, rows: window.beatRows };
   }).catch(() => ({ news: window.beatNews || [], rows: window.beatRows || [] }));
   if (!fresh) window.beatNewsWait = run.finally(() => { window.beatNewsWait = null; });

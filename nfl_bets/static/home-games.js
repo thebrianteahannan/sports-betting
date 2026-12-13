@@ -62,7 +62,6 @@ window.whenBucket = whenBucket;
 let startWeekGames = [], startWeekAt = 0, startWeekLoading = false, startWeekWait = [];
 
 function homeLaterLoad() {
-  if (window.deskLiveHold) return;
   if (homeLater.job) return homeLater.job;
   if (Date.now() - homeLater.at < 60 * 1000 || typeof loadFind !== "function") return;
   homeLater.loading = true;
@@ -174,7 +173,7 @@ function homeLiveRow(game) {
   row.type = "button";
   row.className = "desk-game desk-game-live";
   row.innerHTML = `<span class="desk-game-sport">${esc(game.sport || "")}</span><span class="desk-game-match">${homeTeam(game.away.name)} ${esc(game.away.score)} @ ${homeTeam(game.home.name)} ${esc(game.home.score)}</span><span class="desk-game-when">${esc(game.clock || "")}</span><span class="desk-game-until desk-game-on">Live</span>`;
-  row.addEventListener("click", () => { window.location.href = `/live?${new URLSearchParams({ game: game.id })}`; });
+  row.addEventListener("click", () => { if (typeof paintLive === "function") paintLive(new URLSearchParams({ game: game.id }).toString()); else window.location.href = `/live?${new URLSearchParams({ game: game.id })}`; });
   return row;
 }
 

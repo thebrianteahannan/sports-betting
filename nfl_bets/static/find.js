@@ -302,7 +302,7 @@ function fillFind(board, data) {
     const weekBox = board.querySelector(".find-week");
     if (weekBox) weekBox.games = people.games && people.games.week;
   };
-  const today = document.createElement("details"); const week = document.createElement("details"); const span = document.createElement("div"); span.className = "find-span"; const games = document.createElement("button"); games.type = "button"; games.className = "find-games-go"; games.textContent = "The Games"; games.addEventListener("click", () => { window.location.href = "/live"; }); const pickHead = document.createElement("p"); pickHead.className = "find-span-head"; pickHead.textContent = "Or pick a game."; span.append(pickHead, today, week);
+  const today = document.createElement("details"); const week = document.createElement("details"); const span = document.createElement("div"); span.className = "find-span"; const games = document.createElement("button"); games.type = "button"; games.className = "find-games-go"; games.textContent = "The Games"; games.addEventListener("click", () => { if (typeof birdMenu === "function") birdMenu("live"); else window.location.href = "/live"; }); const pickHead = document.createElement("p"); pickHead.className = "find-span-head"; pickHead.textContent = "Or pick a game."; span.append(pickHead, today, week);
   const jumpGo = document.createElement("button");
   jumpGo.type = "button";
   jumpGo.className = history || moves ? "find-rec-go" : recPage ? "find-build-go" : "find-rec-go";

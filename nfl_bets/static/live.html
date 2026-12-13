@@ -58,5 +58,15 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) game
 </script><script src="/bird-tips.js?v=2"></script><script src="/friends.js?v=30"></script><script src="/chat.js?v=17"></script><script src="/chat-card.js?v=4"></script><script>window.SITE_BUILD="";</script>
 <script src="/issue-ball.js?v=19"></script>
 <script src="/issue-try.js?v=6"></script>
+<script>
+if (window.parent !== window) {
+  document.addEventListener("click", (event) => {
+    const home = event.target.closest("a.live-home, a.live-bird, #live-back");
+    if (home) { event.preventDefault(); window.parent.postMessage({ pod: "home" }, location.origin); return; }
+    const bets = event.target.closest(".live-nav a[href='/bets']");
+    if (bets) { event.preventDefault(); window.parent.postMessage({ pod: "find" }, location.origin); }
+  }, true);
+}
+</script>
 </body>
 </html>

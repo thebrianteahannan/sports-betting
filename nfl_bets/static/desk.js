@@ -534,6 +534,11 @@ function tvUnbuild() {
   const chooser = document.getElementById("chooser"); if (chooser) chooser.classList.remove("built"); const again = document.getElementById("choice-again"); const box = document.getElementById("choice-result"); if (again) again.hidden = true; if (box) box.textContent = "";
 }
 function tvBack() {
+  if (document.body.classList.contains("live-on") && typeof liveHide === "function") {
+    liveHide();
+    if (window.birdGreet) birdGreet();
+    return;
+  }
   let prev = tvStack.pop(); while (prev && prev.tab === "build" && !prev.built) prev = tvStack.pop();
   const desk = document.getElementById("desk"); const btn = document.getElementById("desk-full");
   if (!prev) { window.asking = false; if (btn && desk && desk.classList.contains("tv-full")) { tvSkip = true; btn.click(); tvSkip = false; if (typeof pageUrlHome === "function") pageUrlHome(); return; } birdHide(); if (window.state && state.tab === "build") { tvSkip = true; showTab("today"); tvSkip = false; } if (typeof pageUrlHome === "function") pageUrlHome(); return; }

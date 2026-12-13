@@ -193,7 +193,8 @@ async function hangLook() {
 
 function hangGames() {
   const span = document.getElementById("hang-go").dataset.span === "week" ? "week" : "today";
-  window.location.href = `/live?span=${span}`;
+  if (typeof paintLive === "function") paintLive(`span=${span}`);
+  else window.location.href = `/live?span=${span}`;
 }
 
 function hangMine() {
