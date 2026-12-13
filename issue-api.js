@@ -4,13 +4,14 @@ const crypto = require("crypto");
 
 const KEY = "bets/issues.json";
 const KINDS = {
+  suggest: "Just a suggestion",
   nothing: "Nothing happened",
   slow: "The page is slow",
   missing: "The data is not showing",
   wrong: "Something looks wrong",
   error: "I saw an error"
 };
-const STATUS = { todo: "Todo", progress: "In Progress", test: "In Test", fixed: "Fixed" };
+const STATUS = { todo: "Todo", progress: "In Progress", test: "In Test", still: "Still An Issue", fixed: "Fixed" };
 
 function clip(text, n) {
   return String(text || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -92,7 +93,7 @@ async function save(readKey, writeKey, user, body) {
   data.issues = data.issues.slice(0, 40);
   data.issues.forEach((item, index) => { if (index > 24) { delete item.shot; delete item.shotMime; } });
   await writeKey(KEY, data);
-  return { ok: true };
+  return { ok: true, issues: data.issues.slice(0, 40).map(view) };
 }
 
 function view(row) {

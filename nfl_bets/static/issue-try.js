@@ -103,9 +103,10 @@ function issueTestShow(row) {
   if (!bar) {
     bar = document.createElement("div");
     bar.id = "issue-test";
-    bar.innerHTML = `<p class="issue-test-note"></p><button type="button" data-issue-fix>Fixed</button><button type="button" data-issue-back>Back to issues</button><p class="issue-test-say"></p>`;
+    bar.innerHTML = `<p class="issue-test-note"></p><button type="button" data-issue-still>Still An Issue</button><button type="button" data-issue-fix>Fixed</button><button type="button" data-issue-back>Back to issues</button><p class="issue-test-say"></p>`;
     bar.addEventListener("click", (event) => {
-      if (event.target.closest("[data-issue-fix]")) issueTestFix();
+      if (event.target.closest("[data-issue-still]")) issueTestMark("still");
+      else if (event.target.closest("[data-issue-fix]")) issueTestMark("fixed");
       else if (event.target.closest("[data-issue-back]")) issueTestReturn();
     });
     issueTestDrag(bar);
@@ -175,15 +176,15 @@ function issueTestReturn() {
   issueTestOpenIssues();
 }
 
-async function issueTestFix() {
+async function issueTestMark(status) {
   const bar = document.getElementById("issue-test");
   const id = bar && bar.dataset.id;
-  const button = bar && bar.querySelector("[data-issue-fix]");
+  const button = bar && bar.querySelector(status === "still" ? "[data-issue-still]" : "[data-issue-fix]");
   const say = bar && bar.querySelector(".issue-test-say");
   if (!id) { issueTestReturn(); return; }
   if (button) button.disabled = true;
   try {
-    const res = await fetch("/api/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", id, status: "fixed" }) });
+    const res = await fetch("/api/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", id, status }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Could not save the status.");
     if (typeof paintIssues === "function") paintIssues(data);

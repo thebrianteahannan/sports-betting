@@ -98,6 +98,7 @@
 @media (max-width: 640px) { #site-update { right: 0.7rem; bottom: calc(0.7rem + (2.7rem + 0.5rem) * 3); } }
 .issue-shot { display: block; width: 100%; max-height: 16rem; object-fit: contain; object-position: top center; margin: 0; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; background: #05080c; }
 #admin-issues .issue-shot { max-height: 28rem; margin: 0.45rem 0; }
+#admin-issues .issue-wait { display: inline-block; margin: 0.7rem 0 0.15rem; padding: 0.45rem 0.85rem; border: 1px solid rgba(201, 212, 221, 0.45); border-radius: 999px; background: rgba(4, 16, 12, 0.88); color: #9aa6b2; font-weight: 700; }
 #admin-issues .issue-prompt {
   white-space: pre-wrap;
   margin: 0.4rem 0;
@@ -114,6 +115,7 @@
 #admin-issues .issue-status button.on[data-issue-status="todo"] { color: #1a1404; background: #e7c15a; border-color: #e7c15a; }
 #admin-issues .issue-status button.on[data-issue-status="progress"] { color: #04140c; background: #7dffb0; border-color: #7dffb0; }
 #admin-issues .issue-status button.on[data-issue-status="test"] { color: #071018; background: #8fb4ff; border-color: #8fb4ff; }
+#admin-issues .issue-status button.on[data-issue-status="still"] { color: #1a0808; background: #ff6b4a; border-color: #ff6b4a; }
 #admin-issues .issue-status button.on[data-issue-status="fixed"] { color: #04140c; background: #3dff6e; border-color: #3dff6e; }
 #admin-issues .rec-bet.issue-fixed { opacity: 0.62; }
 #admin-issues .issue-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.2rem 0 0.6rem; }
@@ -132,6 +134,7 @@ body.issue-testing #live { padding-bottom: 3.6rem; }
 #issue-test.issue-test-drag .issue-test-note { cursor: grabbing; }
 #issue-test .issue-test-say { flex: 1 1 100%; color: #ffb4b4; font-size: 13px; }
 #issue-test .issue-test-say:empty { display: none; }
-#issue-test button { margin: 0; padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+#issue-test button { flex: none; margin: 0; padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; white-space: nowrap; }
+#issue-test [data-issue-still] { background: #ff6b4a; border-color: #ff6b4a; color: #1a0808; }
 #issue-test [data-issue-fix] { background: #3dff6e; border-color: #3dff6e; color: #04140c; }
 #issue-test [data-issue-back] { background: transparent; border-color: #8fb4ff; color: #d6e4ff; }

@@ -1,5 +1,6 @@
 /** Red ball: the person says this page is wrong. Admin copies the prompt. */
 const ISSUE_KINDS = [
+  ["suggest", "Just a suggestion"],
   ["nothing", "Nothing happened"],
   ["slow", "The page is slow"],
   ["missing", "The data is not showing"],
@@ -284,6 +285,8 @@ async function issueSend(card, send, say) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "That did not send.");
     say.textContent = "Got it.";
+    const admin = document.getElementById("profile-admin");
+    if (admin && !admin.hidden && data.issues) paintIssues(data);
     setTimeout(issueClose, 700);
   } catch (error) {
     send.disabled = false;
@@ -374,12 +377,13 @@ function paintIssues(payload) {
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
     const status = row.status || "todo";
     const shot = row.shot ? `<img class="issue-shot" alt="" src="/api/issues/shot?id=${esc(row.id)}">` : "";
-    return `<div class="rec-bet issue-${esc(status)}"><b>#${row.n || "?"} · ${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
+    return `<div class="rec-bet issue-${esc(status)}"><b>#${row.n || "?"} · ${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}${shot}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "test", "In Test")}${statusBtn(row, "still", "Still An Issue")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" class="issue-try" data-issue-try="${esc(row.id)}">Try it</button><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button><button type="button" class="issue-drop" data-issue-drop="${esc(row.id)}">Delete</button></p></div>`;
   }).join("");
 }
 
 async function loadIssues() {
   const list = document.getElementById("admin-issues");
+  if (list && !list.querySelector(".rec-bet")) list.innerHTML = `<p class="issue-wait">The reports are loading.</p>`;
   try {
     const res = await fetch("/api/issues");
     const data = await res.json().catch(() => ({}));
