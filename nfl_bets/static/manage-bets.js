@@ -510,12 +510,20 @@ function manageLegLine(leg, legs, own, stake) {
   ].filter(Boolean).join("");
   line.append(said, managePriceCall(leg));
   const who = said.querySelector("i.who");
+  if (who && (legs || []).length > 1) {
+    const num = document.createElement("b");
+    num.className = "manage-leg-n";
+    num.textContent = String(legs.indexOf(leg) + 1);
+    num.dataset.leg = String(legs.indexOf(leg));
+    who.prepend(num);
+  }
   if (who && bits.who && !gameName) {
     who.classList.add("manage-who");
     who.tabIndex = 0;
     who.setAttribute("role", "button");
     who.title = bits.who;
     const go = (event) => {
+      if (event.target.closest(".manage-leg-n")) return;
       event.preventDefault();
       event.stopPropagation();
       manageWhoPop(bits.who);
