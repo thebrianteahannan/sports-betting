@@ -491,6 +491,7 @@ function quickAddLoadRosters(game, sport, paint) {
           if (typeof clubOf !== "undefined") clubOf.set(bare, side);
           if (row && row.pos && typeof clubSpot !== "undefined") clubSpot.set(bare, String(row.pos));
         });
+        if (set.size && typeof clubRemember === "function") clubRemember();
         bag.set(side, set);
         // Empty or failed roster must retry — do not treat clubAsked as done.
         if (!set.size) quickAddRosterJobs.delete(job);
@@ -928,6 +929,11 @@ function quickAddPut(board, fresh) {
   else if (!fresh && typeof betCurrentOpen === "function") betCurrentOpen();
   if (typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && (parlayLeg.has(parlayKey(bet)) || parlayLeg.size >= 8)) return;
   if (person.kind === "player" && quickAdd.side && !person.team) person.team = quickAdd.side;
+  if (person.kind === "player" && person.team && typeof clubOf !== "undefined") {
+    const bare = quickAddBare(person.name);
+    if (bare) clubOf.set(bare, person.team);
+    if (typeof clubRemember === "function") clubRemember();
+  }
   if (typeof legSwapAdd === "function") legSwapAdd(person.kind === "player" ? person : null, bet);
   else {
     parlayLeg.set(parlayKey(bet), bet);

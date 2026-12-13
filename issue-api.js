@@ -10,6 +10,7 @@ const KINDS = {
   wrong: "Something looks wrong",
   error: "I saw an error"
 };
+const STATUS = { todo: "Todo", progress: "In Progress", fixed: "Fixed" };
 
 function clip(text, n) {
   return String(text || "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -51,7 +52,8 @@ async function save(readKey, writeKey, user, body) {
     clicks: clip(body.clicks, 240),
     errors: clip(body.errors, 500),
     view: clip(body.view, 40),
-    stale: !!body.stale
+    stale: !!body.stale,
+    status: "todo"
   };
   row.prompt = promptOf(row);
   const data = await load(readKey);
@@ -72,8 +74,22 @@ function view(row) {
     page: row.page || "/",
     heading: row.heading || "",
     doing: row.doing || "",
-    prompt: row.prompt || promptOf(row)
+    prompt: row.prompt || promptOf(row),
+    status: STATUS[row.status] ? row.status : "todo",
+    statusSay: STATUS[row.status] || "Todo"
   };
+}
+
+async function mark(readKey, writeKey, body) {
+  const status = STATUS[body.status] ? body.status : "";
+  const id = String(body.id || "").trim();
+  if (!status || !id) return { error: "Pick a status." };
+  const data = await load(readKey);
+  const row = data.issues.find((item) => item.id === id);
+  if (!row) return { error: "That report is gone." };
+  row.status = status;
+  await writeKey(KEY, data);
+  return list(readKey);
 }
 
 async function list(readKey) {
@@ -81,4 +97,4 @@ async function list(readKey) {
   return { issues: data.issues.slice(0, 40).map(view) };
 }
 
-module.exports = { save, list };
+module.exports = { save, list, mark };

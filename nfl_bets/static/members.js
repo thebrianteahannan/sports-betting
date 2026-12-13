@@ -87,8 +87,7 @@ function showGate() {
   if (desk) desk.classList.remove("bird-on");
   paintGateRecord();
   if (window.state) window.state.showLive = false;
-  const who = document.getElementById("who");
-  if (who) { who.hidden = false; if (who.parentElement !== document.body) document.body.append(who); who.innerHTML = `<button type="button" id="gate-profile" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg></button>`; }
+  cornerReady("gate-profile", "Sign in");
   const trialOn = document.getElementById("gate-trial");
   if (!gateFormOpen() && !(trialOn && !trialOn.hidden)) showGateMode("login", { stay: true });
   if (typing) return;
@@ -105,10 +104,9 @@ function showMember(payload) {
   if (board) document.body.classList.remove("needs-member");
   else document.body.classList.add("needs-member");
   if (window.tvZoomShut) tvZoomShut();
-  const who = document.getElementById("who");
-  who.hidden = false;
-  if (who.parentElement !== document.body) document.body.append(who);
-  who.innerHTML = `<button type="button" id="member-profile" aria-label="Profile" data-name="${esc(member.name)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg></button>`;
+  cornerReady("member-profile", "Profile", member.name || "");
+  const wait = document.getElementById("gate-wait");
+  if (wait) wait.hidden = true;
   const heading = document.querySelector("#activity h2");
   window.memberAdmin = admin;
   if (heading) heading.innerHTML = `${esc(member.name || "Your membership")}${admin ? `<a class="admin-tag" href="#profile-admin">Admin</a>` : ""}`;
@@ -237,8 +235,42 @@ function gateFromUrl() {
   showGateMode(gate);
 }
 
+function cornerReady(id, label, name) {
+  const who = document.getElementById("who");
+  if (!who) return;
+  who.hidden = false;
+  if (who.parentElement !== document.body) document.body.append(who);
+  let button = who.querySelector("#gate-profile, #member-profile");
+  if (!button) {
+    button = document.createElement("button");
+    button.type = "button";
+    who.append(button);
+  }
+  button.id = id;
+  button.type = "button";
+  button.disabled = false;
+  button.classList.remove("corner-wait");
+  button.setAttribute("aria-label", label);
+  if (id === "gate-profile") button.title = "Sign in";
+  else button.removeAttribute("title");
+  if (name) button.setAttribute("data-name", name);
+  else button.removeAttribute("data-name");
+  if (!button.querySelector("svg")) button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.5-3.1 4-4.6 7-4.6s5.5 1.5 7 4.6"/></svg>`;
+}
+
 async function bootMember() {
-  const response = await memberFetch("/api/me", { cache: "no-store" });
+  const say = document.getElementById("gate-wait-say");
+  const slow = setTimeout(() => { if (say) say.textContent = "Still checking."; }, 2000);
+  let response;
+  try {
+    response = await memberFetch("/api/me", { cache: "no-store" });
+  } catch (error) {
+    clearTimeout(slow);
+    showGate();
+    document.documentElement.classList.remove("desk-going");
+    return;
+  }
+  clearTimeout(slow);
   if (!response.ok) {
     showGate();
     gateFromUrl();

@@ -69,6 +69,20 @@ function rosterGroup(roster, names, lined, rows, team) {
 }
 
 const clubOf = new Map();
+const CLUB_KEY = "pod-clubs";
+
+function clubRemember() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CLUB_KEY) || "{}");
+    clubOf.forEach((team, name) => { if (name && team) saved[name] = team; });
+    localStorage.setItem(CLUB_KEY, JSON.stringify(saved));
+  } catch (error) {}
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(CLUB_KEY) || "{}");
+  Object.entries(saved).forEach(([name, team]) => { if (name && team) clubOf.set(name, team); });
+} catch (error) {}
 
 function rosterBareBet(row, person) {
   const legs = (row && row.legs) || [];

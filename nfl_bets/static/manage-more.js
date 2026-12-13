@@ -333,7 +333,8 @@ function manageClubs(rows) {
       .then((res) => res.json())
       .then((data) => {
         const players = data.players || [];
-        if (players.length) got = true;
+        if (!players.length) { clubAsked.delete(key); return; }
+        got = true;
         players.forEach((row) => {
           const name = String((row && row.name) || row || "").replace(/, out$/, "");
           if (!name || typeof plainName !== "function") return;
@@ -341,6 +342,7 @@ function manageClubs(rows) {
           clubOf.set(bare, side);
           if (row && row.pos && typeof clubSpot !== "undefined") clubSpot.set(bare, String(row.pos));
         });
+        if (typeof clubRemember === "function") clubRemember();
       })
       .catch(() => { clubAsked.delete(key); })
       .finally(() => {

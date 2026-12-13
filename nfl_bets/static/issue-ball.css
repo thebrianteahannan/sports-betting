@@ -107,5 +107,11 @@
   font-size: 13px;
   line-height: 1.45;
 }
+#admin-issues .issue-status { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.45rem 0 0.15rem; }
+#admin-issues .issue-status button { margin: 0; padding: 0.28rem 0.7rem; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; background: transparent; color: #c9d4dd; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+#admin-issues .issue-status button.on[data-issue-status="todo"] { color: #1a1404; background: #e7c15a; border-color: #e7c15a; }
+#admin-issues .issue-status button.on[data-issue-status="progress"] { color: #04140c; background: #7dffb0; border-color: #7dffb0; }
+#admin-issues .issue-status button.on[data-issue-status="fixed"] { color: #04140c; background: #3dff6e; border-color: #3dff6e; }
+#admin-issues .rec-bet.issue-fixed { opacity: 0.62; }
 #admin-issues .issue-acts { margin: 0.2rem 0 0.6rem; }
 #admin-issues .issue-acts button { margin: 0; }

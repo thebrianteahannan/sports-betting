@@ -124,7 +124,10 @@ function chatBubble() {
   if (who && go.parentElement !== who) who.prepend(go);
   else if (!who && !go.isConnected) document.body.append(go);
   if (who && !who.dataset.chatWatch) { who.dataset.chatWatch = "1"; new MutationObserver(() => { if (!who.contains(document.getElementById("chat-go"))) chatBubble(); }).observe(who, { childList: true }); }
-  go.hidden = !!chat.signedOut;
+  const live = !!chat.on && !chat.signedOut;
+  go.hidden = false;
+  go.classList.toggle("corner-wait", !live);
+  go.disabled = !live;
   let badge = go.querySelector(":scope > b");
   if (!badge) { badge = document.createElement("b"); badge.hidden = true; go.append(badge); }
   const unread = chatUnread();

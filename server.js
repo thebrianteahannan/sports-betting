@@ -947,6 +947,11 @@ async function onRequest(req, res) {
       const body = await readBody(req);
       if (url.pathname === "/api/issues") {
         const user = await memberFrom(req);
+        if ((body || {}).action === "status") {
+          if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+          sendJson(res, await issuesApi.mark(readKey, writeKey, body || {}));
+          return;
+        }
         sendJson(res, await issuesApi.save(readKey, writeKey, user, body || {}));
         return;
       }

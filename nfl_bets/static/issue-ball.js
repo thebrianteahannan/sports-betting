@@ -127,14 +127,21 @@ async function issueSend(card, send, say) {
 }
 
 function mountIssueBall() {
-  if (document.getElementById("issue-ball")) return;
-  const ball = document.createElement("button");
-  ball.type = "button";
-  ball.id = "issue-ball";
-  ball.setAttribute("aria-label", "Feedback");
-  ball.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H11l-3.2 2.6V16.5H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M9 10.5h6M9 13.2h3.5"/></svg>`;
-  ball.addEventListener("click", issueOpen);
-  document.body.append(ball);
+  let ball = document.getElementById("issue-ball");
+  if (!ball) {
+    ball = document.createElement("button");
+    ball.type = "button";
+    ball.id = "issue-ball";
+    ball.setAttribute("aria-label", "Feedback");
+    ball.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H11l-3.2 2.6V16.5H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M9 10.5h6M9 13.2h3.5"/></svg>`;
+    document.body.append(ball);
+  }
+  if (!ball.dataset.bound) {
+    ball.dataset.bound = "1";
+    ball.addEventListener("click", issueOpen);
+  }
+  ball.classList.remove("corner-wait");
+  ball.disabled = false;
 }
 
 function siteUpdateGo() {
@@ -184,19 +191,22 @@ function paintIssues(payload) {
   const list = document.getElementById("admin-issues");
   const tab = document.querySelector('[data-admin-tab="issues"]');
   const rows = (payload && payload.issues) || [];
-  if (tab) tab.textContent = rows.length ? `Issues (${rows.length})` : "Issues";
+  const open = rows.filter((row) => row.status !== "fixed").length;
+  if (tab) tab.textContent = open ? `Issues (${open})` : "Issues";
   if (!list) return;
   Object.keys(issuePrompts).forEach((id) => delete issuePrompts[id]);
   if (!rows.length) {
     list.innerHTML = "<p>No reports yet.</p>";
     return;
   }
+  const statusBtn = (row, status, label) => `<button type="button" data-issue-id="${esc(row.id)}" data-issue-status="${status}"${row.status === status ? " class=\"on\"" : ""}>${label}</button>`;
   list.innerHTML = rows.map((row) => {
     issuePrompts[row.id] = row.prompt || "";
     const stamp = typeof when === "function" ? `${when(row.at)} ET` : String(row.at || "");
     const wrote = row.note ? `<p>${esc(row.note)}</p>` : "";
     const where = [row.page, row.doing].filter(Boolean).join(" · ");
-    return `<div class="rec-bet"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}<pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button></p></div>`;
+    const status = row.status || "todo";
+    return `<div class="rec-bet issue-${esc(status)}"><b>${esc(row.name || "Guest")} · ${esc(row.kindSay || "")}</b><p class="rec-gist">${esc(stamp)}${where ? ` · ${esc(where)}` : ""}</p>${wrote}<p class="issue-status">${statusBtn(row, "todo", "Todo")}${statusBtn(row, "progress", "In Progress")}${statusBtn(row, "fixed", "Fixed")}</p><pre class="issue-prompt">${esc(row.prompt || "")}</pre><p class="issue-acts"><button type="button" data-issue-copy="${esc(row.id)}">Copy the prompt</button></p></div>`;
   }).join("");
 }
 
@@ -217,6 +227,23 @@ function bindIssues() {
   if (!list || list.dataset.bound) return;
   list.dataset.bound = "1";
   list.addEventListener("click", async (event) => {
+    const statusBtn = event.target.closest("[data-issue-status]");
+    if (statusBtn) {
+      const id = statusBtn.dataset.issueId || "";
+      const status = statusBtn.dataset.issueStatus || "";
+      if (!id || !status || statusBtn.classList.contains("on")) return;
+      statusBtn.disabled = true;
+      try {
+        const res = await fetch("/api/issues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", id, status }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not save the status.");
+        paintIssues(data);
+      } catch (error) {
+        statusBtn.disabled = false;
+        list.insertAdjacentHTML("afterbegin", `<p class="issue-say">${esc(String((error && error.message) || error))}</p>`);
+      }
+      return;
+    }
     const button = event.target.closest("[data-issue-copy]");
     if (!button) return;
     const text = issuePrompts[button.dataset.issueCopy] || "";

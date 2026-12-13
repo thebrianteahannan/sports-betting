@@ -274,6 +274,19 @@ async function playerClub(raw) {
 
 const rosterCache = new Map();
 const LEAGUE = { mlb: "mlb", nfl: "nfl", nba: "nba", nhl: "nhl", wnba: "wnba", baseball: "mlb", football: "nfl", basketball: "nba", hockey: "nhl" };
+const MARK_SPORT = { nfl: "football", nba: "basketball", nhl: "hockey", mlb: "baseball", wnba: "basketball" };
+
+function rosterMark(want, league) {
+  let marks = null;
+  try { marks = require("./nfl_bets/static/team-marks"); } catch (error) { marks = null; }
+  if (!marks) return null;
+  const key = Object.keys(marks).find((name) => name.toLowerCase() === want);
+  const hit = key && String(marks[key]).match(/\/marks\/([a-z]+)\/500\/([a-z0-9]+)\.png/);
+  if (!hit || (league && hit[1] !== league)) return null;
+  const sport = MARK_SPORT[hit[1]];
+  if (!sport) return null;
+  return { sport, league: hit[1], id: hit[2] };
+}
 
 async function teamRoster(raw, sport) {
   const want = String(raw || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -283,15 +296,18 @@ async function teamRoster(raw, sport) {
   if (rosterCache.has(key)) return rosterCache.get(key);
   const found = { players: [] };
   try {
-    const nick = want.split(" ").pop();
-    let items = [];
-    for (const query of [want, nick]) {
-      const res = await fetch(`https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(query)}&limit=5&type=team`, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" } });
-      const data = res.ok ? await res.json() : {};
-      items = data.items || [];
-      if (items.length) break;
+    let team = rosterMark(want, league);
+    if (!team) {
+      const nick = want.split(" ").pop();
+      let items = [];
+      for (const query of [want, nick]) {
+        const res = await fetch(`https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(query)}&limit=5&type=team`, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" } });
+        const data = res.ok ? await res.json() : {};
+        items = data.items || [];
+        if (items.length) break;
+      }
+      team = items.find((item) => String(item.displayName || "").toLowerCase() === want && (!league || String(item.league || "") === league)) || items.find((item) => String(item.displayName || "").toLowerCase().endsWith(` ${nick}`) && (!league || String(item.league || "") === league));
     }
-    const team = items.find((item) => String(item.displayName || "").toLowerCase() === want && (!league || String(item.league || "") === league)) || items.find((item) => String(item.displayName || "").toLowerCase().endsWith(` ${nick}`) && (!league || String(item.league || "") === league));
     if (team) {
       const page = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${team.sport}/${team.league}/teams/${team.id}/roster`, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" } });
       const roster = page.ok ? await page.json() : {};
@@ -316,7 +332,7 @@ async function teamRoster(raw, sport) {
       }
     }
   } catch (error) { found.players = []; }
-  rosterCache.set(key, found);
+  if (found.players.length) rosterCache.set(key, found);
   return found;
 }
 
