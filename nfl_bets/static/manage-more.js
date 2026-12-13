@@ -327,16 +327,17 @@ function manageClubs(rows) {
   }));
   if (!sides.length) return;
   let left = sides.length;
-  let grew = false;
+  let got = false;
   sides.forEach(({ sport, side, key }) => {
     fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "roster", name: side, sport }) })
       .then((res) => res.json())
       .then((data) => {
-        (data.players || []).forEach((row) => {
+        const players = data.players || [];
+        if (players.length) got = true;
+        players.forEach((row) => {
           const name = String((row && row.name) || row || "").replace(/, out$/, "");
           if (!name || typeof plainName !== "function") return;
           const bare = plainName(name).replace(/ (jr|sr|ii|iii|iv|v)$/i, "");
-          if (!clubOf.has(bare)) grew = true;
           clubOf.set(bare, side);
           if (row && row.pos && typeof clubSpot !== "undefined") clubSpot.set(bare, String(row.pos));
         });
@@ -344,7 +345,7 @@ function manageClubs(rows) {
       .catch(() => { clubAsked.delete(key); })
       .finally(() => {
         left -= 1;
-        if (left > 0 || !grew || typeof manageRefresh !== "function") return;
+        if (left > 0 || !got || typeof manageRefresh !== "function") return;
         manageRefresh();
       });
   });

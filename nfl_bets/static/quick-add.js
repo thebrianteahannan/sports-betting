@@ -493,6 +493,7 @@ function quickAddLoadRosters(game, sport, paint) {
         bag.set(side, set);
         // Empty or failed roster must retry — do not treat clubAsked as done.
         if (!set.size) quickAddRosterJobs.delete(job);
+        else if (typeof manageRefresh === "function") manageRefresh();
         const draw = quickAddRosterPaint.get(job);
         quickAddRosterPaint.delete(job);
         if (typeof draw === "function") draw();
@@ -925,6 +926,7 @@ function quickAddPut(board, fresh) {
   if (fresh && typeof parlayLeg !== "undefined" && parlayLeg.size && typeof saveNew === "function") saveNew();
   else if (!fresh && typeof betCurrentOpen === "function") betCurrentOpen();
   if (typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && (parlayLeg.has(parlayKey(bet)) || parlayLeg.size >= 8)) return;
+  if (person.kind === "player" && quickAdd.side && !person.team) person.team = quickAdd.side;
   if (typeof legSwapAdd === "function") legSwapAdd(person.kind === "player" ? person : null, bet);
   else {
     parlayLeg.set(parlayKey(bet), bet);
