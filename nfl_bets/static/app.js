@@ -48,9 +48,65 @@ async function load() {
 }
 
 function greetPct(value, plus) { const whole = Math.abs(value - Math.round(value)) < 0.05; return `${whole ? Math.round(value) : value.toFixed(1)}%${plus ? "+" : ""}`; }
+const CASH_LANE = [
+  ["todayBet", "Most likely to cash today", "The ticket that should hit most often today."],
+  ["chalk", "Heavy favorites, one ticket", "This is the heavy-favorite stack. Built to cash."],
+  ["four", "Four locks near 85%", "Four locks near 85%. Built to cash."],
+  ["mid3", "3 legs, −250 to −400", "Three favorites in the cash window."],
+  ["win4", "4 legs, −150 to −300", "Four favorites built to cash more often."],
+  ["safe2", "Safe 2-leg, both 75%+", "Two legs that should cash."],
+  ["weekSafe", "3 legs, different days, near −350", "The safer week stack. Built to cash."],
+];
+function cashChance(odds, pct) {
+  const said = parseFloat(String(pct || "").replace("%", ""));
+  if (Number.isFinite(said) && said > 0) return said;
+  const n = Number(odds);
+  if (!Number.isFinite(n) || !n) return null;
+  return (n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100)) * 100;
+}
+function cashLegPick(leg) {
+  const full = String((leg && leg.label) || "");
+  const cut = full.split(" — ");
+  const label = (cut[0] || full).trim();
+  const bits = cut.slice(1).join(" — ").split(",").map((bit) => bit.trim()).filter(Boolean);
+  const place = bits.find((bit) => bit.includes("@")) || "";
+  return {
+    label,
+    market: (leg && leg.market) || "",
+    odds: Number(leg && leg.odds),
+    kickoff: (leg && leg.kickoff) || "",
+    sport: (leg && leg.sport) || bits[0] || "",
+    match: (leg && leg.match) || place,
+    text: label,
+    who: label.split(/\s+(?:\d|Over\b|Under\b|Any)/)[0].trim(),
+    chance: cashChance(leg && leg.odds, leg && leg.pct),
+  };
+}
+function cashBand(chance) {
+  const n = Number(chance);
+  if (!(n >= 60)) return 0;
+  return n >= 70 ? 70 : 60;
+}
+function cashTickets() {
+  const board = state.board;
+  if (!board) return [];
+  const shelved = board.shelved || [];
+  return CASH_LANE.map(([id, name, say]) => {
+    const card = board[id];
+    if (!card || shelved.includes(id)) return null;
+    if (window.blockCollege && blockCollege(card)) return null;
+    if (legStarted(card)) return null;
+    const legs = (card.legs || []).map(cashLegPick).filter((leg) => leg.label && Number.isFinite(leg.odds) && leg.odds);
+    if (!legs.length) return null;
+    const chance = Number(card.impliedPct);
+    return { id, name, say, legs, chance: Number.isFinite(chance) ? chance : null, price: Number(card.american) };
+  }).filter(Boolean);
+}
+window.cashTickets = cashTickets;
+window.cashBand = cashBand;
 function weekStars(done, since) {
   const names = window.CARD_NAMES || {}, groups = new Map();
-  const cash = new Set(["todayBet", "chalk", "four", "mid3", "win4", "safe2", "weekSafe"]);
+  const cash = new Set(CASH_LANE.map((row) => row[0]));
   done.forEach((ticket) => { const part = ticket.card === "hits" && window.hitsPart ? hitsPart(ticket) : ""; const id = `${ticket.card || ""}|${part}`; (groups.get(id) || groups.set(id, []).get(id)).push(ticket); });
   const rows = [];
   groups.forEach((tickets, id) => { const [card, part] = id.split("|"); const pct = parseFloat(recPct(tickets, since)); if (recPct.n < 3 || !Number.isFinite(pct) || ((state.board && state.board.shelved) || []).includes(part ? `${card}|${part}` : card)) return; const name = card === "hits" ? (part === "five" ? "Five near 90% each" : "Four near 80% each") : names[card]; if (!name) return; rows.push({ name, pct, pay: window.weekPay ? weekPay(tickets, since) : 0, card, part, cash: cash.has(card) }); });

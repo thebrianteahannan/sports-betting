@@ -679,6 +679,28 @@ function quickAddValueNoteWait(wrap, board, person, bet) {
   }, 200);
 }
 
+function quickAddValueActs(board, bet) {
+  const acts = document.createElement("div");
+  acts.className = "quick-add-acts";
+  const put = (fresh) => {
+    const key = typeof parlayKey === "function" ? parlayKey(bet) : "";
+    if (key) quickAdd.value = key;
+    quickAddPut(board, fresh);
+  };
+  const current = document.createElement("button");
+  current.type = "button";
+  current.className = "quick-add-go";
+  current.textContent = "Add to Current Bet";
+  current.addEventListener("click", () => put(false));
+  const fresh = document.createElement("button");
+  fresh.type = "button";
+  fresh.className = "quick-add-go new";
+  fresh.textContent = "Add to New Bet";
+  fresh.addEventListener("click", () => put(true));
+  acts.append(current, fresh);
+  return acts;
+}
+
 function quickAddValueFill(board, person, bet, wrap, level) {
   const n = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
   wrap.dataset.zoom = String(n);
@@ -717,6 +739,7 @@ function quickAddValueFill(board, person, bet, wrap, level) {
     const call = managePriceCall(bet);
     if (call) more.append(call);
   }
+  more.prepend(quickAddValueActs(board, bet));
 }
 
 function quickAddValueSlider(board, person, bet, wrap, key) {
@@ -741,6 +764,12 @@ function quickAddValueSlider(board, person, bet, wrap, key) {
     input.setAttribute("aria-valuenow", String(next));
     quickAddValueZoomMap().set(key, next);
     quickAddValueFill(board, person, bet, wrap, next);
+    if (key !== quickAdd.value) return;
+    const root = wrap.closest(".quick-add");
+    if (!root) return;
+    root.querySelectorAll(".quick-add-acts").forEach((node) => {
+      if (!node.closest(".quick-add-value")) node.hidden = next > 0;
+    });
   };
   bar.addEventListener("pointerdown", (event) => event.stopPropagation());
   input.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -1565,6 +1594,7 @@ function quickAddBox(board) {
   putStep(valueStep);
 
   if (!quickAdd.value) return box;
+  if (Number(quickAddValueZoomMap().get(quickAdd.value)) > 0) return box;
 
   const acts = document.createElement("div");
   acts.className = "quick-add-acts";

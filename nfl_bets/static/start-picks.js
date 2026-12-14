@@ -599,15 +599,110 @@ function startBigLoad() {
   return load;
 }
 
+function cashRecSeen(pick) {
+  const picks = (typeof homeRecs !== "undefined" && homeRecs && homeRecs.picks) || [];
+  const label = String(pick.label || "").toLowerCase();
+  const market = String(pick.market || "").toLowerCase();
+  return picks.some((row) => String(row.label || "").toLowerCase() === label && (!market || String(row.market || "").toLowerCase() === market));
+}
+
+function cashRecCard(board, pick, ticket) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "desk-game desk-rec";
+  card.dataset.recRank = "0";
+  const band = typeof cashBand === "function" ? cashBand(pick.chance) : 0;
+  if (band) card.dataset.styleHit = String(band);
+  const odds = Number(pick.odds);
+  const price = odds > 0 ? `+${odds}` : String(odds);
+  const pct = typeof findPct === "function" ? findPct(odds) : (Number.isFinite(pick.chance) ? `${pick.chance.toFixed(1)}%` : "");
+  const profit = typeof findCash === "function" ? findCash(odds) : "";
+  card.innerHTML = `<span class="desk-rec-name">${esc(pick.label)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay">${pct ? `<i class="pct">${esc(pct)}</i>` : ""}<i class="px">${esc(price)}</i>${profit ? `<i class="pay">${esc(`$5 profits ${profit}`)}</i>` : ""}</span><span class="desk-rec-how">Built to cash</span><span class="desk-rec-legs">${esc(ticket.name)}</span><span class="desk-rec-read">${esc(ticket.say)}</span>`;
+  card.addEventListener("click", (event) => {
+    if (document.body.classList.contains("needs-member")) {
+      const join = document.getElementById("gate-join");
+      if (join) join.click();
+      return;
+    }
+    const go = event.target.closest("[data-bet-go]");
+    if (go) {
+      card.querySelectorAll(".desk-rec-ask").forEach((node) => node.remove());
+      startBetGo(board, pick, go.dataset.betGo);
+      return;
+    }
+    if (event.target.closest(".desk-rec-bet")) { startBetAsk(board, pick, card); return; }
+  });
+  return card;
+}
+
+function cashRecPin(board, pick) {
+  const label = String(pick.label || "").toLowerCase();
+  const market = String(pick.market || "").toLowerCase();
+  let found = null;
+  ((board && board.people) || []).some((person) => (person.bets || []).some((bet) => {
+    const same = String(bet.label || "").toLowerCase() === label && (!market || String(bet.market || "").toLowerCase() === market);
+    if (same) found = bet;
+    return same;
+  }));
+  if (!found) return;
+  pick.match = found.match || pick.match;
+  pick.market = found.market || pick.market;
+  pick.kickoff = found.kickoff || pick.kickoff;
+  pick.sport = found.sport || pick.sport;
+}
+
+function cashRecCards(board) {
+  if (typeof cashTickets !== "function") return [];
+  const floor = typeof recHitFloor === "number" ? recHitFloor : 0;
+  const league = typeof homeLeague === "string" ? homeLeague : "";
+  const seen = new Set();
+  const cards = [];
+  cashTickets().forEach((ticket) => {
+    ticket.legs.forEach((pick) => {
+      cashRecPin(board, pick);
+      const id = `${pick.label}|${pick.market}`.toLowerCase();
+      if (seen.has(id) || cashRecSeen(pick)) return;
+      if (floor && (typeof cashBand !== "function" || cashBand(pick.chance) < floor)) return;
+      if (typeof startPickSpanOk === "function" && !startPickSpanOk(pick)) return;
+      if (league && pick.sport && pick.sport !== league) return;
+      if (typeof startGameOk === "function" && !startGameOk(pick.match)) return;
+      if (typeof startFavOnly !== "undefined" && startFavOnly && typeof startFavGame === "function" && !startFavGame(pick.match)) return;
+      pick.kind = typeof betKind === "function" ? betKind(pick.odds) : (Number(pick.odds) <= -150 ? "safe" : Number(pick.odds) <= 100 ? "balanced" : "payout");
+      if (typeof startKindOk === "function" && !startKindOk(pick)) return;
+      seen.add(id);
+      cards.push(cashRecCard(board, pick, ticket));
+    });
+  });
+  return cards;
+}
+
+function cashRecHost(cards) {
+  if (!cards.length) return null;
+  const host = document.createElement("div");
+  host.className = "find-start-recs";
+  cards.forEach((card) => host.append(card));
+  return host;
+}
+
 function startRecFeed(board, box, root) {
   const games = leftGames();
   const pool = startRecPool(games);
   const when = typeof startWhenSay === "function" ? startWhenSay() : (startSpan === "week" ? "this week" : "tonight");
+  const cash = cashRecCards(board);
   const recs = [];
-  if (pool.status === "loading") return { recs: [...recs, startBigLoad()], picks: [], all: [] };
-  if (pool.status === "tonight") return { recs: [...recs, typeof homeWeekNote === "function" ? homeWeekNote(box, pool.league || "") : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "No picks tonight." })], picks: [], all: [] };
+  if (pool.status === "loading") {
+    const host = cashRecHost(cash);
+    return { recs: host ? [host, startBigLoad()] : [startBigLoad()], picks: [], all: [] };
+  }
+  if (pool.status === "tonight") {
+    const note = typeof homeWeekNote === "function" ? homeWeekNote(box, pool.league || "") : Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "No picks tonight." });
+    const host = cashRecHost(cash);
+    return { recs: host ? [host, note] : [note], picks: [], all: [] };
+  }
   if (pool.status === "empty" || !pool.picks.length) {
     const heldSay = pool.league ? `No ${pool.league} picks are on a tag or a style that's still up.` : "None of these picks are on a tag or a style that's still up.";
+    const host = cashRecHost(cash);
+    if (host) return { recs: [host], picks: [], all: [] };
     const say = pool.held
       ? Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: heldSay })
       : pool.league
@@ -632,6 +727,7 @@ function startRecFeed(board, box, root) {
     startRecMoreSync(wrap, more, pool, shown);
   };
   wrap.append(more);
+  cash.forEach((card) => wrap.insertBefore(card, more));
   if (typeof recDialNext === "function") wrap.append(recDialNext());
   wrap._recMoreSync = () => startRecMoreSync(wrap, more, pool, shown);
   paintChunk();

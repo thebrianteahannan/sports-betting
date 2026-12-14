@@ -373,12 +373,45 @@ function recParlayDressLinked(rows, pool) {
   return rows;
 }
 
+function recParlayCashOn(legs) {
+  const league = typeof homeLeague === "string" ? homeLeague : "";
+  return (legs || []).some((pick) => {
+    if (typeof startPickSpanOk === "function" && !startPickSpanOk(pick)) return false;
+    if (league && pick.sport && pick.sport !== league) return false;
+    if (typeof startGameOk === "function" && !startGameOk(pick.match)) return false;
+    if (typeof startFavOnly !== "undefined" && startFavOnly && typeof startFavGame === "function" && !startFavGame(pick.match)) return false;
+    return true;
+  });
+}
+
+function recParlayCashRows() {
+  if (typeof cashTickets !== "function") return [];
+  return cashTickets().filter((ticket) => ticket.legs.length >= 2 && recParlayCashOn(ticket.legs)).map((ticket) => {
+    const legs = ticket.legs.map((pick) => ({ who: pick.who, rate: (Number(pick.chance) || 0) / 100, pick }));
+    const price = Number.isFinite(ticket.price) ? ticket.price : recParlayPrice(legs);
+    return {
+      place: "cash",
+      strategy: ticket.name,
+      read: ticket.say,
+      chance: ticket.chance,
+      strategyHit: typeof cashBand === "function" ? cashBand(ticket.chance) : 0,
+      price,
+      need: recParlayChance(price),
+      ours: null,
+      gap: 0,
+      score: null,
+      legs,
+    };
+  });
+}
+
 function recParlayBuild(board) {
   const made = recParlayRanked(board);
   const games = typeof startPickGames !== "undefined" ? [...startPickGames].sort().join(",") : "";
   const liveKey = typeof strategyLiveKey === "function" ? strategyLiveKey() : "";
   const mates = typeof homeRecs !== "undefined" && homeRecs && homeRecs.picks ? homeRecs.picks.length : 0;
-  const key = `${made.key}|${mates}|${(recParlayStrats || []).length}|${liveKey}|${typeof startSpan === "string" ? startSpan : ""}|${typeof homeLeague === "string" ? homeLeague : ""}|${games}|${typeof startFavOnly !== "undefined" && startFavOnly ? 1 : 0}`;
+  const boardAt = (window.state && state.board && state.board.updatedAt) || "";
+  const key = `${made.key}|${mates}|${(recParlayStrats || []).length}|${liveKey}|${typeof startSpan === "string" ? startSpan : ""}|${typeof homeLeague === "string" ? homeLeague : ""}|${games}|${typeof startFavOnly !== "undefined" && startFavOnly ? 1 : 0}|${boardAt}`;
   if (recParlayBuilt.key === key && recParlayBuilt.value) return recParlayBuilt.value;
   const rows = recParlayDressLinked(recParlayJoin(made.raw || []).filter((row) => {
     const legs = row.pair && row.pair.length ? row.pair : row.legs;
@@ -392,6 +425,13 @@ function recParlayBuild(board) {
     have.add(id);
     rows.push(row);
   });
+  const cashRows = recParlayCashRows().filter((row) => {
+    const id = row.legs.map((leg) => String(leg.pick.label || "").toLowerCase()).sort().join("~");
+    if (have.has(id)) return false;
+    have.add(id);
+    return true;
+  });
+  rows.unshift(...cashRows);
   const value = { ...made, rows };
   recParlayBuilt = { key, value };
   return value;
@@ -453,7 +493,7 @@ function recParlayCard(board, row) {
   const styleHit = styleShown == null ? "" : `<i class="style-hit" title="The hit rate filter uses this.">Hit ${styleShown}%</i>`;
   const price = Number.isFinite(row.price) ? (row.price > 0 ? `+${row.price}` : String(row.price)) : "";
   const need = Number(row.need) > 0 ? `${(row.need * 100).toFixed(1)}%` : "";
-  const cash = (row.score || row.record) && typeof findCash === "function" ? findCash(row.price) : "";
+  const cash = (row.score || row.record || row.place === "cash") && typeof findCash === "function" ? findCash(row.price) : "";
   const rock = (typeof usesBook === "function" ? usesBook("hardrock") : window.memberBook === "hardrock") ? `<i class="px rock" hidden></i>` : "";
   const games = row.legs.map((leg) => String(leg.pick.match || ""));
   const named = [...new Set(games.filter(Boolean))];
@@ -465,11 +505,11 @@ function recParlayCard(board, row) {
   const tag = ticket === "Golden Ticket" ? "desk-rec-golden-tag" : ticket === "Silver Ticket" ? "desk-rec-silver-tag" : ticket === "Bronze Ticket" ? "desk-rec-bronze-tag" : "";
   const knownSay = row.read || (typeof STACK_GRADE !== "undefined" && STACK_GRADE[row.strategy] && STACK_GRADE[row.strategy][1]) || "Known edge.";
   const gap = Number(row.gap), gapSay = gap ? `${Math.abs(gap).toFixed(1)} points ${gap > 0 ? "over" : "short of"} FanDuel's ${need}.` : "";
-  const read = row.record ? row.read : row.place === "known" ? knownSay : gapSay;
+  const read = row.place === "cash" ? (row.read || "Built to cash.") : row.record ? row.read : row.place === "known" ? knownSay : gapSay;
   const bookSay = row.strategy && typeof strategyRecordSay === "function" ? strategyRecordSay(row.strategy) : null;
   const stackHtml = bookSay ? `<span class="desk-rec-stack ${bookSay.tone}">${esc(bookSay.text)}</span>` : "";
   const readText = bookSay && read === bookSay.text ? "" : read;
-  const lead = tag ? "" : (row.strategy === "Correlated stack" ? "Strategy" : row.known ? "Known edge" : row.strategy ? "Strategy" : "Parlay");
+  const lead = row.place === "cash" ? "Built to cash" : tag ? "" : (row.strategy === "Correlated stack" ? "Strategy" : row.known ? "Known edge" : row.strategy ? "Strategy" : "Parlay");
   const legs = row.legs.map((leg) => {
     const shown = Number(leg.pick.odds) > 0 ? `+${leg.pick.odds}` : String(leg.pick.odds);
     const label = typeof homeRecTitle === "function" ? homeRecTitle(leg.pick) : `${leg.who} ${leg.pick.text || leg.pick.label || ""}`;
@@ -515,7 +555,7 @@ function recParlayHit(board, pick) {
 
 function recParlayRankOf(place, row) {
   if (row && row.record) return 0;
-  if (place === "golden" || place === "silver" || place === "bronze") return 0;
+  if (place === "cash" || place === "golden" || place === "silver" || place === "bronze") return 0;
   if (place === "edge") return 1;
   if (place === "known") return 2;
   if (place === "close") return 3;
@@ -626,10 +666,11 @@ function recParlayPaint(board, box) {
   }
   const list = document.createElement("div");
   list.className = "rec-parlay-list";
-  const placeOrder = { golden: 0, silver: 1, bronze: 2, edge: 3, known: 4, close: 5 };
+  const placeOrder = { cash: -1, golden: 0, silver: 1, bronze: 2, edge: 3, known: 4, close: 5 };
   const byMoney = (a, b) => (b.legs || []).reduce((sum, leg) => sum + ((typeof recStyleRead === "function" && recStyleRead(leg.pick) || {}).cash || 0), 0) - (a.legs || []).reduce((sum, leg) => sum + ((typeof recStyleRead === "function" && recStyleRead(leg.pick) || {}).cash || 0), 0);
-  const pool = open.filter((row) => row.place === "golden" || row.place === "silver" || row.place === "bronze" || row.place === "known" || row.place === "close" || row.place === "edge");
-  const ranked = pool.slice().sort((a, b) => floor ? byMoney(a, b) : (placeOrder[a.place] ?? 9) - (placeOrder[b.place] ?? 9) || (Number(b.score) || 0) - (Number(a.score) || 0));
+  const cashFirst = (a, b) => (a.place === "cash" ? 0 : 1) - (b.place === "cash" ? 0 : 1);
+  const pool = open.filter((row) => row.place === "cash" || row.place === "golden" || row.place === "silver" || row.place === "bronze" || row.place === "known" || row.place === "close" || row.place === "edge");
+  const ranked = pool.slice().sort((a, b) => cashFirst(a, b) || (floor ? byMoney(a, b) : (placeOrder[a.place] ?? 9) - (placeOrder[b.place] ?? 9) || (Number(b.score) || 0) - (Number(a.score) || 0)));
   (floor ? ranked.slice(0, 12) : ranked).forEach((row) => list.append(recParlayCard(board, row)));
   const tab = document.querySelector(".desk-games-tab.on .desk-tab-n");
   if (tab && tab.parentElement && tab.parentElement.textContent.startsWith("Parlays")) tab.textContent = String(list.childElementCount);
