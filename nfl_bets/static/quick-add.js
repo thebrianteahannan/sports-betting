@@ -15,6 +15,7 @@ function quickAddReset(keep) {
   quickAdd.prop = "";
   quickAdd.value = "";
   quickAdd.valuesMore = false;
+  quickAdd.valueZoom = new Map();
   quickAdd.q = "";
   quickAdd.added = "";
   quickAdd.td = false;
@@ -27,6 +28,7 @@ function quickAddPick(key, side) {
   quickAdd.prop = "";
   quickAdd.value = "";
   quickAdd.valuesMore = false;
+  quickAdd.valueZoom = new Map();
 }
 
 function quickAddPeople(board) {
@@ -43,7 +45,8 @@ function quickAddWeekFresh() {
 }
 
 function quickAddPullWeek(board, paint) {
-  if (!board || (quickAdd.when !== "tomorrow" && quickAdd.when !== "week")) return false;
+  // Upcoming today still needs the week pack for late boards that only land on the full slate.
+  if (!board || (quickAdd.when !== "tomorrow" && quickAdd.when !== "week" && quickAdd.when !== "next")) return false;
   const part = quickAddWeekFresh();
   if (part && board.people && board.people.quickWeekAt === part.at) return false;
   if (board.quickWeek === "in") return true;
@@ -595,7 +598,6 @@ function quickAddPropList(person, sport, gameKey) {
   if (typeof legSwapStat !== "function") return [];
   (person.bets || []).forEach((bet) => {
     if (!quickAddOnPick(bet, sport, gameKey)) return;
-    if (typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(parlayKey(bet))) return;
     const key = legSwapStat(person, bet);
     if (!key) return;
     const had = seen.get(key), rec = quickAddBetRec(bet);
@@ -616,11 +618,11 @@ function quickAddValues(person, sport, prop, gameKey) {
     if (!quickAddOnPick(bet, sport, gameKey)) return;
     const key = person.kind === "team" ? quickAddTeamPropKey(bet) : (typeof legSwapStat === "function" ? legSwapStat(person, bet) : "");
     if (key !== prop) return;
-    if (typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(parlayKey(bet))) return;
     const id = typeof parlayKey === "function" ? parlayKey(bet) : `${bet.label}|${bet.odds}|${bet.match}`;
     if (seen.has(id)) return;
     seen.add(id);
-    rows.push({ person, bet, under: /\bunder\b/i.test(bet.label || ""), num: quickAddLineNum(person, bet) });
+    const on = typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(id);
+    rows.push({ person, bet, under: /\bunder\b/i.test(bet.label || ""), num: quickAddLineNum(person, bet), on });
   });
   return rows.sort((a, b) => Number(quickAddBetRec(b.bet)) - Number(quickAddBetRec(a.bet)) || a.num - b.num || Number(a.under) - Number(b.under) || Number(a.bet.odds) - Number(b.bet.odds));
 }
@@ -648,7 +650,110 @@ function quickAddRecPick(bet) {
   return { odds: bet.odds, label: bet.label, market: bet.market, match: bet.match, ...(pick || {}), ...(stored || {}) };
 }
 
-function quickAddLineButton(person, bet, on, go) {
+function quickAddValueZoomMap() {
+  if (!(quickAdd.valueZoom instanceof Map)) quickAdd.valueZoom = new Map();
+  return quickAdd.valueZoom;
+}
+
+function quickAddValueNoteWait(wrap, board, person, bet) {
+  if (!wrap || wrap.dataset.noteWait) return;
+  wrap.dataset.noteWait = "1";
+  let tries = 0;
+  const wait = setInterval(() => {
+    if (!wrap.isConnected || ++tries > 25) {
+      clearInterval(wait);
+      delete wrap.dataset.noteWait;
+      return;
+    }
+    const level = Number(wrap.dataset.zoom) || 0;
+    if (level < 1) return;
+    const note = typeof manageLegNote === "function" ? manageLegNote(bet) : null;
+    if (!note) return;
+    clearInterval(wait);
+    delete wrap.dataset.noteWait;
+    const more = wrap.querySelector(":scope > .quick-add-value-more");
+    if (!more || more.querySelector(".manage-leg-note")) return;
+    const mark = more.querySelector(".desk-rec-mark");
+    if (mark) mark.before(note);
+    else more.append(note);
+  }, 200);
+}
+
+function quickAddValueFill(board, person, bet, wrap, level) {
+  const n = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
+  wrap.dataset.zoom = String(n);
+  let more = wrap.querySelector(":scope > .quick-add-value-more");
+  if (!n) {
+    if (more) more.remove();
+    return;
+  }
+  if (!more) {
+    more = document.createElement("div");
+    more.className = "quick-add-value-more";
+    wrap.append(more);
+  }
+  more.dataset.level = String(n);
+  more.replaceChildren();
+  const pick = quickAddRecPick(bet);
+  if (typeof manageTags === "function") {
+    const tags = manageTags([bet]);
+    if (tags && !tags.hidden) more.append(tags);
+    else if (pick && typeof startRecWhy === "function") {
+      const why = startRecWhy(pick);
+      if (why) more.append(why);
+    }
+  } else if (pick && typeof startRecWhy === "function") {
+    const why = startRecWhy(pick);
+    if (why) more.append(why);
+  }
+  const needNote = n >= 2 || !more.childElementCount;
+  if (needNote) {
+    const note = typeof manageLegNote === "function" ? manageLegNote(bet) : null;
+    if (note) more.append(note);
+    else quickAddValueNoteWait(wrap, board, person, bet);
+  }
+  if (n >= 2 && typeof manageOddsChart === "function") manageOddsChart(more, [bet], true);
+  if (n >= 2 && typeof managePriceCall === "function") {
+    const call = managePriceCall(bet);
+    if (call) more.append(call);
+  }
+}
+
+function quickAddValueSlider(board, person, bet, wrap, key) {
+  const bar = document.createElement("label");
+  bar.className = "quick-add-zoom";
+  const input = document.createElement("input");
+  input.type = "range";
+  input.min = "0";
+  input.max = "2";
+  input.step = "1";
+  input.className = "quick-add-zoom-range";
+  const held = quickAddValueZoomMap().get(key);
+  const start = Math.max(0, Math.min(2, Math.round(Number(held) || 0)));
+  input.value = String(start);
+  input.setAttribute("aria-label", "Show more or less on this value");
+  input.setAttribute("aria-valuemin", "0");
+  input.setAttribute("aria-valuemax", "2");
+  input.setAttribute("aria-valuenow", String(start));
+  const apply = (raw) => {
+    const next = Math.max(0, Math.min(2, Math.round(Number(raw) || 0)));
+    input.value = String(next);
+    input.setAttribute("aria-valuenow", String(next));
+    quickAddValueZoomMap().set(key, next);
+    quickAddValueFill(board, person, bet, wrap, next);
+  };
+  bar.addEventListener("pointerdown", (event) => event.stopPropagation());
+  input.addEventListener("pointerdown", (event) => event.stopPropagation());
+  input.addEventListener("click", (event) => event.stopPropagation());
+  input.addEventListener("input", () => apply(input.value));
+  input.addEventListener("change", () => apply(input.value));
+  bar.append(input);
+  if (typeof rowSlide === "function") rowSlide(input);
+  if (start) requestAnimationFrame(() => quickAddValueFill(board, person, bet, wrap, start));
+  return bar;
+}
+
+function quickAddLineButton(person, bet, on, go, board) {
   const price = Number(bet.odds);
   const button = document.createElement("button");
   button.type = "button";
@@ -697,8 +802,23 @@ function quickAddLineButton(person, bet, on, go) {
     const tip = proofOf(person.name, bet.market, bet.label, bet.odds);
     if (tip) inner.append(proofPill(tip));
   }
+  const held = typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(typeof parlayKey === "function" ? parlayKey(bet) : "");
+  if (held) {
+    const pill = document.createElement("i");
+    pill.className = "quick-add-held";
+    pill.textContent = "On the bet";
+    inner.append(pill);
+  }
   button.addEventListener("click", go);
-  return button;
+  const key = typeof parlayKey === "function" ? parlayKey(bet) : `${bet.label}|${bet.market}|${bet.odds}`;
+  const wrap = document.createElement("div");
+  wrap.className = `quick-add-value${on ? " on" : ""}${quickAddBetRec(bet) ? " rec" : ""}`;
+  wrap.dataset.key = key;
+  const row = document.createElement("div");
+  row.className = "quick-add-value-row";
+  row.append(button, quickAddValueSlider(board, person, bet, wrap, key));
+  wrap.append(row);
+  return wrap;
 }
 
 function quickAddChip(label, on, go, opts) {
@@ -1371,10 +1491,16 @@ function quickAddBox(board) {
     quickAdd.prop = key;
     quickAdd.value = "";
     quickAdd.valuesMore = false;
+    quickAdd.valueZoom = new Map();
     quickAdd.added = "";
     paint();
   }, { rec: row.rec });
-  const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), { className: "quick-add-none", textContent: "No props posted." })];
+  const hasBoard = (person.bets || []).some((bet) => quickAddOnPick(bet, quickAdd.sport, quickAdd.team));
+  const looking = !props.length && !hasBoard && (board.quickWeek === "in" || (typeof findParts !== "undefined" && findParts.week && findParts.week.pending));
+  const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), {
+    className: "quick-add-none",
+    textContent: looking ? "Looking up his props." : "No props posted.",
+  })];
   const propStep = quickAddStep("1. Prop", props.length ? (open ? shown.concat(extra) : shown).map(chipFor) : propEmpty, "prop");
   if (quickAdd.added && !quickAdd.prop) {
     const note = document.createElement("p");
@@ -1417,7 +1543,7 @@ function quickAddBox(board) {
     const shown = quickAdd.valuesMore ? values : quickAddValueWindow(values, quickAdd.value);
     shown.forEach((row) => {
       const key = typeof parlayKey === "function" ? parlayKey(row.bet) : "";
-      lines.append(quickAddLineButton(person, row.bet, quickAdd.value === key, () => { quickAdd.value = key; paint(); }));
+      lines.append(quickAddLineButton(person, row.bet, quickAdd.value === key, () => { quickAdd.value = key; paint(); }, board));
     });
     valueStep.append(lines);
     if (shown.length < values.length) {

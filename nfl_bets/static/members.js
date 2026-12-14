@@ -179,15 +179,15 @@ function showMember(payload) {
 }
 
 const CARD_NAMES = window.CARD_NAMES = {
-  band: "−150 to +100 window", safe2: "Safe 2-leg, both 75%+",
-  todayBet: "Highest chance parlay today", mid3: "3 legs, −250 to −400",
-  chalk: "−400 to −700 legs, near −180", win4: "4 legs, −150 to −300",
-  four: "Four yardage legs near 85% each", plusLegs: "+100 to +200 legs",
-  plus: "Four yardage legs near +250", mix21: "2 favorites and 1 underdog",
+  band: "−150 to +100 window",
+  todayBet: "Most likely to cash today", chalk: "Heavy favorites, one ticket", four: "Four locks near 85%",
+  mid3: "3 legs, −250 to −400", win4: "4 legs, −150 to −300", safe2: "Safe 2-leg, both 75%+",
+  weekSafe: "3 legs, different days, near −350",
+  plusLegs: "+100 to +200 legs", plus: "Four yardage legs near +250", mix21: "2 favorites and 1 underdog",
   hits: "Five near 90% vs four near 80%", low3: "Low-variance 3-leg",
   weekThree: "3 legs, different days, near −200", yards3: "3 yardage legs near 80% each",
   weekFive: "5 legs, different days, near −200", ou4: "2 overs and 2 unders",
-  weekSafe: "3 legs, different days, near −350", alt3: "Alt lines, 3 legs, 85%+",
+  alt3: "Alt lines, 3 legs, 85%+",
   weekEven: "3 legs, different days, near −100", games4: "4 legs, 4 different games", early3: "Early slate, 2 to 3 legs", prime3: "Prime time, 3 legs", weekend4: "Weekend special, 4 legs", td2: "2 NFL players, 1 anytime TD each", td3: "3 NFL players, 1 anytime TD each", pay5: "A $5 bet wins $5", pay10: "A $5 bet wins $10", pay15: "A $5 bet wins $15", pay20: "A $5 bet wins $20", pay25: "A $5 bet wins $25", pay50: "A $5 bet wins $50", pra: "Do-it-all PRA", sixth: "6th man in a blowout",
 };
 

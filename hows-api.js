@@ -296,7 +296,15 @@ function plays(legs, price) {
   const n = legs.length;
   const shy = legs.some((leg) => /reception/.test(stat(leg)) && lineOf(leg) >= 4.5);
   const rows = [];
-  const add = (id, name, fit) => { if (fit) rows.push(card(NOS[id], name, `Keep it. This matches ${NOS[id]}, ${name}.`, !rows.length)); };
+  const winSay = {
+    chalk: "Keep it. This is the heavy-favorite stack — built to cash.",
+    four: "Keep it. Four locks near 85%. Built to cash.",
+    mid3: "Keep it. Three favorites in the cash window.",
+    win4: "Keep it. Four favorites built to cash more often.",
+    safe2: "Keep it. Two legs that should cash.",
+    weekSafe: "Keep it. The safer week stack — built to cash.",
+  };
+  const add = (id, name, fit) => { if (fit) rows.push(card(NOS[id], name, winSay[id] || `Keep it. This matches ${NOS[id]}, ${name}.`, !rows.length)); };
   add("safe2", "Safe 2-leg, both 75%+", n === 2 && split && probs.every((c) => c >= 0.75));
   add("mid3", "3 legs, −250 to −400", n === 3 && split && band(odds, -400, -250));
   add("win4", "4 legs, −150 to −300", n === 4 && split && band(odds, -300, -150));
@@ -315,8 +323,8 @@ function plays(legs, price) {
   const nfl = legs.every((leg) => String(leg.sport || "").toUpperCase() === "NFL");
   add("td2", "2 NFL players, 1 anytime TD each", n === 2 && nfl && legs.every(td));
   add("td3", "3 NFL players, 1 anytime TD each", n === 3 && nfl && legs.every(td));
-  add("chalk", "−400 to −700 legs, near −180", n >= 2 && n <= 4 && band(odds, -700, -400) && Number.isFinite(price) && Math.abs(price + 180) <= 40);
-  add("four", "Four yardage legs near 85% each", n === 4 && legs.every(yard) && !shy && probs.every((c) => Math.abs(c - 0.85) <= 0.05));
+  add("chalk", "Heavy favorites, one ticket", n >= 2 && n <= 4 && band(odds, -700, -400) && Number.isFinite(price) && Math.abs(price + 180) <= 40);
+  add("four", "Four locks near 85%", n === 4 && legs.every(yard) && !shy && probs.every((c) => Math.abs(c - 0.85) <= 0.05));
   add("plus", "Four yardage legs near +250", n === 4 && legs.every(yard) && !shy && Number.isFinite(price) && Math.abs(price - 250) <= 40);
   add("five", "Five near 90% each", n === 5 && legs.every(yard) && !shy && probs.every((c) => Math.abs(c - 0.9) <= 0.08));
   add("hits", "Four near 80% each", n === 4 && legs.every(yard) && !shy && probs.every((c) => Math.abs(c - 0.8) <= 0.08));

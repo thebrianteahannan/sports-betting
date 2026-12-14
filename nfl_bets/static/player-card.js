@@ -65,7 +65,7 @@ function paintCard(list, heading, person, bet) {
   wait.textContent = "Reading the player.";
   box.append(wait);
   heading.after(box);
-  if (window.paintLive) paintLive(list, heading, person);
+  if (typeof window.paintLiveStats === "function") paintLiveStats(list, heading, person);
   fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "card", name: person.name, sport }) }).then((res) => res.json()).then((data) => {
     if (!box.isConnected) return;
     cardFace(heading, data);

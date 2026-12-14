@@ -319,6 +319,14 @@ function homeRecsLoad(forceWhen) {
   }).catch((error) => { console.log("[home-games] could not load top picks", error); if (homeRecs && homeRecs.want === want) { homeRecs = { at: Date.now(), picks: [], guest: document.body.classList.contains("needs-member"), want }; homeGamesPaint(); if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1); } });
 }
 
+function homeRecStartSay(text, sport) {
+  const raw = String(text || "");
+  if (!/\bTip is\b/i.test(raw)) return raw;
+  const ball = String(sport || "").toUpperCase();
+  const word = /NHL|HOCKEY/.test(ball) ? "Faceoff" : /NBA|NCAAB|WNBA|BASKET/.test(ball) ? "Tip" : /MLB|BASEBALL/.test(ball) ? "First pitch" : /NFL|NCAAF|FOOTBALL/.test(ball) ? "Kickoff" : "Starts";
+  return raw.replace(/\bTip is\b/gi, `${word} is`);
+}
+
 function homeRecTitle(pick) {
   const label = String(pick.label || "").trim();
   const who = String(pick.who || "").trim();
@@ -403,7 +411,8 @@ function homeRecRow(pick, index, opts) {
   const stackHtml = stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "";
   const style = typeof edgeStyleSay === "function" ? edgeStyleSay(pick) : null;
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, pick.read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
+  const read = homeRecStartSay(pick.read, pick.sport);
+  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const news = event.target.closest(".k-news");

@@ -50,12 +50,9 @@ def _own(legs: list[dict[str, Any]], game: dict[str, Any]) -> None:
 
 def _chalk_card(event_id: str, title: str, legs: list[dict[str, Any]]) -> dict[str, Any]:
     pick = _best(legs)
-    goal = (
-        "Going for one parlay priced near -180. "
-        "The legs are FanDuel prices between -400 and -700, and the multiplied price is the target."
-    )
+    goal = "Big favorites stacked into one bet."
     if not pick:
-        return _empty(event_id, title, "No -180 stack", goal, (
+        return _empty(event_id, title, "No heavy-favorite stack", goal, (
             f"Nothing on {title} in the -400 to -700 band multiplies to about -180."
         ))
     american, combo = pick
@@ -69,19 +66,19 @@ def _chalk_card(event_id: str, title: str, legs: list[dict[str, Any]]) -> dict[s
     return {
         "gameId": event_id,
         "game": title,
-        "title": "−400 to −700 legs, near −180",
+        "title": "Heavy favorites, one ticket",
         "goal": goal,
         "american": american,
         "impliedPct": chance,
         "stake": _STAKE,
         "profit": profit,
         "copy": (
-            f"{many} FanDuel prices between -400 and -700, multiplied as a regular "
-            f"parlay, land at {american}. That is about a {chance}% price. "
+            f"{many} heavy favorites between -400 and -700, stacked into one ticket at {american}. "
+            f"That is about a {chance}% price. "
             f"A ${_STAKE:.0f} bet would win ${profit:.2f}."
         ),
         "note": (
-            "This card is the -180 stack. FanDuel's same-game parlay button can charge a different "
+            "This card is the heavy-favorite stack. FanDuel's same-game parlay button can charge a different "
             "number, because these legs are in one game and move together."
         ),
         "legs": _publish(combo),
@@ -89,14 +86,10 @@ def _chalk_card(event_id: str, title: str, legs: list[dict[str, Any]]) -> dict[s
 
 
 def _four_card(event_id: str, title: str, legs: list[dict[str, Any]]) -> dict[str, Any]:
-    goal = (
-        "Going for four legs, each priced near an 85% chance. "
-        "Small yardage only. Receptions of 4.5 or more stay off. "
-        "Four prices near 85% multiply to about a coin flip, not an 85% parlay."
-    )
+    goal = "Four locks near 85%. Built to cash more often."
     combo = _best_four(legs)
     if not combo:
-        return _empty(event_id, title, "No four-leg 85% parlay", goal, (
+        return _empty(event_id, title, "No four locks near 85%", goal, (
             f"Nothing on {title} has four small yardage lines that each sit near an 85% price."
         ))
     decimal = 1.0
@@ -108,19 +101,19 @@ def _four_card(event_id: str, title: str, legs: list[dict[str, Any]]) -> dict[st
     return {
         "gameId": event_id,
         "game": title,
-        "title": "Four yardage legs near 85% each",
+        "title": "Four locks near 85%",
         "goal": goal,
         "american": american,
         "impliedPct": chance,
         "stake": _STAKE,
         "profit": profit,
         "copy": (
-            f"Four small yardage prices, each near 85%, multiply to {american}. "
-            f"That parlay is about a {chance}% price. "
+            f"Four small yardage locks, each near 85%, stack to {american}. "
+            f"That ticket is about a {chance}% price. "
             f"A ${_STAKE:.0f} bet would win ${profit:.2f}."
         ),
         "note": (
-            "This card is the four-leg 85% idea. FanDuel's same-game parlay button can charge a different "
+            "This card is four locks near 85%. FanDuel's same-game parlay button can charge a different "
             "number, because these legs are in one game and move together."
         ),
         "legs": _publish(combo),

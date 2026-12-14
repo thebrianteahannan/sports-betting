@@ -50,10 +50,11 @@ async function load() {
 function greetPct(value, plus) { const whole = Math.abs(value - Math.round(value)) < 0.05; return `${whole ? Math.round(value) : value.toFixed(1)}%${plus ? "+" : ""}`; }
 function weekStars(done, since) {
   const names = window.CARD_NAMES || {}, groups = new Map();
+  const cash = new Set(["todayBet", "chalk", "four", "mid3", "win4", "safe2", "weekSafe"]);
   done.forEach((ticket) => { const part = ticket.card === "hits" && window.hitsPart ? hitsPart(ticket) : ""; const id = `${ticket.card || ""}|${part}`; (groups.get(id) || groups.set(id, []).get(id)).push(ticket); });
   const rows = [];
-  groups.forEach((tickets, id) => { const [card, part] = id.split("|"); const pct = parseFloat(recPct(tickets, since)); if (recPct.n < 3 || !Number.isFinite(pct) || ((state.board && state.board.shelved) || []).includes(part ? `${card}|${part}` : card)) return; const name = card === "hits" ? (part === "five" ? "Five near 90% each" : "Four near 80% each") : names[card]; if (!name) return; rows.push({ name, pct, pay: window.weekPay ? weekPay(tickets, since) : 0, card, part }); });
-  return rows.filter((row) => row.pct >= 65).sort((a, b) => b.pct - a.pct);
+  groups.forEach((tickets, id) => { const [card, part] = id.split("|"); const pct = parseFloat(recPct(tickets, since)); if (recPct.n < 3 || !Number.isFinite(pct) || ((state.board && state.board.shelved) || []).includes(part ? `${card}|${part}` : card)) return; const name = card === "hits" ? (part === "five" ? "Five near 90% each" : "Four near 80% each") : names[card]; if (!name) return; rows.push({ name, pct, pay: window.weekPay ? weekPay(tickets, since) : 0, card, part, cash: cash.has(card) }); });
+  return rows.filter((row) => row.pct >= 65).sort((a, b) => (b.cash - a.cash) || (b.pct - a.pct));
 }
 let renderLater = 0;
 function render() {
@@ -65,7 +66,7 @@ function render() {
   oddsByHead = null;
   const board = state.board || {};
   const hit = document.getElementById("greet-rate");
-  if (hit && window.recPct) { const done = (board.archive || []).filter((ticket) => ticket.result === "won" || ticket.result === "lost"); const since = Date.now() - 86400000 * 7; const stars = weekStars(done, since); const sell = (row) => row.pay ? `Five dollars makes about $${row.pay}.` : ""; const paint = () => { if (!stars.length) { hit.innerHTML = (recPct(done, since), recPct.n ? `<b>${greetPct(parseFloat(recPct(done, since)))}</b>Five dollars makes about $${window.weekPay ? weekPay(done, since) : 0}.` : ""); return; } const row = stars[(state.greetSpin || 0) % stars.length]; hit.innerHTML = `<span data-card="${row.card}" data-part="${row.part || ""}"><b>${greetPct(row.pct)}</b> ${row.name}${sell(row) ? `<i>${sell(row)}</i>` : ""}</span>`; }; paint(); clearTimeout(state.greetTimer); if (stars.length > 1) state.greetTimer = setTimeout(function spin() { state.greetSpin = (state.greetSpin || 0) + 1; paint(); state.greetTimer = setTimeout(spin, 4500); }, 4500); }
+  if (hit && window.recPct) { const done = (board.archive || []).filter((ticket) => ticket.result === "won" || ticket.result === "lost"); const since = Date.now() - 86400000 * 7; const stars = weekStars(done, since); const sell = (row) => row.pay ? `This one cashed. Five dollars made about $${row.pay}.` : "This one cashed."; const paint = () => { if (!stars.length) { hit.innerHTML = (recPct(done, since), recPct.n ? `<b>${greetPct(parseFloat(recPct(done, since)))}</b>This week cashed. Five dollars made about $${window.weekPay ? weekPay(done, since) : 0}.` : ""); return; } const row = stars[(state.greetSpin || 0) % stars.length]; hit.innerHTML = `<span data-card="${row.card}" data-part="${row.part || ""}"><b>${greetPct(row.pct)}</b> ${row.name}<i>${sell(row)}</i></span>`; }; paint(); clearTimeout(state.greetTimer); if (stars.length > 1) state.greetTimer = setTimeout(function spin() { state.greetSpin = (state.greetSpin || 0) + 1; paint(); state.greetTimer = setTimeout(spin, 4500); }, 4500); }
   const waiting = !board.updatedAt;
   $("lede").textContent = board.updatedAt ? `FanDuel ${when(board.updatedAt)} ET.` : "Loading the latest board.";
   const parrot = $("parrot-load");
@@ -81,7 +82,7 @@ function render() {
     const bandAim = (board.band && board.band.goal) || "Priced from −150 to +100.";
     renderFeatured("best", weekCard(board.band, "band"), "−150 to +100 window", bandAim);
     [["week", "weekThree", "3 legs, different days, near −200"], ["week5", "weekFive", "5 legs, different days, near −200"], ["safe", "weekSafe", "3 legs, different days, near −350"], ["even", "weekEven", "3 legs, different days, near −100"]].forEach(([prefix, key, title]) => { renderFeatured(prefix, weekCard(board[key], key), title, (board[key] && board[key].goal) || "Each leg is a different day."); });
-    renderFeatured("today", todayCandidate(board), "Highest chance parlay today", "The highest-chance parlay on today's slate.");
+    renderFeatured("today", todayCandidate(board), "Most likely to cash today", "The ticket that should hit most often today.");
     ["chalk", "four", "plus", "hits"].forEach((id) => renderParlay(id, board[id]));
     renderArchive(board.archive || []); renderPicks(board.archive || []);
     renderLater = setTimeout(() => { if (greetHold()) { renderLater = setTimeout(paintRest, 120); return; } if (window.paintChoices) window.paintChoices(); if (window.paintRefresh) window.paintRefresh(); if (window.paintDayShare) window.paintDayShare(board); if (window.paintWeekShare) window.paintWeekShare(board); if (window.paintWeather) window.paintWeather(); if (window.paintEdits) paintEdits(); }, 0);
@@ -243,8 +244,8 @@ function winOn(price) {
 }
 
 const PARLAY_TITLES = {
-  chalk: "−400 to −700 legs, near −180",
-  four: "Four yardage legs near 85% each",
+  chalk: "Heavy favorites, one ticket",
+  four: "Four locks near 85%",
   plus: "Four yardage legs near +250",
   hits: "Five near 90% vs four near 80%",
 };

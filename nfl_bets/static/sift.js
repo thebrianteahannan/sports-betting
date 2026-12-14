@@ -852,8 +852,10 @@ function parlayNext(legs, said) {
   const side = (leg) => { const text = `${leg.runner || ""} ${leg.label || ""}`; if (/\bover\b/i.test(text) && !/\bunder\b/i.test(text)) return "over"; if (/\bunder\b/i.test(text) && !/\bover\b/i.test(text)) return "under"; return ""; };
   const who = (id, part, name) => (typeof rosterWho === "function" ? rosterWho(id, part, name) : name);
   const ideas = [];
-  const offer = (id, part, name, what) => { const label = who(id, part, name); if (!label || said.includes(label)) return; ideas.push({ id, text: `Add ${what} and this parlay would be close to ${label}.` }); };
+  const cash = { chalk: 1, four: 1, mid3: 1, win4: 1, safe2: 1, weekSafe: 1 };
+  const offer = (id, part, name, what) => { const label = who(id, part, name); if (!label || said.includes(label)) return; ideas.push({ id, text: cash[id] ? `Add ${what} and this is built to cash — ${label}.` : `Add ${what} and this parlay would be close to ${label}.` }); };
   if (fresh && n === 1 && probs[0] >= 0.75) offer("safe2", "", "Safe 2-leg, both 75%+", "another leg at 75% or better, from another game,");
+  if (fresh && n >= 1 && n <= 3 && band(-700, -400)) offer("chalk", "", "Heavy favorites, one ticket", "another heavy favorite from −700 to −400,");
   if (fresh && n === 1 && odds[0] >= 100 && odds[0] <= 200) offer("plusLegs", "", "+100 to +200 legs", "another leg from +100 to +200, from another game,");
   if (n === 1 && td && nfl) offer("td2", "", "2 NFL players, 1 anytime TD each", "another NFL anytime touchdown, from another game,");
   if (n === 2 && td && nfl) offer("td3", "", "3 NFL players, 1 anytime TD each", "another NFL anytime touchdown, from another game,");
@@ -866,7 +868,7 @@ function parlayNext(legs, said) {
   if (fresh && n === 2 && fav === 1 && dog === 1) offer("mix21", "", "2 favorites and 1 underdog", "another favorite from −300 to −120, from another game,");
   if (fresh && n === 3 && band(-300, -150)) offer("win4", "", "4 legs, −150 to −300", "another leg from −150 to −300, from another game,");
   if (fresh && n === 3 && band(-280, -140)) offer("games4", "", "4 legs, 4 different games", "another leg from −280 to −140, from another game,");
-  if (n === 3 && yard && !shy && probs.every((c) => Math.abs(c - 0.85) <= 0.05)) offer("four", "", "Four yardage legs near 85% each", "another yardage leg near 85%, from another game,");
+  if (n === 3 && yard && !shy && probs.every((c) => Math.abs(c - 0.85) <= 0.05)) offer("four", "", "Four locks near 85%", "another yardage lock near 85%, from another game,");
   if (n === 3 && yard && !shy && probs.every((c) => Math.abs(c - 0.8) <= 0.08)) offer("hits", "four", "Four near 80% each", "another yardage leg near 80%, from another game,");
   if (n === 4 && yard && !shy && probs.every((c) => Math.abs(c - 0.9) <= 0.08)) offer("hits", "five", "Five near 90% each", "another yardage leg near 90%, from another game,");
   if (fresh && timed && (n === 1 || n === 2) && when.every((row) => row.hour < 16) && band(-300, -130)) offer("early3", "", "Early slate, 2 to 3 legs", "another leg before 4:00 PM ET, from −300 to −130, from another game,");
@@ -874,7 +876,7 @@ function parlayNext(legs, said) {
   if (fresh && timed && n === 3 && when.every((row) => row.week === "Sat" || row.week === "Sun") && band(-260, -140)) offer("weekend4", "", "Weekend special, 4 legs", "another Saturday or Sunday leg from −260 to −140, from another game,");
   const overs = legs.filter((leg) => side(leg) === "over").length, unders = legs.filter((leg) => side(leg) === "under").length;
   if (fresh && n === 3 && overs + unders === 3 && Math.abs(overs - unders) === 1 && band(-220, -110)) offer("ou4", "", "2 overs and 2 unders", `one more ${overs < unders ? "over" : "under"} from −220 to −110, from another game,`);
-  const order = ["td2", "td3", "ou4", "alt3", "yards3", "four", "hits", "mix21", "low3", "safe2", "mid3", "plusLegs", "early3", "prime3", "weekend4", "win4", "games4"];
+  const order = ["safe2", "chalk", "mid3", "win4", "four", "td2", "td3", "ou4", "alt3", "yards3", "hits", "mix21", "low3", "plusLegs", "early3", "prime3", "weekend4", "games4"];
   ideas.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return ideas.length ? ideas[0].text : "";
 }

@@ -35,13 +35,23 @@ function stat(pick) {
   return "number";
 }
 
-function tip(kickoff) {
+function tipWord(sport) {
+  const ball = String(sport || "").toUpperCase();
+  if (/NHL|HOCKEY/.test(ball)) return "Faceoff";
+  if (/NBA|NCAAB|WNBA|BASKET/.test(ball)) return "Tip";
+  if (/MLB|BASEBALL/.test(ball)) return "First pitch";
+  if (/NFL|NCAAF|FOOTBALL/.test(ball)) return "Kickoff";
+  return "Starts";
+}
+
+function tip(kickoff, sport) {
   const at = Date.parse(kickoff || "");
   if (!Number.isFinite(at)) return { hour: null, say: "" };
   const hour = Number(new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }));
   const clock = new Date(at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
   const when = hour >= 22 || hour < 12 ? "a late window" : hour >= 19 ? "a prime-time window" : hour < 17 ? "an afternoon window" : "";
-  return { hour, say: when ? `Tip is ${clock} ET, ${when}` : `Tip is ${clock} ET` };
+  const word = tipWord(sport);
+  return { hour, say: when ? `${word} is ${clock} ET, ${when}` : `${word} is ${clock} ET` };
 }
 
 function plain(html) {
@@ -127,7 +137,7 @@ function storyBit(name, items) {
 function judge(pick, items, outRows) {
   const name = who(pick);
   const number = stat(pick);
-  const when = tip(pick.kickoff);
+  const when = tip(pick.kickoff, pick.sport);
   const gone = listedOut(name, pick.match, outRows);
   if (gone) return { keep: false, read: gone };
   const last = first(name);

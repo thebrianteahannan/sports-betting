@@ -35,7 +35,7 @@ def build_cross_four(games: list[dict]) -> dict | None:
     return {
         "gameId": "",
         "game": sports,
-        "title": "Four yardage legs near 85% each",
+        "title": "Four locks near 85%",
         "goal": (
             "Going for four legs, each priced near an 85% chance, from different sports. "
             "Small lines only. Touchdowns and receptions of 4.5 or more stay off. "

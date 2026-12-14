@@ -1,18 +1,18 @@
 const OPEN_SPORTS = ["NFL", "MLB", "NBA", "NHL", "WNBA"].concat(typeof GOLF_ON !== "undefined" && GOLF_ON ? ["PGA"] : []);
 const OPEN_CARDS = [
   ["band", "−150 to +100 window"],
-  ["todayBet", "Highest chance parlay today"],
-  ["chalk", "−400 to −700 legs, near −180"],
-  ["four", "Four yardage legs near 85% each"],
+  ["todayBet", "Most likely to cash today"],
+  ["chalk", "Heavy favorites, one ticket"],
+  ["four", "Four locks near 85%"],
+  ["mid3", "3 legs, −250 to −400"],
+  ["win4", "4 legs, −150 to −300"],
+  ["safe2", "Safe 2-leg, both 75%+"],
+  ["weekSafe", "3 legs, different days, near −350"],
   ["plus", "Four yardage legs near +250"],
   ["hits", "Five near 90% vs four near 80%"],
   ["weekThree", "3 legs, different days, near −200"],
   ["weekFive", "5 legs, different days, near −200"],
-  ["weekSafe", "3 legs, different days, near −350"],
   ["weekEven", "3 legs, different days, near −100"],
-  ["safe2", "Safe 2-leg, both 75%+"],
-  ["mid3", "3 legs, −250 to −400"],
-  ["win4", "4 legs, −150 to −300"],
   ["plusLegs", "+100 to +200 legs"],
   ["mix21", "2 favorites and 1 underdog"],
   ["low3", "Low-variance 3-leg"],
@@ -405,7 +405,7 @@ function recSay() {
   if (!recFilter.when && !sports.length && !recFilter.game && !recFilter.kind && !recFilter.legs && !pay && !recFilter.find.trim()) return `${recPast ? "Every finished bet" : "Every bet you can place"}. ${order}`;
   return `${tail.charAt(0).toUpperCase()}${tail.slice(1)}. ${order}`;
 }
-function strategyNo(card, part) { const order = ["band","safe2","todayBet","mid3","chalk","win4","four","plusLegs","plus","mix21","hits|five","hits|four","low3","weekThree","yards3","weekFive","ou4","weekSafe","alt3","weekEven","games4","early3","prime3","weekend4","td2","td3","pay5","pay10","pay15","pay20","pay25","pay50","pra","sixth"]; const at = order.indexOf(part ? `${card}|${part}` : String(card || "")); return at < 0 ? "" : `S-${String(at + 1).padStart(2, "0")}`; }
+function strategyNo(card, part) { const order = ["band","todayBet","chalk","four","mid3","win4","safe2","weekSafe","plusLegs","plus","mix21","hits|five","hits|four","low3","weekThree","yards3","weekFive","ou4","alt3","weekEven","games4","early3","prime3","weekend4","td2","td3","pay5","pay10","pay15","pay20","pay25","pay50","pra","sixth"]; const at = order.indexOf(part ? `${card}|${part}` : String(card || "")); return at < 0 ? "" : `S-${String(at + 1).padStart(2, "0")}`; }
 window.strategyNo = strategyNo;
 function betSerial(ticket) {
   const rows = ((window.state && window.state.board && window.state.board.archive) || []);

@@ -96,13 +96,13 @@ function generalNotes(lost) {
 const WIN_REASONS = [
   ["nflRec", "NFL receiving yards"],
   ["hits", "Five near 90% vs four near 80%"],
-  ["chalk", "−400 to −700 legs, near −180"],
+  ["chalk", "Heavy favorites, one ticket"],
 ];
 const CARD_LABELS = {
   hits: "Five near 90% vs four near 80%",
-  todayBet: "Highest chance parlay today",
-  chalk: "−400 to −700 legs, near −180",
-  four: "Four yardage legs near 85% each",
+  todayBet: "Most likely to cash today",
+  chalk: "Heavy favorites, one ticket",
+  four: "Four locks near 85%",
   plus: "Four yardage legs near +250",
 };
 const STAT_LABELS = {

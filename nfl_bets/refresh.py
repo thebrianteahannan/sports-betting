@@ -232,16 +232,16 @@ def _today_bet(games: list[dict[str, Any]], now: datetime, errors: list[str]) ->
     best = kept[0] if kept else None
     if not best:
         return {
-            "title": "Highest chance parlay today",
-            "goal": "A bet you can place today.",
+            "title": "Most likely to cash today",
+            "goal": "The ticket that should hit most often today.",
             "copy": "Nothing left to bet on today's slate.",
             "legs": [],
         }
     return {
-        "title": "Highest chance parlay today",
+        "title": "Most likely to cash today",
         "strategy": best.get("strategy") or "",
         "game": best.get("game") or "",
-        "goal": "A bet you can place today.",
+        "goal": "The ticket that should hit most often today.",
         "american": best.get("american"),
         "impliedPct": best.get("impliedPct"),
         "stake": 5,

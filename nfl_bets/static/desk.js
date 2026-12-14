@@ -196,7 +196,7 @@ function mount(name) {
   glass.classList.add("arrive");
 }
 
-let noteLines = ["Skip the hour of homework."];
+let noteLines = ["Tonight's the easy one.", "Come back for the cash ticket.", "Heavy favorites. One ticket.", "Four locks. Come cash."];
 let noteTick = 0;
 function noteHtml(text) {
   return String(text || "").replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch])).replace(/\*([^*]+)\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\((\/[\w\-/]*)\)/g, '<a href="$2">$1</a>');

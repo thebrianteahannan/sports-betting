@@ -1,6 +1,6 @@
 const SHARE_FONT = "Oswald, Impact, sans-serif";
 const SHARE_TEXT = "Rajdhani, sans-serif";
-const NAMED_BETS = [["band", "−150 to +100 window", "−150 TO +100"], ["todayBet", "Highest chance parlay today", "HIGHEST CHANCE"], ["weekThree", "3 legs, different days, near −200", "3 LEGS NEAR −200"], ["weekFive", "5 legs, different days, near −200", "5 LEGS NEAR −200"], ["weekSafe", "3 legs, different days, near −350", "NEAR −350"], ["weekEven", "3 legs, different days, near −100", "NEAR −100"], ["chalk", "−400 to −700 legs, near −180", "NEAR −180"], ["four", "Four yardage legs near 85% each", "FOUR NEAR 85%"], ["plus", "Four yardage legs near +250", "FOUR NEAR +250"]];
+const NAMED_BETS = [["band", "−150 to +100 window", "−150 TO +100"], ["todayBet", "Most likely to cash today", "MOST LIKELY"], ["weekThree", "3 legs, different days, near −200", "3 LEGS NEAR −200"], ["weekFive", "5 legs, different days, near −200", "5 LEGS NEAR −200"], ["weekSafe", "3 legs, different days, near −350", "NEAR −350"], ["weekEven", "3 legs, different days, near −100", "NEAR −100"], ["chalk", "Heavy favorites, one ticket", "HEAVY FAVES"], ["four", "Four locks near 85%", "FOUR LOCKS"], ["plus", "Four yardage legs near +250", "FOUR NEAR +250"]];
 let shareTemplate = null, shareBits = null, shareBet = null;
 
 function sharePct(value) {
@@ -60,7 +60,7 @@ function whenLine(card) {
   return `${when(stamps[0])} – ${when(stamps[stamps.length - 1])} ET`.toUpperCase();
 }
 function whyLines(card, kicker) {
-  if (kicker === "BET OF THE DAY") return ["Highest chance today", "between −150 and +100."];
+  if (kicker === "BET OF THE DAY") return ["Most likely to cash today", "between −150 and +100."];
   if (kicker !== "BET OF THE WEEK") return [];
   const match = String(card.strategy || "").match(/aimed at (-?\d+)/);
   const n = match ? Number(match[1]) : -200;

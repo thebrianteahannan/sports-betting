@@ -45,8 +45,18 @@ function legSwapFind(key) {
 }
 
 function legSwapStat(person, bet) {
-  const market = String(bet.market || "").replace(person.name, "").replace(/^\s*-\s*/, "").replace(/^(alt|total)\s+/i, "").trim().toLowerCase();
-  if (/^(any time touchdown scorer|to score \d+\+ touchdowns)$/.test(market)) return "touchdowns";
+  const who = String((person && person.name) || "");
+  let market = String(bet.market || "").replace(who, "").replace(/^\s*-\s*/, "").replace(/^(alt|total)\s+/i, "").trim().toLowerCase();
+  if (!market) {
+    market = String(bet.label || "")
+      .replace(who, "")
+      .replace(/^\s*(over|under)\s+[\d.]+\s*/i, "")
+      .replace(/^\s*(over|under)\s*/i, "")
+      .replace(/^\s*[\d.]+\+?\s*/i, "")
+      .trim()
+      .toLowerCase();
+  }
+  if (/^(any ?time touchdown scorer|anytime td|to score \d+\+ touchdowns)$/.test(market)) return "touchdowns";
   return market.replace(/\d+\+/g, "n+").replace(/^n\+\s+/, "").replace(/^made threes$/, "threes");
 }
 

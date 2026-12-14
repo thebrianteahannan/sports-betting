@@ -1,5 +1,10 @@
 function createNotes(readKey, writeKey) {
   const starter = [
+    "Tonight's the easy one.",
+    "Come back for the cash ticket.",
+    "Heavy favorites. One ticket.",
+    "Four locks. Come cash.",
+    "The ticket that should hit most often.",
     "Skip the hour of homework.",
     "[Why not ChatGPT or Claude?](/why)",
     "Every game, done before you get here.",

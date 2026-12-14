@@ -35,8 +35,8 @@ def build_from(pools: list[tuple[dict[str, Any], list[dict[str, Any]]]]) -> dict
     touch = [(game, legs) for game, legs in touch if legs]
     cards = {
         "safe2": _with(_search(props, 2, _every(lambda leg: implied_prob(leg["odds"]) >= 0.75), _likely), 2, "Safe 2-leg, both 75%+", "Both legs are 75% or better."),
-        "mid3": _with(_search(props, 3, _every(lambda leg: -400 <= leg["odds"] <= -250), _near(-325)), 3, "3 legs, −250 to −400", "Every leg is priced from −250 to −400."),
-        "win4": _with(_search(props, 4, _every(lambda leg: -300 <= leg["odds"] <= -150), _near(-225)), 4, "4 legs, −150 to −300", "Every leg is priced from −150 to −300."),
+        "mid3": _with(_search(props, 3, _every(lambda leg: -400 <= leg["odds"] <= -250), _near(-325)), 3, "3 legs, −250 to −400", "Three favorites in the cash window."),
+        "win4": _with(_search(props, 4, _every(lambda leg: -300 <= leg["odds"] <= -150), _near(-225)), 4, "4 legs, −150 to −300", "Four favorites built to cash more often."),
         "plusLegs": _with(_search(props, 2, _every(lambda leg: 100 <= leg["odds"] <= 200), _likely), 2, "+100 to +200 legs", "Both legs are priced from +100 to +200."),
         "mix21": _with(_search(props, 3, _mix, _likely), 3, "2 favorites and 1 underdog", "Two favorites and one underdog, each from a different game."),
         "low3": _with(_search(props, 3, _every(lambda leg: -230 <= leg["odds"] <= -170), _flat), 3, "Low-variance 3-leg", "Three legs priced close to each other, each from a different game."),

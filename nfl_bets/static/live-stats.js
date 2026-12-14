@@ -98,4 +98,5 @@ function paintLive(list, heading, person) {
   const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } run(); }, 60000);
 }
 
+window.paintLiveStats = paintLive;
 window.paintLive = paintLive;

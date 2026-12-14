@@ -3,7 +3,7 @@
 function rowSlide(input) {
   if (!input || input.dataset.rowSlide || typeof input.closest !== "function") return;
   input.dataset.rowSlide = "1";
-  const row = input.closest(".rec-dial, .live-zoom, .manage-zoom, .bet-acts, .fantasy-zoom") || input.parentElement;
+  const row = input.closest(".rec-dial, .live-zoom, .manage-zoom, .bet-acts, .fantasy-zoom, .quick-add-zoom") || input.parentElement;
   if (!row) return;
   row.classList.add("row-slide-row");
   const track = document.createElement("span");
