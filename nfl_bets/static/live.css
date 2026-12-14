@@ -96,49 +96,71 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
 .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > .live-head > .live-card-zoom,
 .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > summary > .live-card-zoom { display: inline-flex; }
 .live-card-zoom input[type="range"] { width: min(160px, 50%); }
-/* 0 game blocks · 1 sport and buttons · 2 locked bets · 3 every bet · 4 gold, silver, bronze · 5 every recommended bet and last play
-   Only .live-pack goes multi-column — never #live, or the Less/More bar jumps when blocks become rows. */
-body[data-live-zoom="0"] .live-pack { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; align-items: start; }
-body[data-live-zoom="0"] .live-pack > .live-game { margin: 0; }
+/* 0 small blocks · 1 medium + buttons · 2 full rows + locked bets · 3 locked + best recommended · 4 my bets only
+   Full-width rows start at 2 (when bets show). Only .live-pack goes multi-column — never #live. */
+body[data-live-zoom="0"] .live-pack,
+body[data-live-zoom="1"] .live-pack { display: grid; align-items: start; }
+body[data-live-zoom="0"] .live-pack { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+body[data-live-zoom="1"] .live-pack { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+body[data-live-zoom="0"] .live-pack > .live-game,
+body[data-live-zoom="1"] .live-pack > .live-game { margin: 0; }
 body[data-live-zoom="0"] .live-game > summary, body[data-live-zoom="0"] .live-game > .live-head { padding: 8px 10px; gap: 4px 6px; }
+body[data-live-zoom="1"] .live-game > summary, body[data-live-zoom="1"] .live-game > .live-head { padding: 10px 12px; gap: 6px 8px; }
 body[data-live-zoom="0"] .live-side img { width: 18px; height: 18px; }
+body[data-live-zoom="1"] .live-side img { width: 22px; height: 22px; }
 body[data-live-zoom="0"] .live-side b { font-size: 12px; }
+body[data-live-zoom="1"] .live-side b { font-size: 14px; }
 body[data-live-zoom="0"] .live-side i { font-size: 18px; }
+body[data-live-zoom="1"] .live-side i { font-size: 20px; }
 body[data-live-zoom="0"] .live-clock,
 body[data-live-zoom="0"] .live-next li > i { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
+body[data-live-zoom="1"] .live-clock { font-size: 12px; }
 body[data-live-zoom="0"] .live-soon .live-side i:empty { display: none; }
 body[data-live-zoom="0"] .live-pack > .live-game[data-card-zoom]:not([data-card-zoom="0"]),
-body[data-live-zoom="0"] .live-pack > .live-game:has(.live-rec-show) { grid-column: 1 / -1; min-width: 0; }
+body[data-live-zoom="0"] .live-pack > .live-game:has(.live-rec-show),
+body[data-live-zoom="1"] .live-pack > .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]),
+body[data-live-zoom="1"] .live-pack > .live-game:has(.live-rec-show) { grid-column: 1 / -1; min-width: 0; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) > summary,
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) > .live-head,
 body[data-live-zoom="0"] .live-game:has(.live-rec-show) > summary,
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) > .live-head { padding: 12px 14px; gap: 8px 12px; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) > .live-head,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > summary,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > .live-head,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) > summary,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) > .live-head { padding: 12px 14px; gap: 8px 12px; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) .live-side img,
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side img { width: 26px; height: 26px; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side img,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) .live-side img,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-side img { width: 26px; height: 26px; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) .live-side b,
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side b { font-size: 16px; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side b,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) .live-side b,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-side b { font-size: 16px; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) .live-side i,
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side i { font-size: 22px; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-side i,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) .live-side i,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-side i { font-size: 22px; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) .live-clock,
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-clock { font-size: 13px; letter-spacing: normal; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-clock,
+body[data-live-zoom="1"] .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) .live-clock,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-clock { font-size: 13px; letter-spacing: normal; }
 body[data-live-zoom="0"] .live-game[data-card-zoom]:not([data-card-zoom="0"]) :is(.live-sport, .live-open, .live-meta),
 body[data-live-zoom="0"] .live-game:has(.live-rec-show) :is(.live-sport, .live-open, .live-meta) { display: inline-flex !important; }
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-mine.live-rec { min-width: 0; max-width: 100%; }
-body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-mine-leg { max-width: 100%; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-mine.live-rec,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-mine.live-rec { min-width: 0; max-width: 100%; }
+body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-mine-leg,
+body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-mine-leg { max-width: 100%; }
+body[data-live-zoom="1"] .live-meta { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
+body[data-live-zoom="1"] .live-open { margin-left: 0; }
 .live-game[data-card-zoom="2"] .live-mine:not(.live-rec),
 .live-game[data-card-zoom="3"] .live-mine:not(.live-rec),
 .live-game[data-card-zoom="4"] .live-mine:not(.live-rec),
-.live-game[data-card-zoom="5"] .live-mine:not(.live-rec),
-.live-game[data-card-zoom="6"] .live-mine:not(.live-rec),
-.live-game[data-card-zoom="7"] .live-mine:not(.live-rec),
-.live-game[data-card-zoom="4"] .live-mine.live-rec,
-.live-game[data-card-zoom="5"] .live-mine.live-rec,
-.live-game[data-card-zoom="6"] .live-mine.live-rec,
-.live-game[data-card-zoom="7"] .live-mine.live-rec { display: flex; }
+.live-game[data-card-zoom="3"] .live-mine.live-rec { display: flex; }
+.live-game[data-card-zoom="4"] .live-mine.live-rec { display: none !important; }
 body.live-recs-on .live-game[data-card-zoom="0"] .live-mine.live-rec,
 body.live-recs-on .live-game[data-card-zoom="1"] .live-mine.live-rec,
 body.live-recs-on .live-game[data-card-zoom="2"] .live-mine.live-rec,
-body.live-recs-on .live-game[data-card-zoom="3"] .live-mine.live-rec,
+body.live-recs-on .live-game[data-card-zoom="4"] .live-mine.live-rec,
 body:not(.live-mine-off) .live-game[data-card-zoom="0"] .live-mine:not(.live-rec),
 body:not(.live-mine-off) .live-game[data-card-zoom="1"] .live-mine:not(.live-rec) { display: none; }
 .live-game[data-card-zoom="7"] :is(.live-last, .live-hurt) { display: flex !important; }
@@ -346,21 +368,15 @@ a.live-mine-leg:hover { border-color: #e7c15a; background: rgba(231, 193, 90, 0.
 .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open) { display: none; }
 .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))) { display: none; }
 body.live-all-bets .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open),
-.live-game[data-card-zoom="3"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open),
-.live-game[data-card-zoom="4"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open),
-.live-game[data-card-zoom="5"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open),
-.live-game[data-card-zoom="6"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open),
-.live-game[data-card-zoom="7"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open) { display: inline-flex; }
+.live-game[data-card-zoom="4"] .live-mine:not(.live-rec) :is(.live-mine-leg.live-open, .live-parlay.live-open) { display: inline-flex; }
 body.live-all-bets .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
-.live-game[data-card-zoom="3"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
-.live-game[data-card-zoom="4"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
-.live-game[data-card-zoom="5"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
-.live-game[data-card-zoom="6"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
-.live-game[data-card-zoom="7"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))) { display: flex; }
+.live-game[data-card-zoom="4"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))) { display: flex; }
 body.live-all-bets .live-game[data-card-zoom="0"] .live-mine:not(.live-rec) :is(.live-open),
 body.live-all-bets .live-game[data-card-zoom="1"] .live-mine:not(.live-rec) :is(.live-open),
 body.live-all-bets .live-game[data-card-zoom="2"] .live-mine:not(.live-rec) :is(.live-open),
-body.live-all-bets .live-game[data-card-zoom="2"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))) { display: none !important; }
+body.live-all-bets .live-game[data-card-zoom="3"] .live-mine:not(.live-rec) :is(.live-open),
+body.live-all-bets .live-game[data-card-zoom="2"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))),
+body.live-all-bets .live-game[data-card-zoom="3"] .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-open))) { display: none !important; }
 body.live-mine-off .live-mine:not(.live-rec) { display: none; }
 body.live-mine-off .live-table tr.mine td { background: none; }
 body.live-mine-off .live-table tr.mine td:first-child { background: #041018; box-shadow: none; }
@@ -371,38 +387,14 @@ body.live-recs-on .live-mine.live-rec { display: flex; }
 .live-mine.live-rec .live-mine-leg.live-rec-more { display: none; }
 body.live-recs-on:not(.live-recs-best) .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))) { display: none; }
 body.live-recs-best .live-mine.live-rec .live-mine-leg.live-rec-best,
-.live-game[data-card-zoom="5"] .live-mine.live-rec .live-mine-leg.live-rec-best,
-.live-game[data-card-zoom="7"] .live-mine.live-rec .live-mine-leg.live-rec-best { display: inline-flex; }
+.live-game[data-card-zoom="3"] .live-mine.live-rec .live-mine-leg.live-rec-best { display: inline-flex; }
 body.live-recs-best:not(.live-recs-all) .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-more))) { display: none; }
-body.live-recs-all .live-mine.live-rec .live-mine-leg.live-rec-more,
-.live-game[data-card-zoom="7"] .live-mine.live-rec .live-mine-leg.live-rec-more { display: inline-flex; }
-body.live-recs-all .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-more))),
-.live-game[data-card-zoom="7"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-more))) { display: flex; }
-body.live-recs-best .live-game[data-card-zoom="6"] .live-mine.live-rec .live-rec-best,
-body.live-recs-all .live-game[data-card-zoom="6"] .live-mine.live-rec .live-rec-more,
-.live-game[data-card-zoom="6"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))) { display: none !important; }
-body.live-tickets .live-mine:not(.live-rec) .live-plain,
-.live-game[data-card-zoom="6"] .live-mine:not(.live-rec) .live-plain,
-body.live-tickets .live-parlay:not(:has(.live-mine-leg:not(.live-plain))),
-.live-game[data-card-zoom="6"] .live-parlay:not(:has(.live-mine-leg:not(.live-plain))),
-body.live-tickets .live-mine:not(.live-rec):not(:has(.live-mine-leg:not(.live-plain))) { display: none !important; }
-body.live-tickets .live-game[data-card-zoom="7"] .live-mine:not(.live-rec) .live-plain,
-body.live-tickets .live-game[data-card-zoom="7"] .live-parlay { display: inline-flex !important; }
 body.live-recs-best .live-game[data-card-zoom="0"] .live-mine.live-rec .live-rec-best,
 body.live-recs-best .live-game[data-card-zoom="1"] .live-mine.live-rec .live-rec-best,
 body.live-recs-best .live-game[data-card-zoom="2"] .live-mine.live-rec .live-rec-best,
-body.live-recs-best .live-game[data-card-zoom="3"] .live-mine.live-rec .live-rec-best,
 body.live-recs-best .live-game[data-card-zoom="4"] .live-mine.live-rec .live-rec-best,
+body.live-recs-best .live-game[data-card-zoom="2"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))),
 body.live-recs-best .live-game[data-card-zoom="4"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))) { display: none !important; }
-body.live-recs-all .live-game[data-card-zoom="0"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="1"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="2"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="3"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="4"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="5"] .live-mine.live-rec .live-rec-more,
-body.live-recs-all .live-game[data-card-zoom="5"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-more))) { display: none !important; }
-.live-game[data-card-zoom="4"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))),
-.live-game[data-card-zoom="5"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-more))) { display: none; }
 body:not(.live-recs-on) .live-today-recap { display: none; }
 .live-today-box > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; } .live-today-box > summary::-webkit-details-marker { display: none; }
 .live-today-box > summary::before { content: "▸"; color: #e7c15a; font-size: 14px; } .live-today-box[open] > summary::before { content: "▾"; }

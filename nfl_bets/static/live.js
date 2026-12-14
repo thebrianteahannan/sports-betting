@@ -15,7 +15,7 @@ if (liveSeenDay !== liveToday) {
     localStorage.removeItem("liveDivision");
     localStorage.removeItem("liveStandSort");
     localStorage.setItem("liveZoom", "0");
-    localStorage.setItem("liveZoomScale", "9");
+    localStorage.setItem("liveZoomScale", "10");
     ["court", "mine", "off"].forEach((kind) => localStorage.removeItem(`liveCard-${kind}`));
   } catch (error) {}
 }
@@ -292,30 +292,18 @@ function liveLeagueBar(data, count) {
   return chips || go ? `<div class="live-leagues">${chips}${go}</div>` : "";
 }
 
-const LIVE_ZOOM_MAX = 7, LIVE_ZOOM_DEFAULT = LIVE_ZOOM_MAX;
+const LIVE_ZOOM_MAX = 4, LIVE_ZOOM_DEFAULT = LIVE_ZOOM_MAX;
 let liveZoom = (() => {
   try {
     const n = Number(localStorage.getItem("liveZoom"));
     if (!Number.isFinite(n)) return LIVE_ZOOM_DEFAULT;
     const scale = localStorage.getItem("liveZoomScale");
     let next = Math.round(n);
-    if (scale !== "8" && scale !== "9") {
-      next = Math.max(0, Math.min(5, next));
-      if (scale !== "7") {
-        if (scale !== "5") {
-          const old = Math.max(0, Math.min(scale === "6" ? 5 : 7, Math.round(n)));
-          next = scale === "6"
-            ? (old <= 1 ? 0 : old - 1)
-            : (old <= 1 ? 0 : old <= 4 ? 1 : old - 3);
-        }
-        if (next >= 3) next += 1;
-        next = Math.max(0, Math.min(5, next));
-      }
-      if (next >= 5) next = 6;
-    }
-    if (scale !== "9" && next >= 6) next += 1;
-    if (scale !== "9") {
-      localStorage.setItem("liveZoomScale", "9");
+    if (scale !== "10") {
+      next = Math.max(0, Math.min(7, next));
+      // Old 0–7: keep the first two, fold locked/every → 2, gold/best → 3, tickets/all → 4.
+      next = next <= 1 ? next : next <= 3 ? 2 : next <= 5 ? 3 : 4;
+      localStorage.setItem("liveZoomScale", "10");
       localStorage.setItem("liveZoom", String(next));
     }
     return Math.max(0, Math.min(LIVE_ZOOM_MAX, next));
@@ -333,17 +321,18 @@ function liveZoomApply(next, opts) {
   const quiet = !!(opts && opts.quiet);
   liveZoom = Math.max(0, Math.min(LIVE_ZOOM_MAX, Math.round(Number(next) || 0)));
   document.body.dataset.liveZoom = String(liveZoom);
-  const board = liveZoom === LIVE_ZOOM_MAX && liveSpan === "live";
+  const board = liveZoom === LIVE_ZOOM_MAX;
   const flipped = board !== liveBoardOn;
   liveBoardOn = board;
-  const mine = liveZoom >= 2, all = liveZoom >= 3, recs = liveZoom >= 4 && !board, best = (liveZoom === 5 || liveZoom >= 7) && !board, every = liveZoom >= 7 && !board;
+  // 0 score · 1 buttons · 2 locked bets · 3 locked + best recommended · 4 my bets only
+  const mine = liveZoom >= 2, all = liveZoom >= 4, recs = liveZoom === 3, best = liveZoom === 3, every = false;
   document.body.classList.toggle("live-mine-off", !mine);
   document.body.classList.toggle("live-all-bets", all);
   document.body.classList.toggle("live-recs-on", recs);
   document.body.classList.toggle("live-recs-best", best);
   document.body.classList.toggle("live-recs-all", every);
   document.body.classList.toggle("live-my-board", board);
-  document.body.classList.toggle("live-tickets", liveZoom === 6);
+  document.body.classList.toggle("live-tickets", false);
   if (opts && opts.master) {
     liveCardZoom.clear();
     document.querySelectorAll(".live-game[data-card-zoom]").forEach((game) => { delete game.dataset.cardZoom; });
@@ -382,8 +371,7 @@ function liveCardSlider(more) {
 }
 
 function liveZoomSay(level) {
-  const last = liveSpan === "live" ? "Your bets" : "Every recommended bet, and the latest play on a live game";
-  return ["Just the score", "Score and the buttons", "Locked bets", "Every saved bet", "Gold, silver, and bronze", "The best recommended bets", "Gold, silver, and bronze", last][level] || "";
+  return ["Just the score", "Score and the buttons", "Locked bets", "Locked bets and the best recommended", "My bets"][level] || "";
 }
 
 function liveFilterBits() {
@@ -739,7 +727,7 @@ function livePaint(data, quiet) {
     liveSpanHeld = true;
   }
   liveZoomApply(liveZoom, { quiet: true, fromPaint: true });
-  const mineBoard = !liveOnlyId && liveZoom === LIVE_ZOOM_MAX && liveSpan === "live";
+  const mineBoard = !liveOnlyId && liveZoom === LIVE_ZOOM_MAX;
   const just = (list) => (list || []).filter((game) => String(game.id) === liveOnlyId);
   const live = liveOnlyId ? just(liveAll) : (mineBoard ? liveAll.filter(liveHasMine) : liveOnly(liveAll));
   const pgaLive = liveOnlyId ? just(pgaAll) : (mineBoard ? pgaAll.filter(liveHasMine) : liveOnly(pgaAll));
@@ -1108,8 +1096,7 @@ document.getElementById("live").addEventListener("click", (event) => {
     const game = recJump.closest(".live-game");
     if (!game || !game.dataset.id) return;
     const now = liveCardZoom.has(game.dataset.id) ? liveCardZoom.get(game.dataset.id) : liveZoom;
-    let level = Math.min(LIVE_ZOOM_MAX, Math.max(now + 2, 5));
-    if (level === 6) level = 7;
+    const level = Math.min(LIVE_ZOOM_MAX, Math.max(now + 1, 3));
     liveCardZoom.set(game.dataset.id, level);
     game.dataset.cardZoom = String(level);
     const range = game.querySelector("input.live-card-range");
