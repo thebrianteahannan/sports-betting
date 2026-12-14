@@ -77,3 +77,15 @@ SPEED_COOKIE='…' node scripts/speed-first.js https://parlayoftheday.com
 ```
 
 Writes `scripts/speed-first-last.json`.
+
+## Slow 3G browser loop (CDP: 50 KB/s, 2000 ms RTT)
+
+Target: gate sign-in interactive in **≤ 5s** (web.dev Slow 3G load goal).
+
+| Iteration | Gate ready / DCL | Notes |
+|-----------|------------------|-------|
+| Before fixes | **~32s** | `bundle-more.js` deferred still blocked DCL; logo/share fought for bandwidth |
+| After post-gate `bundle-more` + deferred heavy images | **~10s** | more no longer blocks gate |
+| After leaner gate + desk hydrate after sign-in | **~5.0s** | only `bundle.css` + `bundle.js` before the form |
+
+Gate bundle is now membership/desk only (~33 KB gzip JS, ~11 KB gzip CSS). Desk art, ticker, logo, and the rest of the app load after the form is up.

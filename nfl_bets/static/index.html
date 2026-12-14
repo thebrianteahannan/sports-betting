@@ -87,22 +87,22 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
 <div class="scan" aria-hidden="true"></div>
 <div id="desk">
   <div id="desk-world">
-    <img id="desk-bg" alt="" src="/scene/bg.webp?v=1">
+    <img id="desk-bg" alt="" data-desk-src="/scene/bg.webp?v=1" fetchpriority="high">
     <div id="desk-neon" aria-hidden="true"></div>
     <div class="warp glow" id="desk-glow" aria-hidden="true"></div>
     <div class="warp" id="desk-glass"><button type="button" id="desk-back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><div class="warp-in" id="desk-glass-in"></div><div id="bird-guide" hidden><p id="greet-rate"></p><p id="bird-pow">Aight, bet!</p><p id="bird-line"></p><div id="bird-picks"></div><p id="greet-legal"><span id="greet-warn">Gambling can really ruin people's lives. Only bet money you can afford to lose. If you need help, call 1-800-GAMBLER.</span><span class="age">21+</span><span>Gambling problem? Call 1-800-GAMBLER.</span></p></div><button type="button" id="tv-zoom-open" aria-label="Open the TV bigger"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button></div>
-    <img id="desk-pad" alt="" src="/scene/notepad.webp?v=1">
+    <img id="desk-pad" alt="" data-desk-src="/scene/notepad.webp?v=1">
     <div class="warp" id="desk-url"><p>https://parlayoftheday.com</p></div>
     <div class="warp" id="desk-note"><div class="warp-in" id="desk-note-in"></div></div>
-    <img id="desk-books" alt="" src="/scene/books.webp?v=1">
+    <img id="desk-books" alt="" data-desk-src="/scene/books.webp?v=1">
     <div id="desk-actor">
-      <img id="desk-body" alt="" src="/scene/parrot-body.webp?v=1">
+      <img id="desk-body" alt="" data-desk-src="/scene/parrot-body.webp?v=1">
       <div id="desk-head">
-        <img id="desk-parrot" alt="" src="/scene/parrot-head.webp?v=1">
+        <img id="desk-parrot" alt="" data-desk-src="/scene/parrot-head.webp?v=1" fetchpriority="high">
         <div id="desk-glint" aria-hidden="true"></div>
       </div>
     </div>
-    <img id="desk-sign" alt="" src="/scene/sign-words.webp?v=1">
+    <img id="desk-sign" alt="" data-desk-src="/scene/sign-words.webp?v=1">
     <div class="warp" id="desk-laptop"><div class="warp-in" id="desk-laptop-in"></div></div>
     <button type="button" id="desk-fantasy" aria-label="Fantasy Start / Sit">Fantasy Start / Sit</button>
     <button type="button" class="hot" id="desk-home" aria-label="Parlay of the Day" style="left:8px;top:4px;width:410px;height:270px"></button>
@@ -110,14 +110,14 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
     <button type="button" class="hot" aria-label="Football" style="left:860px;top:740px;width:99px;height:190px"></button>  </div>
   <div id="desk-fade" aria-hidden="true">
     <div id="desk-fade-bird">
-      <img alt="" src="/scene/parrot-body.webp?v=1">
-      <div id="desk-fade-head"><img alt="" src="/scene/parrot-head.webp?v=1"></div>
+      <img alt="" data-pod-src="/scene/parrot-body.webp?v=1">
+      <div id="desk-fade-head"><img alt="" data-pod-src="/scene/parrot-head.webp?v=1"></div>
     </div>
   </div>
-  <a id="desk-logo" href="/"><img src="/logo.png?v=5" alt="Parlay of the Day"></a>
-  <img id="desk-name" alt="" src="/scene/wordmark.webp?v=1">
+  <a id="desk-logo" href="/"><img data-pod-src="/logo.png?v=5" alt="Parlay of the Day"></a>
+  <img id="desk-name" alt="" data-desk-src="/scene/wordmark.webp?v=1" fetchpriority="high">
   <button type="button" id="desk-menu" aria-label="Recommended bets">
-    <span class="desk-face"><img src="/scene/parrot.webp?v=1" alt=""></span>
+    <span class="desk-face"><img data-pod-src="/scene/parrot.webp?v=1" alt=""></span>
   </button>
   <button type="button" id="desk-full" aria-pressed="false" aria-label="Make the TV full screen">
     <svg class="open" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
@@ -127,10 +127,10 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
   <div id="desk-hold" hidden></div>
   <div id="tv-zoom" hidden>
     <div id="tv-zoom-card" role="dialog" aria-modal="true" aria-label="TV">
-      <span class="tv-zoom-bird" aria-hidden="true"><span><img src="/scene/parrot.webp?v=1" alt=""></span></span>
+      <span class="tv-zoom-bird" aria-hidden="true"><span><img data-pod-src="/scene/parrot.webp?v=1" alt=""></span></span>
       <a class="tv-zoom-brand" href="/" aria-label="Parlay of the Day">
-        <img class="tv-zoom-logo" src="/logo.png?v=5" alt="">
-        <img class="tv-zoom-word" src="/scene/wordmark.webp?v=1" alt="Parlay of the Day">
+        <img class="tv-zoom-logo" data-pod-src="/logo.png?v=5" alt="">
+        <img class="tv-zoom-word" data-pod-src="/scene/wordmark.webp?v=1" alt="Parlay of the Day">
       </a>
       <button type="button" id="tv-zoom-x" aria-label="Close">&times;</button>
     </div>
@@ -138,10 +138,10 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
   <div id="hang" hidden>
     <div id="hang-card" role="dialog" aria-modal="true" aria-labelledby="hang-title">
       <a class="hang-brand" href="/" aria-label="Parlay of the Day">
-        <img class="hang-logo" src="/logo.png?v=5" alt="">
-        <img class="hang-word" src="/scene/wordmark.webp?v=1" alt="Parlay of the Day">
+        <img class="hang-logo" data-pod-src="/logo.png?v=5" alt="">
+        <img class="hang-word" data-pod-src="/scene/wordmark.webp?v=1" alt="Parlay of the Day">
       </a>
-      <span class="tv-zoom-bird" aria-hidden="true"><span><img src="/scene/parrot.webp?v=1" alt=""></span></span>
+      <span class="tv-zoom-bird" aria-hidden="true"><span><img data-pod-src="/scene/parrot.webp?v=1" alt=""></span></span>
       <button type="button" id="hang-x" aria-label="Close">&times;</button>
       <div id="hang-body">
         <h2 id="hang-title">Are you still there? Bored?</h2>
@@ -165,7 +165,7 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
   </div>
   <div id="trial-warn" hidden>
     <div id="trial-warn-card" role="dialog" aria-modal="true" aria-labelledby="trial-warn-title">
-      <span class="tv-zoom-bird" aria-hidden="true"><span><img src="/scene/parrot.webp?v=1" alt=""></span></span>
+      <span class="tv-zoom-bird" aria-hidden="true"><span><img data-pod-src="/scene/parrot.webp?v=1" alt=""></span></span>
       <button type="button" id="trial-warn-x" aria-label="Close">&times;</button>
       <div id="trial-warn-body">
         <h2 id="trial-warn-title">3 days left on your free trial</h2>
@@ -181,7 +181,7 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
 </div>
 <header class="top">
   <a class="brand" href="/">
-    <img src="/logo.png?v=5" alt="Parlay of the Day">
+    <img data-pod-src="/logo.png?v=5" alt="Parlay of the Day">
   </a>
   <div class="top-side">
     <h1 id="page-title">Today</h1>
@@ -279,7 +279,7 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
 <img class="scene-fill" id="day-fill" alt="" hidden>
 <div class="poster-stage">
 <div id="parrot-load" hidden>
-  <img src="/logo.png?v=5" alt="Parlay parrot">
+  <img data-pod-src="/logo.png?v=5" alt="Parlay parrot">
   <div class="parrot-lines">
     <p>Squawk. Checking FanDuel.</p>
     <p>The parrot is counting the picks.</p>
@@ -403,9 +403,9 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
 </div>
 <div class="pane" id="pane-build" hidden>
 <div class="poster-frame" id="build-frame">
-<img class="scene-fill" alt="" src="/share-template.jpg?v=7">
+<img class="scene-fill" alt="" data-pod-src="/share-template.jpg?v=7">
 <div class="poster-stage">
-<img id="build-share" alt="Build a bet" src="/share-template.jpg?v=7">
+<img id="build-share" alt="Build a bet" data-pod-src="/share-template.jpg?v=7">
 <section class="chalk chooser" id="chooser">
   <div id="choice-filters">
     <p class="aim">Pick today or this week, the league, the stat, and how many picks. Leave the league and the games blank to use all of them. Type the bet and the profit you want. That says if it is safest, safe, moderate, risky, or riskiest. If only one bet fits, the card says so.</p>
@@ -574,8 +574,8 @@ html.desk-going body > :not(.grid-bg, .aurora, .scan, #who, #issue-ball) { visib
 </footer>
 <script>/* Golf is off. pga-script.js and pga-board.js stay. Set this true, and _GOLF_ON in nfl_bets/fanduel.py, to bring golf back. */const GOLF_ON = false;</script>
 <script src="/app.js?v=120"></script>
-<script src="/desk.js?v=148"></script>
-<script src="/members.js?v=256"></script>
+<script src="/desk.js?v=150"></script>
+<script src="/members.js?v=258"></script>
 <script src="/billing.js?v=5"></script>
 <script src="/trial-warn.js?v=1"></script>
 <script src="/stars.js?v=8"></script>

@@ -313,10 +313,21 @@ function deskFrame(name) {
   tween(target);
 }
 
+function deskHydrateScene() {
+  document.querySelectorAll("img[data-desk-src]").forEach((img) => {
+    const next = img.getAttribute("data-desk-src");
+    if (!next) return;
+    img.src = next;
+    img.removeAttribute("data-desk-src");
+  });
+}
+window.deskHydrateScene = deskHydrateScene;
+
 function bootDesk() {
   warp();
   if (document.body.classList.contains("needs-member")) showGateScene();
   else {
+    deskHydrateScene();
     cam = shot("today");
     apply();
   }

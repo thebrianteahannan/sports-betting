@@ -78,6 +78,8 @@ function birdBragGo(text) {
   return true;
 }
 function showGate() {
+  if (typeof deskHydrateScene === "function") setTimeout(deskHydrateScene, 50);
+  if (typeof podLoadMore === "function") setTimeout(podLoadMore, 1200);
   const already = document.body.classList.contains("needs-member");
   const login = document.getElementById("login-form"), join = document.getElementById("member-form");
   const form = (join && !join.hidden && join) || (login && !login.hidden && login) || (document.getElementById("forgot-form") && !document.getElementById("forgot-form").hidden && document.getElementById("forgot-form")) || (document.getElementById("reset-form") && !document.getElementById("reset-form").hidden && document.getElementById("reset-form")) || (document.getElementById("pass-form") && !document.getElementById("pass-form").hidden && document.getElementById("pass-form")) || null;
@@ -97,6 +99,8 @@ function showGate() {
 window.birdBrag = birdBrag; window.birdBragGo = birdBragGo; window.recBlurb = recBlurb;
 
 function showMember(payload) {
+  if (typeof deskHydrateScene === "function") deskHydrateScene();
+  if (typeof podLoadMore === "function") setTimeout(podLoadMore, 400);
   const member = payload.member || {};
   const admin = !!member.admin;
   const mustPass = !!member.mustChangePass;
