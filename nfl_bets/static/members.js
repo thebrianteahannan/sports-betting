@@ -1,5 +1,22 @@
 const memberFetch = window.fetch.bind(window);
 
+function gateAskLogin() {
+  const desk = document.getElementById("desk");
+  const full = document.getElementById("desk-full");
+  if (document.body.classList.contains("tv-zoom-on") && typeof tvZoomShut === "function") tvZoomShut();
+  if (desk && full && desk.classList.contains("tv-full")) full.click();
+  showGateMode("login", { stay: true });
+  if (window.deskGate) window.deskGate();
+  if (window.tvTickStay) tvTickStay();
+  else if (window.tvTickRest) tvTickRest();
+  const mail = document.getElementById("login-email");
+  if (!mail) return;
+  mail.classList.add("gate-mail-flash");
+  try { mail.focus({ preventScroll: false }); } catch (error) { mail.focus(); }
+  setTimeout(() => { if (mail.isConnected) mail.classList.remove("gate-mail-flash"); }, 1600);
+}
+window.gateAskLogin = gateAskLogin;
+
 function showGateMode(mode, opts) {
   const wait = document.getElementById("gate-wait"); if (wait) wait.hidden = true;
   const trial = document.getElementById("gate-trial");
@@ -286,7 +303,7 @@ async function bootMember() {
     clearTimeout(slow);
     memberChecking = false;
     showGate();
-    if (profileWhenIn) { profileWhenIn = false; if (typeof goFull === "function") goFull(); showGateMode("login"); }
+    if (profileWhenIn) { profileWhenIn = false; gateAskLogin(); }
     document.documentElement.classList.remove("desk-going");
     return;
   }
@@ -294,7 +311,7 @@ async function bootMember() {
   memberChecking = false;
   if (!response.ok) {
     showGate();
-    if (profileWhenIn) { profileWhenIn = false; if (typeof goFull === "function") goFull(); showGateMode("login"); }
+    if (profileWhenIn) { profileWhenIn = false; gateAskLogin(); }
     gateFromUrl();
     document.documentElement.classList.remove("desk-going");
     if (location.pathname === "/fantasy" && window.fantasyGo) fantasyGo();
@@ -330,10 +347,7 @@ document.getElementById("who").addEventListener("click", (event) => {
   if (event.target.closest("#member-profile")) openProfile();
   else if (event.target.closest("#gate-profile")) {
     if (memberChecking) { profileWhenIn = true; return; }
-    goFull();
-    showGateMode("login");
-    if (window.tvTickStay) tvTickStay();
-    else if (window.tvTickRest) tvTickRest();
+    gateAskLogin();
   }
 });
 document.addEventListener("click", (event) => {

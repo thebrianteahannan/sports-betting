@@ -119,7 +119,13 @@ function chatBubble() {
   }
   if (!go.dataset.chatBound) {
     go.dataset.chatBound = "1";
-    go.addEventListener("click", () => { if (go.classList.contains("corner-wait")) return; chatToggle(); });
+    go.addEventListener("click", () => {
+      if (go.classList.contains("corner-wait")) {
+        if (typeof gateAskLogin === "function") gateAskLogin();
+        return;
+      }
+      chatToggle();
+    });
   }
   const who = document.getElementById("who");
   if (who && go.parentElement !== who) who.prepend(go);
