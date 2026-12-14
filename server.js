@@ -690,8 +690,16 @@ async function onRequest(req, res) {
       send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], keepFor(url));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/bundle-more.js") {
+      send(res, 200, require("./script-bundle").bundlePage().more, TYPES[".js"], keepFor(url));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/bundle.css") {
       send(res, 200, require("./script-bundle").bundlePage().css, TYPES[".css"], keepFor(url));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/bundle-more.css") {
+      send(res, 200, require("./script-bundle").bundlePage().moreCss, TYPES[".css"], keepFor(url));
       return;
     }
     if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
@@ -870,9 +878,8 @@ async function onRequest(req, res) {
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/sample") {
-      const sample = await require("./live-recs").recSample().catch(() => ({ pick: null, more: 0 }));
-      const day = await require("./day-parlay").dayParlay(await board().catch(() => ({}))).catch(() => ({ parlay: null }));
-      sendJson(res, { ...sample, parlay: day.parlay || null, parlaySpan: day.span || sample.span });
+      const held = await sampleBody();
+      sendJson(res, held);
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/day-parlay") {
@@ -1303,6 +1310,17 @@ async function onRequest(req, res) {
 }
 
 let pageHold = 0;
+let sampleHold = null;
+
+async function sampleBody(force) {
+  const now = Date.now();
+  if (!force && sampleHold && sampleHold.at && now - sampleHold.at < 30000) return sampleHold.body;
+  const sample = await require("./live-recs").recSample().catch(() => ({ pick: null, more: 0 }));
+  const day = await require("./day-parlay").dayParlay(await board().catch(() => ({}))).catch(() => ({ parlay: null }));
+  const body = { ...sample, parlay: day.parlay || null, parlaySpan: day.span || sample.span };
+  sampleHold = { at: Date.now(), body };
+  return body;
+}
 const tickJobs = new Map();
 let tickPump = false;
 
@@ -1358,4 +1376,6 @@ server.listen(PORT, "0.0.0.0", () => {
   setTimeout(liveTick, 8000); setInterval(liveTick, 20000);
   setTimeout(warm, 30000); setInterval(warm, 10 * 60000);
   setTimeout(fair, 45000); setInterval(fair, 30 * 60000);
+  // First-visit guests hit /api/sample twice — fill the hold before the next cold open.
+  setTimeout(() => wantTick("sample", () => sampleBody(true).catch((error) => console.error("sample warm failed:", error))), 2500);
 });
