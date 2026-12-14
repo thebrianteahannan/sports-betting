@@ -5,9 +5,22 @@ const KEY = "bets/kept-games/";
 const savedAt = new Map(), asked = new Map();
 let warming = false, prunedAt = 0;
 
+function pruneMaps() {
+  const cutoff = Date.now() - 36 * 3600000;
+  for (const [key, at] of savedAt) {
+    const kick = Date.parse(String(key).split("|").pop());
+    if ((Number.isFinite(kick) && kick < cutoff) || (!Number.isFinite(kick) && at < cutoff)) savedAt.delete(key);
+  }
+  for (const [match, row] of asked) {
+    const kick = row && row.game && Date.parse(row.game.kickoff || "");
+    if ((Number.isFinite(kick) && kick < cutoff) || (row && row.at && row.at < cutoff)) asked.delete(match);
+  }
+}
+
 function prune() {
   if (Date.now() - prunedAt < 3600000) return;
   prunedAt = Date.now();
+  pruneMaps();
   kv(`?k=like.${encodeURIComponent(KEY)}*&select=k`).then((rows) => (rows || []).forEach((row) => {
     if (Date.now() - Date.parse(String(row.k).split("|").pop()) <= 36 * 3600000) return;
     kv(`?k=eq.${encodeURIComponent(row.k)}`, { method: "DELETE", prefer: "return=minimal" }).catch((error) => console.error("kept games prune failed:", error));
@@ -58,4 +71,4 @@ async function withKept(board, match, sport) {
   return game ? { ...board, games: [...games, game] } : board;
 }
 
-module.exports = { keepWarm, withKept };
+module.exports = { keepWarm, withKept, pruneMaps };

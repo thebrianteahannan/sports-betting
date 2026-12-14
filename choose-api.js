@@ -3,6 +3,27 @@
 const { spawn } = require("child_process");
 const { addSway } = require("./sway-api"); const { onePick, markPlayer, whyPlayer } = require("./single-find"); const { onesList } = require("./ones-find"); const { playerNames, nameBook, playerClub, teamRoster, outList } = require("./who-api"); const { gameRead } = require("./game-read");
 const fewMemo = new Map();
+const FEW_MEMO_MAX = 40;
+const LAST_PROPS_MAX = 80;
+
+function trimMap(map, max, ttlMs) {
+  const now = Date.now();
+  if (ttlMs) {
+    for (const [key, row] of map) {
+      if (row && row.at != null && now - row.at > ttlMs) map.delete(key);
+    }
+  }
+  while (map.size > max) {
+    const first = map.keys().next().value;
+    if (first == null) break;
+    map.delete(first);
+  }
+}
+
+function cacheStats() {
+  return { fewMemo: fewMemo.size, lastProps: lastProps.size };
+}
+
 function tdLockList(body) {
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, 80) : [];
   const roll = Math.round(Number(body.roll) * 100) / 100;
@@ -22,7 +43,10 @@ function tdLockList(body) {
       clearTimeout(timer);
       try {
         const data = JSON.parse(out);
-        if (!data.miss) fewMemo.set(key, { at: Date.now(), data });
+        if (!data.miss) {
+          fewMemo.set(key, { at: Date.now(), data });
+          trimMap(fewMemo, FEW_MEMO_MAX, 15 * 60 * 1000);
+        }
         require("./td-log").noteParlays(data).catch((error) => console.error("td parlay note failed:", error));
         resolve(data);
       } catch (parseError) { resolve({ roll: bank, twos: [], threes: [] }); }
@@ -50,6 +74,7 @@ function fewList(body) {
       try {
         const data = JSON.parse(out);
         fewMemo.set(key, { at: Date.now(), data });
+        trimMap(fewMemo, FEW_MEMO_MAX, 15 * 60 * 1000);
         require("./td-log").noteSingles(data && data.picks).catch((error) => console.error("td note failed:", error));
         resolve(data);
       } catch (parseError) { resolve({ picks: [] }); }
@@ -301,6 +326,7 @@ function logPrices(game, rows) {
 function rememberProps(id, rows) {
   if (!id || !rows.length) return;
   lastProps.set(id, rows);
+  trimMap(lastProps, LAST_PROPS_MAX);
   try {
     const { kv } = require("./live-recs");
     kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: `bets/props/${id}`, v: { at: Date.now(), rows } } }).catch(() => {});
@@ -738,4 +764,4 @@ async function chooseBet(body, board) {
   await addSway(built.legs, games);
   return built;
 }
-module.exports = { chooseBet, eventPage, offerLegs, propsPosted };
+module.exports = { chooseBet, eventPage, offerLegs, propsPosted, cacheStats };

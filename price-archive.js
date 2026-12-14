@@ -4,7 +4,74 @@ const fs = require("fs");
 const path = require("path");
 
 const DIR = path.join(__dirname, "output", "price-archive");
+const BOOKS_KEEP_DAYS = 3;
+const SEAL_KEEP_MS = 7 * 24 * 3600000;
 const seen = new Map();
+
+function pruneBooks(keepDays) {
+  const days = Number.isFinite(keepDays) ? keepDays : BOOKS_KEEP_DAYS;
+  const dir = path.join(DIR, "books");
+  let removed = 0;
+  let bytes = 0;
+  try {
+    const cutoff = Date.now() - days * 24 * 3600000;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(".jsonl")) continue;
+      const full = path.join(dir, name);
+      let stamp = Date.parse(name.replace(/\.jsonl$/, "") + "T12:00:00-05:00");
+      if (!Number.isFinite(stamp)) {
+        try { stamp = fs.statSync(full).mtimeMs; } catch (error) { continue; }
+      }
+      if (stamp >= cutoff) continue;
+      try {
+        bytes += fs.statSync(full).size;
+        fs.unlinkSync(full);
+        removed += 1;
+      } catch (error) {}
+    }
+  } catch (error) {}
+  return { removed, bytes };
+}
+
+function pruneSealed() {
+  let removed = 0;
+  let bytes = 0;
+  const now = Date.now();
+  try {
+    for (const name of fs.readdirSync(DIR)) {
+      if (!name.endsWith(".json")) continue;
+      if (name === "books") continue;
+      const id = name.slice(0, -5);
+      let meta = {};
+      try { meta = JSON.parse(fs.readFileSync(path.join(DIR, name), "utf8")); } catch (error) { continue; }
+      if (!meta || !meta.sealed) continue;
+      const kick = Date.parse(meta.kickoff || "");
+      const age = Number.isFinite(kick) ? now - kick : now - Number(meta.sealed || 0);
+      if (!(age > SEAL_KEEP_MS)) continue;
+      const jsonl = fileOf(id);
+      try {
+        if (fs.existsSync(jsonl)) {
+          bytes += fs.statSync(jsonl).size;
+          fs.unlinkSync(jsonl);
+          removed += 1;
+        }
+      } catch (error) {}
+      seen.delete(id);
+    }
+  } catch (error) {}
+  return { removed, bytes };
+}
+
+function prune(keepDays) {
+  const books = pruneBooks(keepDays);
+  const sealed = pruneSealed();
+  // Cap the in-memory seen map so sealed games do not linger.
+  if (seen.size > 200) {
+    const drop = [...seen.keys()].slice(0, seen.size - 150);
+    drop.forEach((id) => seen.delete(id));
+  }
+  return { books, sealed, seen: seen.size };
+}
 
 function safeId(id) {
   return String(id || "").replace(/[^a-zA-Z0-9._-]/g, "_") || "game";
@@ -124,6 +191,8 @@ function seal(game) {
   });
   const meta = readMeta(id);
   writeMeta(id, { ...meta, id, match: game.match || meta.match || "", kickoff: game.kickoff || meta.kickoff || "", sport: game.sport || meta.sport || "", book: "fanduel", sealed: Date.now(), props });
+  // Sealed meta has the open/close; drop the raw jsonl after a week via prune.
+  pruneSealed();
 }
 
 function board(events, sport, at) {
@@ -156,6 +225,7 @@ function board(events, sport, at) {
   const dir = path.join(DIR, "books");
   fs.mkdirSync(dir, { recursive: true });
   fs.appendFileSync(path.join(dir, `${day}.jsonl`), `${lines.join("\n")}\n`);
+  pruneBooks();
 }
 
-module.exports = { point, backfill, seal, board };
+module.exports = { point, backfill, seal, board, prune, pruneBooks, pruneSealed };

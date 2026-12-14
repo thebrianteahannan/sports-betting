@@ -158,6 +158,27 @@ async function bookOf(pools) {
 
 const bookCache = new Map();
 const bookWait = new Map();
+const BOOK_CACHE_MAX = 12;
+const CLUB_CACHE_MAX = 80;
+const ROSTER_CACHE_MAX = 64;
+
+function trimCache(map, max, ttlMs) {
+  const now = Date.now();
+  if (ttlMs) {
+    for (const [key, row] of map) {
+      if (!row || (row.at != null && now - row.at > ttlMs)) map.delete(key);
+    }
+  }
+  while (map.size > max) {
+    const first = map.keys().next().value;
+    if (first == null) break;
+    map.delete(first);
+  }
+}
+
+function cacheStats() {
+  return { bookCache: bookCache.size, clubCache: clubCache.size, rosterCache: rosterCache.size, depthCache: depthCache.size };
+}
 
 function etDay(ms) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(ms);
@@ -212,6 +233,7 @@ async function nameBookBuild(open, offerLegs, key, now) {
   const book = await bookOf(pools);
   book.checked = open.length;
   bookCache.set(key, { at: now, book });
+  trimCache(bookCache, BOOK_CACHE_MAX, 35 * 60 * 1000);
   return book;
 }
 
@@ -284,7 +306,8 @@ async function playerClub(raw) {
     }
     clubs.sort((a, b) => (plainName(a.player).startsWith(words[0]) ? 0 : 1) - (plainName(b.player).startsWith(words[0]) ? 0 : 1) || a.player.length - b.player.length);
     clubs = clubs.slice(0, 4);
-    clubCache.set(want, { clubs });
+    clubCache.set(want, { at: Date.now(), clubs });
+    trimCache(clubCache, CLUB_CACHE_MAX, 60 * 60 * 1000);
   }
   let out = [];
   try { out = (await outPlayers()).filter((row) => (row.status === "out" || row.status === "doubtful") && nameHit(row.player, want)).sort((a, b) => a.player.length - b.player.length).slice(0, 3); } catch (error) { out = []; }
@@ -351,7 +374,10 @@ async function teamRoster(raw, sport) {
       }
     }
   } catch (error) { found.players = []; }
-  if (found.players.length) rosterCache.set(key, found);
+  if (found.players.length) {
+    rosterCache.set(key, found);
+    trimCache(rosterCache, ROSTER_CACHE_MAX);
+  }
   return found;
 }
 
@@ -426,4 +452,4 @@ async function depthSpot(code, player) {
   return best;
 }
 
-module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot, depthCrew, nameHit };
+module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot, depthCrew, nameHit, cacheStats };

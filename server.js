@@ -157,6 +157,29 @@ async function writeKey(key, value) {
   kvCache.set(key, { at: Date.now(), value });
 }
 
+function kvSweep() {
+  const now = Date.now();
+  for (const [key, hit] of kvCache) {
+    if (!hit || now - hit.at >= kvTtl(key)) kvCache.delete(key);
+  }
+}
+
+function memView() {
+  const heap = process.memoryUsage();
+  let who = {};
+  let choose = {};
+  try { who = require("./who-api").cacheStats() || {}; } catch (error) {}
+  try { choose = require("./choose-api").cacheStats() || {}; } catch (error) {}
+  return {
+    rss: heap.rss,
+    heapUsed: heap.heapUsed,
+    heapTotal: heap.heapTotal,
+    kvCache: kvCache.size,
+    who,
+    choose,
+  };
+}
+
 function archiveTagOf(rows) {
   return crypto.createHash("sha1").update(JSON.stringify(rows || [])).digest("hex").slice(0, 12);
 }
@@ -718,6 +741,13 @@ async function onRequest(req, res) {
       const user = await memberFrom(req);
       if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
       sendJson(res, require("./egress").view());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/admin/mem") {
+      const user = await memberFrom(req);
+      if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+      kvSweep();
+      sendJson(res, memView());
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/admin/here") {
@@ -1354,6 +1384,7 @@ server.listen(PORT, "0.0.0.0", () => {
   wantTick("prime", () => require("./price-log").prime());
   const warm = () => wantTick("warm", async () => {
     try {
+      kvSweep();
       const now = await board();
       await afterPage();
       await require("./live-recs").recWarm(now);
@@ -1365,6 +1396,12 @@ server.listen(PORT, "0.0.0.0", () => {
       await require("./price-log").tick(now);
       await afterPage();
       await require("./price-trends").tick();
+      try {
+        const cut = require("./price-archive").prune(3);
+        if ((cut.books && cut.books.removed) || (cut.sealed && cut.sealed.removed)) console.log("price-archive prune:", cut);
+      } catch (error) {}
+      const mem = memView();
+      console.log("mem:", Math.round(mem.heapUsed / 1048576) + "MB heap", "kv=" + mem.kvCache, mem.who, mem.choose);
     } catch (error) {
       console.error("live recs warm failed:", error);
     }

@@ -13,6 +13,8 @@ services:
     container_name: nfl-bets
     restart: unless-stopped
     command: ["sh", "/app/nfl_bets/loop.sh"]
+    mem_limit: 1536m
+    mem_reservation: 512m
     ports:
       - "8793:8793"
     env_file:
@@ -25,6 +27,11 @@ services:
       NFL_BETS_EXPERIMENTAL: "0"
       NFL_BETS_OUT_DIR: /data/nfl_bets
       TZ: America/New_York
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - ./nfl_bets:/app/nfl_bets
       - ./docs:/app/docs
