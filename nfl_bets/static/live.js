@@ -324,7 +324,7 @@ function liveZoomApply(next, opts) {
   const board = liveZoom === LIVE_ZOOM_MAX;
   const flipped = board !== liveBoardOn;
   liveBoardOn = board;
-  // 0 score · 1 buttons · 2 locked bets · 3 locked + best recommended · 4 my bets only
+  // 0 score · 1 buttons · 2 locked (medium) · 3 locked + best recommended (full) · 4 my bets only (full)
   const mine = liveZoom >= 2, all = liveZoom >= 4, recs = liveZoom === 3, best = liveZoom === 3, every = false;
   document.body.classList.toggle("live-mine-off", !mine);
   document.body.classList.toggle("live-all-bets", all);
