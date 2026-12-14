@@ -414,7 +414,7 @@ function liveFilterBits() {
 
 let liveBetN = 0;
 function liveNav() {
-  return `<nav class="live-nav"><a href="/bets">The Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}</a></nav>`;
+  return `<nav class="live-nav"><a href="/bets">The Bets${liveBetN ? ` <b>${liveBetN}</b>` : ""}</a><a href="/recommended">Parlay's Picks</a><a href="/recommended?tab=news">News</a></nav>`;
 }
 function liveBetBadge() {
   const link = document.querySelector('.live-nav a[href="/bets"]');

@@ -576,7 +576,7 @@ function pageOpen(kind) {
 function birdMenu(kind) {
   if (kind === "guide") { window.location.href = "/guide"; return; }
   if (kind === "live") { if (typeof paintLive === "function") paintLive(); else window.location.href = "/live"; return; }
-  if (kind === "shared" && window.sharedOpenFresh) { sharedOpenFresh(); return; } if (kind === "how" && window.paintHow) { paintHow(); return; } if (kind === "stack" && window.trayStackOpen) { trayStackOpen(""); return; } if (kind === "pick" || kind === "ones") { if (window.birdMenu) birdMenu("bets"); return; } if (kind === "news" && window.paintRec) { if (typeof startTab !== "undefined") startTab = "news"; if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "rec" && window.paintRec) { if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "moves") { if (window.paintMoves) { if (window.goFull) goFull(); paintMoves(); return; } return; } if (kind === "history") { if (window.paintHistory) { if (window.goFull) goFull(); paintHistory(); return; } if (window.goFull) goFull(); if (typeof showTab === "function") showTab("profile"); const box = document.getElementById("admin-history"); if (box) setTimeout(() => box.scrollIntoView({ block: "start" }), 60); return; } if (kind === "fantasy" && window.paintFantasy) { paintFantasy(); return; } if (kind === "manage") { window.saveGone = false; window.saveShut = false; pageUrl("manage"); window.pageUrlHold = true; birdMenu("find"); window.pageUrlHold = false; return; } if (kind === "find" && window.paintFind) { if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintFind(); return; } if (kind !== "bets") return;
+  if (kind === "shared" && window.sharedOpenFresh) { sharedOpenFresh(); return; } if (kind === "how" && window.paintHow) { paintHow(); return; } if (kind === "stack" && window.trayStackOpen) { trayStackOpen(""); return; } if (kind === "pick" || kind === "ones") { if (window.birdMenu) birdMenu("bets"); return; } if (kind === "news" && window.paintRec) { if (typeof startTab !== "undefined") startTab = "news"; if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "rec" && window.paintRec) { if (typeof startTab !== "undefined") startTab = "rec"; if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "moves") { if (window.paintMoves) { if (window.goFull) goFull(); paintMoves(); return; } return; } if (kind === "history") { if (window.paintHistory) { if (window.goFull) goFull(); paintHistory(); return; } if (window.goFull) goFull(); if (typeof showTab === "function") showTab("profile"); const box = document.getElementById("admin-history"); if (box) setTimeout(() => box.scrollIntoView({ block: "start" }), 60); return; } if (kind === "fantasy" && window.paintFantasy) { paintFantasy(); return; } if (kind === "manage") { window.saveGone = false; window.saveShut = false; pageUrl("manage"); window.pageUrlHold = true; birdMenu("find"); window.pageUrlHold = false; return; } if (kind === "find" && window.paintFind) { if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintFind(); return; } if (kind !== "bets") return;
   pageUrl("bets");
   window.asking = true; if (window.goFull) goFull(); if (window.birdQuiet) birdQuiet(); if (window.tvPush && (document.querySelector("#desk-glass-in .rec-board") || { dataset: { page: "" } }).dataset.page !== "bets") tvPush();
   const desk = document.getElementById("desk");
@@ -691,13 +691,14 @@ window.pageUrl = pageUrl;
 window.pageUrlHome = pageUrlHome;
 
 function pageFromUrl() {
-  const kind = PAGE_FROM[location.pathname] || (location.pathname === "/fantasy" ? "fantasy" : "");
+  let kind = PAGE_FROM[location.pathname] || (location.pathname === "/fantasy" ? "fantasy" : "");
+  if (kind === "rec" && new URLSearchParams(location.search).get("tab") === "news") kind = "news";
   if (!kind) return;
   const wait = setInterval(() => {
     if (!window.memberReady || typeof birdMenu !== "function") return;
     clearInterval(wait);
     pageOpen(kind);
-    pageUrl(kind === "manage" ? "find" : kind);
+    pageUrl(kind === "manage" ? "find" : kind === "news" ? "rec" : kind);
   }, 250);
 }
 pageFromUrl();

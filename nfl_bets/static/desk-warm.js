@@ -62,9 +62,9 @@ function deskWarmLive() {
 }
 
 window.addEventListener("message", (event) => {
-  if (event.origin !== location.origin || !event.data || (event.data.pod !== "home" && event.data.pod !== "find")) return;
+  if (event.origin !== location.origin || !event.data || (event.data.pod !== "home" && event.data.pod !== "find" && event.data.pod !== "rec" && event.data.pod !== "news")) return;
   liveHide();
-  if (event.data.pod === "find" && typeof birdMenu === "function") birdMenu("find");
+  if ((event.data.pod === "find" || event.data.pod === "rec" || event.data.pod === "news") && typeof birdMenu === "function") birdMenu(event.data.pod);
   else if (window.birdGreet) birdGreet();
 });
 

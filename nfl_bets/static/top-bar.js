@@ -91,7 +91,7 @@ function findUpPaint() {
   desk.classList.toggle("find-up", away);
 }
 
-const DESK_NAV = [["find", "Build a bet", "find"], ["manage", "My Bets", "manage"], ["rec", "Parlay's Picks", "rec"], ["live", "The Games", "live"]];
+const DESK_NAV = [["find", "Build a bet", "find"], ["manage", "My Bets", "manage"], ["rec", "Parlay's Picks", "rec"], ["news", "News", "news"], ["live", "The Games", "live"]];
 const DESK_HERE = { "/build": "find", "/recommended": "rec", "/history": "history", "/movement": "moves", "/bets": "manage", "/strategies": "bets" };
 
 function deskBoard() {
@@ -183,15 +183,17 @@ function deskNavPaint() {
   const page = (deskBoard() || {}).dataset;
   const onFind = page && page.page === "find";
   const onRec = page && page.page === "rec";
+  const onNews = onRec && typeof startTab === "string" && startTab === "news";
+  const hereNav = onNews ? "news" : here;
   const bets = onFind && deskSeeingBets();
   const badge = count ? ` <b>${count}</b>` : "";
   const button = (item) => {
-    const say = !(window.deskPartOn && deskPartOn(item[2])) && { find: "Today's bets are loading.", live: "The games are loading.", rec: "Parlay's picks are loading.", manage: "Your bets are loading." }[item[2]];
+    const say = !(window.deskPartOn && deskPartOn(item[2])) && { find: "Today's bets are loading.", live: "The games are loading.", rec: "Parlay's picks are loading.", news: "The news is loading.", manage: "Your bets are loading." }[item[2]];
     return `<button type="button" data-go="${item[2]}"${say ? ` class="corner-wait" data-note="${say}"` : ""}>${say || `${item[1]}${item[0] === "manage" ? badge : ""}`}</button>`;
   };
   const mine = button(["manage", "My Bets", "manage"]);
   const toggle = onFind ? (bets ? `<button type="button" data-go="quick">Quick Add</button>` : mine) : onRec ? mine : "";
-  const html = toggle + DESK_NAV.filter((item) => item[0] !== here && !((onFind || onRec) && (item[0] === "find" || item[0] === "manage"))).map(button).join("");
+  const html = toggle + DESK_NAV.filter((item) => item[0] !== hereNav && !((onFind || onRec) && (item[0] === "find" || item[0] === "manage"))).map(button).join("");
   if (nav.innerHTML !== html) nav.innerHTML = html;
   desk.classList.add("has-nav");
 }

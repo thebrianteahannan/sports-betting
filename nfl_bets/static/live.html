@@ -17,7 +17,7 @@
   <span class="live-corner">
     <span class="live-page">
       <h1>The Games</h1>
-      <nav class="live-nav"><a href="/bets">The Bets</a></nav>
+      <nav class="live-nav"><a href="/bets">The Bets</a><a href="/recommended">Parlay's Picks</a><a href="/recommended?tab=news">News</a></nav>
     </span>
     <a class="live-bird" href="/" aria-label="Back to Parlay of the Day"><span><img src="/scene/parrot.webp?v=1" alt=""/></span></a>
   </span>
@@ -46,7 +46,7 @@
 <script>const STACK_RANK = {};</script>
 <script src="/stack-grade.js?v=3"></script><script src="/game-stacks.js?v=16"></script><script src="/game-until.js?v=5"></script>
 <script>/* Golf is off. Same switch as index.html. */const GOLF_ON = false;</script>
-<script src="/live-read.js?v=7"></script><script src="/live-pace.js?v=8"></script><script src="/row-slide.js?v=52"></script><script src="/tag-stacks.js?v=19"></script><script src="/edge-styles.js?v=3"></script><script src="/leg-role.js?v=27"></script><script src="/rec-dial.js?v=40"></script><script src="/rec-hit.js?v=1"></script><script src="/live.js?v=186"></script><script src="/live-shot.js?v=1"></script>
+<script src="/live-read.js?v=7"></script><script src="/live-pace.js?v=8"></script><script src="/row-slide.js?v=52"></script><script src="/tag-stacks.js?v=19"></script><script src="/edge-styles.js?v=3"></script><script src="/leg-role.js?v=27"></script><script src="/rec-dial.js?v=40"></script><script src="/rec-hit.js?v=1"></script><script src="/live.js?v=188"></script><script src="/live-shot.js?v=1"></script>
 <script>
 function gamesHere() {
   if (document.hidden) return;
@@ -64,7 +64,11 @@ if (window.parent !== window) {
     const home = event.target.closest("a.live-home, a.live-bird, #live-back");
     if (home) { event.preventDefault(); window.parent.postMessage({ pod: "home" }, location.origin); return; }
     const bets = event.target.closest(".live-nav a[href='/bets']");
-    if (bets) { event.preventDefault(); window.parent.postMessage({ pod: "find" }, location.origin); }
+    if (bets) { event.preventDefault(); window.parent.postMessage({ pod: "find" }, location.origin); return; }
+    const picks = event.target.closest(".live-nav a[href='/recommended']");
+    if (picks) { event.preventDefault(); window.parent.postMessage({ pod: "rec" }, location.origin); return; }
+    const news = event.target.closest(".live-nav a[href='/recommended?tab=news']");
+    if (news) { event.preventDefault(); window.parent.postMessage({ pod: "news" }, location.origin); }
   }, true);
 }
 </script>
