@@ -271,7 +271,7 @@ function homePickBoardLoad() {
   const span = startNeedsWeek() ? "week" : "today";
   const live = document.querySelector("#desk-glass-in .find-board");
   if (live && (live.people || []).length) return;
-  if (homePickBoard && homePickBoard.span === span && (homePickBoard.loading || ((homePickBoard.people || []).length && Date.now() - homePickBoard.at < 10 * 60 * 1000))) return;
+  if (homePickBoard && homePickBoard.span === span && (homePickBoard.loading || Date.now() - homePickBoard.at < 10 * 60 * 1000)) return;
   homePickBoard = { span, loading: true, at: Date.now(), people: (homePickBoard && homePickBoard.span === span && homePickBoard.people) || [] };
   loadFind(span).then((data) => {
     if (!homePickBoard || homePickBoard.span !== span) return;

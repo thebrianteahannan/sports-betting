@@ -713,8 +713,24 @@ async function onRequest(req, res) {
       send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], keepFor(url));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/bundle-soon.js") {
+      send(res, 200, require("./script-bundle").bundlePage().soon, TYPES[".js"], keepFor(url));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/bundle-soon.css") {
+      send(res, 200, require("./script-bundle").bundlePage().soonCss, TYPES[".css"], keepFor(url));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/bundle-more.js") {
-      send(res, 200, require("./script-bundle").bundlePage().more, TYPES[".js"], keepFor(url));
+      const made = require("./script-bundle").bundlePage();
+      const part = url.searchParams.get("part");
+      if (part != null) {
+        const body = made.parts[Number(part)];
+        if (body == null) { sendJson(res, { error: "not found" }, 404); return; }
+        send(res, 200, body, TYPES[".js"], keepFor(url));
+        return;
+      }
+      send(res, 200, made.more, TYPES[".js"], keepFor(url));
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle.css") {

@@ -168,7 +168,8 @@ function gateSampleOpen(card) {
   document.body.append(pop);
 }
 
-document.addEventListener("DOMContentLoaded", gateSamplePaint);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", gateSamplePaint);
+else gateSamplePaint();
 document.addEventListener("click", (event) => {
   if (!event.target.closest || !event.target.closest("#desk-back")) return;
   const form = document.getElementById("member-form"), desk = document.getElementById("desk");

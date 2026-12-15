@@ -331,10 +331,12 @@ function bootDesk() {
     cam = shot("today");
     apply();
   }
-  const refit = () => {
+  const refit = (event) => {
     const name = shown || (document.body.classList.contains("needs-member") ? "gate" : "today");
     cam = shot(name);
     apply();
+    // A scroll-driven repaint feeds itself: the strip nudges scroll, which refits, which paints again.
+    if (event && event.type === "scroll") return;
     if (window.homeGamesPaint) homeGamesPaint();
   };
   window.deskRefit = refit;

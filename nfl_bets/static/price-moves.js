@@ -624,6 +624,18 @@ function beatMark() {
   });
 }
 
+function beatRowsLoad() {
+  if (window.beatRows) return Promise.resolve(window.beatRows);
+  if (typeof newsLoad === "function") return newsLoad().then((data) => (data && data.rows) || window.beatRows || []);
+  if (!window.beatWait) {
+    window.beatWait = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).then((data) => {
+      window.beatRows = (data && data.rows) || [];
+      return window.beatRows;
+    }).catch(() => []);
+  }
+  return window.beatWait;
+}
+
 function beatLine(match, game) {
   const paint = (rows, again) => {
     if (!match.isConnected) { if (!again) requestAnimationFrame(() => paint(rows, true)); return; }
@@ -656,13 +668,7 @@ function beatLine(match, game) {
     if (typeof gameNews === "function") gameNews(match, game);
   };
   if (window.beatRows) { paint(window.beatRows); return; }
-  if (!window.beatWait) {
-    window.beatWait = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).then((data) => {
-      window.beatRows = (data && data.rows) || [];
-      return window.beatRows;
-    }).catch(() => []);
-  }
-  window.beatWait.then(paint);
+  beatRowsLoad().then(paint);
 }
 
 function priceMovePage() {
@@ -677,7 +683,7 @@ function priceMovePage() {
     const saved = sessionStorage.getItem("price-move") || "";
     if (!priceMoveFocus && saved) { priceMoveFocus = saved; priceMovePinned = true; }
   } catch (error) {}
-  const beats = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).catch(() => ({ rows: [] }));
+  const beats = beatRowsLoad().then((rows) => ({ rows: rows || [] }));
   Promise.all([priceMoveLoad(), beats]).then(([data, beat]) => {
     if (!box.isConnected) return;
     const rows = (data && data.rows) || [];
@@ -715,8 +721,7 @@ function priceMoveMark() {
       how.append(tag);
     });
   });
-  if (window.beatRows) beatMark();
-  else fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [] })).then((data) => { window.beatRows = (data && data.rows) || []; beatMark(); }).catch(() => {});
+  beatRowsLoad().then(() => beatMark());
 }
 
 function priceMoveInline(card) {

@@ -98,7 +98,7 @@ function newsWrite(news, rows) {
 function newsLoad(fresh) {
   if (!fresh && Array.isArray(window.beatNews) && Date.now() - newsAt < 60000) return Promise.resolve({ news: window.beatNews, rows: window.beatRows });
   if (!fresh && !window.beatNews) newsRead();
-  if (!fresh && window.beatNewsWait) return window.beatNewsWait;
+  if (window.beatNewsWait) return window.beatNewsWait;
   const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
     window.beatRows = (data && data.rows) || [];
     window.beatNews = ((data && data.news) || []).filter((item) => newsLive(item) && newsReal(item));
