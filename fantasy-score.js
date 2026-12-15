@@ -281,6 +281,48 @@ function rankOf(row) {
   return Number.isFinite(n) ? n : 0;
 }
 
+function sleeperOf(row) {
+  const n = Number(row && row.sleeperPts);
+  return Number.isFinite(n) ? n : rankOf(row);
+}
+
+function fromOf(row) {
+  const from = row && row.rankFrom;
+  return from === "sleeper" || from === "live" || from === "vegas" ? from : "vegas";
+}
+
+// A missing Vegas line is filled with Sleeper. That number is not a Vegas total.
+// When one player is on Sleeper and the other is on Vegas, both are read on Sleeper.
+function pairScale(a, b) {
+  const sleeperSide = fromOf(a) === "sleeper" || fromOf(b) === "sleeper";
+  const mixed = sleeperSide && fromOf(a) !== fromOf(b);
+  if (mixed) return { a: sleeperOf(a), b: sleeperOf(b) };
+  return { a: rankOf(a), b: rankOf(b) };
+}
+
+function bestBy(rows, scoreOf) {
+  let best = null;
+  (rows || []).forEach((row) => {
+    if (!best) { best = row; return; }
+    const diff = scoreOf(row) - scoreOf(best);
+    if (diff > 0 || (diff === 0 && String(row.name || "").localeCompare(String(best.name || "")) < 0)) best = row;
+  });
+  return best;
+}
+
+// Real Vegas (or live points) stays on that number. A player with no Vegas line
+// only takes the slot when their Sleeper number is also higher.
+function pickSameScale(eligible) {
+  const real = (eligible || []).filter((row) => fromOf(row) !== "sleeper");
+  const thin = (eligible || []).filter((row) => fromOf(row) === "sleeper");
+  const vegasBest = bestBy(real, rankOf);
+  const sleeperBest = bestBy(thin, sleeperOf);
+  if (!vegasBest) return sleeperBest;
+  if (!sleeperBest) return vegasBest;
+  if (sleeperOf(sleeperBest) > sleeperOf(vegasBest)) return sleeperBest;
+  return vegasBest;
+}
+
 function suggestSwaps(optimalStart, currentIds, players) {
   const byId = new Map((players || []).map((row) => [String(row.id), row]));
   const optimalIds = new Set((optimalStart || []).filter((row) => row && row.id && !row.empty).map((row) => String(row.id)));
@@ -303,11 +345,13 @@ function suggestSwaps(optimalStart, currentIds, players) {
       swaps.push({ in: coming, out: null, slot, gain: rankOf(incoming), text: `Start ${incoming.name} at ${slot}.` });
       return;
     }
-    const gain = +(rankOf(incoming) - rankOf(victim)).toFixed(1);
-    if (gain < 0.4 || rankOf(victim) >= rankOf(incoming)) return;
+    const scaled = pairScale(incoming, victim);
+    const gain = +(scaled.a - scaled.b).toFixed(1);
+    if (gain < 0.4 || scaled.b >= scaled.a) return;
+    coming.score = scaled.a;
     swaps.push({
       in: coming,
-      out: { id: victim.id, name: victim.name, pos: victim.pos, score: rankOf(victim) },
+      out: { id: victim.id, name: victim.name, pos: victim.pos, score: scaled.b },
       slot,
       gain,
       text: `Start ${incoming.name} over ${victim.name} (+${gain} pts)`,
@@ -317,4 +361,4 @@ function suggestSwaps(optimalStart, currentIds, players) {
   return swaps.slice(0, 5);
 }
 
-module.exports = { projectPlayer, suggestSwaps, classifyProp, implied, statKit, rate, statAmount, returnKeys, STAT_FALLBACKS };
+module.exports = { projectPlayer, suggestSwaps, pickSameScale, classifyProp, implied, statKit, rate, statAmount, returnKeys, STAT_FALLBACKS };

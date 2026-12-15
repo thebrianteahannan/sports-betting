@@ -10,7 +10,7 @@ const FLEX = {
   SUPER_FLEX: ["QB", "RB", "WR", "TE"],
   IDP_FLEX: ["DL", "LB", "DB"],
 };
-const { projectPlayer, suggestSwaps, statKit, rate, statAmount, returnKeys } = require("./fantasy-score");
+const { projectPlayer, suggestSwaps, pickSameScale, statKit, rate, statAmount, returnKeys } = require("./fantasy-score");
 
 let playerMap = null;
 let playerAt = 0;
@@ -430,11 +430,9 @@ function fillLineup(players, slots, opts = {}) {
     return { slot, ...row, start: true, locked };
   });
 
-  const rank = (row) => (Number.isFinite(Number(row.rankScore)) ? Number(row.rankScore) : Number(row.score) || 0);
   // Locked bench stays on the bench — kickoff already passed, they cannot enter a slot.
   const pool = (players || [])
-    .filter((row) => !used.has(row.id) && !row.ir && !row.out && !row.taxi && !row.gameLocked && (allowBye || !row.bye))
-    .sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+    .filter((row) => !used.has(row.id) && !row.ir && !row.out && !row.taxi && !row.gameLocked && (allowBye || !row.bye));
   const open = allowBye
     ? pool.filter((row) => !row.bye).concat(pool.filter((row) => row.bye))
     : pool;
@@ -447,7 +445,9 @@ function fillLineup(players, slots, opts = {}) {
       start[i] = { slot, empty: true };
       return;
     }
-    const pick = open.find((row) => !used.has(row.id) && slotEligible(slot, row.fantasy));
+    const eligible = open.filter((row) => !used.has(row.id) && slotEligible(slot, row.fantasy));
+    const active = eligible.filter((row) => !row.bye);
+    const pick = pickSameScale(active.length ? active : eligible);
     if (!pick) {
       start[i] = { slot, empty: true };
       return;
@@ -817,12 +817,14 @@ function buildLineup(pack, ctx) {
     }
     const vegasReady = (stats || []).some((stat) => stat && stat.have && stat.from !== "sleeper");
     // Thin Vegas (no props) was ranking studs like Moore near 0 and sitting them. Use Sleeper then.
+    // rankFrom marks that fill so a Sleeper number is not later subtracted from a Vegas number.
     let rankScore = score;
+    let rankFrom = "vegas";
     if (status.bye || status.ir) rankScore = 0;
-    else if (livePts != null) rankScore = livePts;
-    else if (!vegasReady && sleeperScore != null) rankScore = sleeperScore;
-    else if (vegasReady && sleeperScore != null && score < sleeperScore * 0.35 && sleeperScore >= 6) rankScore = sleeperScore;
-    else if (returnPts && sleeperScore != null && sleeperScore > score) rankScore = sleeperScore;
+    else if (livePts != null) { rankScore = livePts; rankFrom = "live"; }
+    else if (!vegasReady && sleeperScore != null) { rankScore = sleeperScore; rankFrom = "sleeper"; }
+    else if (vegasReady && sleeperScore != null && score < sleeperScore * 0.35 && sleeperScore >= 6) { rankScore = sleeperScore; rankFrom = "sleeper"; }
+    else if (returnPts && sleeperScore != null && sleeperScore > score) { rankScore = sleeperScore; rankFrom = "sleeper"; }
     return {
       ...row,
       ...marked,
@@ -830,6 +832,7 @@ function buildLineup(pack, ctx) {
       stats,
       score,
       rankScore,
+      rankFrom,
       sleeperPts: sleeperScore,
       livePts,
       ownPct: owned.ownPct,
