@@ -115,7 +115,13 @@ function manageWhenOk(row) {
   if (manageWhen === "live") return manageIsLive(row);
   const now = manageEtParts();
   const days = (row.legs || []).map((leg) => manageEtParts(manageLegKick(leg))).filter(Boolean).map((part) => part.key);
-  if (!now || !days.length) return false;
+  if (!now) return false;
+  // A saved bet with no kickoff yet stays on today only when it was saved today.
+  if (!days.length) {
+    if (manageWhen !== "today") return false;
+    const saved = manageEtParts(row && row.at);
+    return !!(saved && saved.key === now.key);
+  }
   if (manageWhen === "today") return !manageIsLive(row) && (row.legs || []).some(manageStillAhead);
   const left = { Sun: 0, Mon: 6, Tue: 5, Wed: 4, Thu: 3, Fri: 2, Sat: 1 }[now.weekday] || 0;
   const end = manageEtParts(Date.parse(`${now.key}T16:00:00Z`) + left * 86400000);
@@ -126,7 +132,8 @@ function manageLand(list) {
   if (manageWhenHeld || manageWhen === "slate") return;
   if (typeof manageFilter === "string" && manageFilter !== "all") return;
   const rows = list || [];
-  for (const span of ["today", "live", "week", "all"]) {
+  // Finished bets stay under Any day. They do not take over the list.
+  for (const span of ["today", "live", "week"]) {
     manageWhen = span;
     if (rows.some((row) => manageShown(row))) {
       if (span !== "today") {
@@ -154,15 +161,19 @@ function manageReveal(row) {
   const sig = row.legs.map((leg) => `${leg.label}|${leg.market || ""}|${leg.match || ""}|${leg.kickoff || ""}`).join("~");
   if (!sig || sig === manageRevealSig) return;
   manageRevealSig = sig;
-  const ticket = { legs: row.legs, locked: !!row.locked, slate: !!row.slate };
+  const ticket = { legs: row.legs, locked: !!row.locked, slate: !!row.slate, at: row.at };
   if (typeof manageShown === "function" && manageShown(ticket)) return;
   if (typeof manageFilter !== "undefined" && manageFilter === "locked" && !ticket.locked) manageFilter = "all";
   if (typeof manageFilter !== "undefined" && manageFilter === "open" && ticket.locked) manageFilter = "all";
   if (manageWhenOk(ticket)) return;
-  for (const span of ["today", "live", "week", "all"]) {
+  const was = manageWhen;
+  const held = manageWhenHeld;
+  for (const span of ["today", "live", "week"]) {
     manageWhen = span;
-    if (manageWhenOk(ticket)) { manageWhenHeld = true; break; }
+    if (manageWhenOk(ticket)) { manageWhenHeld = true; return; }
   }
+  manageWhen = held && was !== "all" ? was : "today";
+  manageWhenHeld = held && was !== "all";
 }
 
 function manageFilterSay(list, shown) {

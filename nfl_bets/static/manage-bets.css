@@ -478,6 +478,7 @@
   .manage-board .find-chose i.spot,
   .manage-board .find-chose i.game,
   .manage-board .find-chose i.prop { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: normal; }
+  .manage-board .find-chose i.who { overflow: visible; }
   .manage-board, .manage-board .manage-list, .manage-board .manage-card { max-width: 100%; min-width: 0; }
   .manage-board .find-chose i.find-rec-pill { flex: 0 1 auto; max-width: 100%; height: auto; white-space: normal; }
   .manage-board .manage-legs:has(.manage-bet-price) .find-chose,

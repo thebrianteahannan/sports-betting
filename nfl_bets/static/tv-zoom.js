@@ -219,6 +219,7 @@ function hangAct(kind) {
     return;
   }
   if (kind === "games") { hangGames(); return; }
+  if (typeof liveHide === "function") liveHide();
   if (kind === "chat") { if (typeof chatToggle === "function") chatToggle(true); return; }
   window.asking = true;
   if (document.body.classList.contains("tv-zoom-on")) tvZoomShut();

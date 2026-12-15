@@ -451,26 +451,41 @@ function managePriceCall(leg) {
   return line;
 }
 
+function manageLegPerson(who) {
+  const name = String(who || "").trim();
+  const fold = (text) => String(text || "").toLowerCase();
+  const hit = name && typeof saveList === "function"
+    ? saveList().flatMap((row) => row.picks || []).find((person) => person && fold(person.name) === fold(name))
+    : null;
+  return { name, kind: "player", team: (hit && hit.team) || "", pos: (hit && hit.pos) || "", key: (hit && hit.key) || "" };
+}
+
 function manageLegTeam(leg, who) {
   const sides = String((leg && leg.match) || "").split(/\s+@\s+/).map((side) => side.trim()).filter(Boolean);
+  const person = manageLegPerson(who);
+  const pick = managePickOf(leg);
+  if (pick && pick.team && !person.team) person.team = pick.team;
+  const game = { match: (leg && leg.match) || "", kickoff: (leg && leg.kickoff) || "", sport: (leg && leg.sport) || "" };
+  if (typeof quickAddResolveSide === "function") {
+    const people = ((document.querySelector(".find-board") || {}).people) || [];
+    const side = quickAddResolveSide(person, game, game.sport, people);
+    if (side) return side;
+  }
   const known = (name) => {
     const want = String(name || "").trim();
     if (!want) return "";
-    const side = sides.find((item) => item.toLowerCase() === want.toLowerCase() || item.toLowerCase().endsWith(` ${want.toLowerCase()}`));
+    const side = sides.find((item) => item.toLowerCase() === want.toLowerCase() || item.toLowerCase().endsWith(` ${want.toLowerCase()}`) || (typeof quickAddClubMatch === "function" && quickAddClubMatch(item, want)));
     if (side) return side;
     return typeof homeLogoSrc === "function" && homeLogoSrc(want) ? want : "";
   };
-  const pick = managePickOf(leg);
   const fromPick = pick && known(pick.team);
   if (fromPick) return fromPick;
   if (who && typeof plainName === "function" && typeof clubOf !== "undefined") {
     const side = clubOf.get(plainName(who).replace(/ (jr|sr|ii|iii|iv|v)$/i, ""));
-    if (side) return side;
+    if (side) return known(side) || side;
   }
-  if (who && typeof saveList === "function") {
-    const fold = (text) => String(text || "").toLowerCase();
-    const hit = saveList().flatMap((row) => row.picks || []).find((person) => person && fold(person.name) === fold(who) && person.team);
-    const side = hit && known(hit.team);
+  if (person.team) {
+    const side = known(person.team);
     if (side) return side;
   }
   return known(who);
@@ -485,8 +500,16 @@ function manageMatchLogos(match) {
 function manageLegLogo(leg, who) {
   if (typeof homeLogosLoad === "function") homeLogosLoad();
   const team = manageLegTeam(leg, who);
-  if (team && typeof quickAddLogoImg === "function") return quickAddLogoImg(team);
-  return "";
+  if (!team) return "";
+  if (typeof quickAddLogoImg === "function") {
+    const img = quickAddLogoImg(team);
+    if (img) return img;
+  }
+  if (typeof homeLogoSrc !== "function") return "";
+  const logo = homeLogoSrc(team);
+  if (!logo) return "";
+  const dark = String(logo).replace("/500/", "/500-dark/");
+  return `<img class="desk-team-logo" src="${esc(dark)}" alt="" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>`;
 }
 
 function manageLegLine(leg, legs, own, stake) {
