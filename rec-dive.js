@@ -176,6 +176,7 @@ async function keepBest(ranked) {
   const run = (async () => {
     const outRows = await outs();
     const reads = await mapPool(best, 4, async (pick) => {
+      if (/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) return { keep: true, read: "" };
       const items = await notes(who(pick), pick.match).catch(() => []);
       return judge(pick, items, outRows);
     });

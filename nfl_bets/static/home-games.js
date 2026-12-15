@@ -327,7 +327,27 @@ function homeRecStartSay(text, sport) {
   return raw.replace(/\bTip is\b/gi, `${word} is`);
 }
 
+function homeSidePick(pick) {
+  return /^(spread|moneyline|total)$/i.test(String((pick && pick.market) || ""));
+}
+
+function homeSideRecord(pick) {
+  const hits = Number(pick && pick.hits), n = Number(pick && pick.n);
+  if (!Number.isFinite(hits) || !Number.isFinite(n) || n <= 0) return "";
+  const market = String(pick.market || "");
+  const over = /^over\b/i.test(`${pick.text || ""} ${pick.label || ""}`);
+  if (/^total$/i.test(market)) return `${over ? "Went over" : "Went under"} in ${hits} of the last ${n}.`;
+  if (/^moneyline$/i.test(market)) return `Won ${hits} of the last ${n}.`;
+  return `Covered ${hits} of the last ${n}.`;
+}
+
 function homeRecTitle(pick) {
+  if (homeSidePick(pick)) {
+    if (/^total$/i.test(pick.market || "")) return String(pick.text || pick.label || "").trim();
+    const name = String(pick.team || pick.who || "").trim();
+    const prop = String(pick.text || "").trim();
+    return `${name} ${prop}`.replace(/\s+/g, " ").trim() || String(pick.label || "").trim();
+  }
   const label = String(pick.label || "").trim();
   const who = String(pick.who || "").trim();
   const prop = String(pick.text || "").trim();
@@ -408,11 +428,12 @@ function homeRecRow(pick, index, opts) {
         : "";
   const tags = [ticketTag, edgeTag, typeof scriptKindTag === "function" ? scriptKindTag(pick) : "", typeof scriptRoleTag === "function" ? scriptRoleTag(pick) : "", typeof scriptCushionTag === "function" ? scriptCushionTag(pick) : ""].filter(Boolean).join("");
   const stack = typeof tagStackSay === "function" ? tagStackSay(pick) : null;
-  const stackHtml = stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "";
+  const stackHtml = homeSidePick(pick) ? "" : (stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "");
   const style = typeof edgeStyleSay === "function" ? edgeStyleSay(pick) : null;
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
-  const read = homeRecStartSay(pick.read, pick.sport);
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, `Hit in ${pick.hits} of his last ${pick.n}.`].filter(Boolean).join(" "))}</span>`;
+  const read = homeSidePick(pick) ? "" : homeRecStartSay(pick.read, pick.sport);
+  const heard = homeSidePick(pick) ? homeSideRecord(pick) : `Hit in ${pick.hits} of his last ${pick.n}.`;
+  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, heard].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const news = event.target.closest(".k-news");
@@ -606,16 +627,16 @@ function homeRecRows(games, box) {
   const league = homeLeagueOn(games), span = homeRecs.span || "today";
   // Keep the full featured set in the DOM so the dial can hide/show with CSS (like Live Less↔More).
   const featured = typeof corrHomeFeatured === "function" ? corrHomeFeatured(homeRecs.picks) : homeRecs.picks.slice();
-  [homeRecs.bronze, homeRecs.silver, homeRecs.golden].filter(Boolean).forEach((ticket) => {
+  [homeRecs.bronze, homeRecs.silver, homeRecs.golden].filter((ticket) => ticket && !homeSidePick(ticket)).forEach((ticket) => {
     if (!featured.some((pick) => pick && pick.label === ticket.label && pick.match === ticket.match)) featured.unshift(ticket);
   });
   const pool = featured
     .map((pick, index) => [pick, index])
-    .filter(([pick]) => !league || homePickSport(pick) === league);
+    .filter(([pick]) => pick && !homeSidePick(pick) && (!league || homePickSport(pick) === league));
   const rows = pool.slice(0, 5);
   const head = span === "today" ? [] : [Object.assign(document.createElement("p"), { className: "desk-games-note desk-games-label", textContent: span === "tomorrow" ? "Tomorrow" : "Coming up" })];
   const guestMore = document.body.classList.contains("needs-member") && homeRecs.more > 0 ? [homeMoreNote()] : [];
-  const memberMore = !document.body.classList.contains("needs-member") && homeRecs.picks.filter((pick) => !league || homePickSport(pick) === league).length > 5
+  const memberMore = !document.body.classList.contains("needs-member") && homeRecs.picks.filter((pick) => pick && !homeSidePick(pick) && (!league || homePickSport(pick) === league)).length > 5
     ? [Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: "Parlay's cut is up top. Open Build a bet for the rest of the board." })]
     : [];
   const empty = typeof recDialEmptyNote === "function" ? [recDialEmptyNote()] : [];

@@ -129,17 +129,18 @@ window.paintCard = paintCard;
 const REC_MORE_SAY = ["Just the bet", "Why the price is off", "How he gets the ball"];
 
 function recMoreSlider(board, pick) {
+  const side = typeof homeSidePick === "function" && homeSidePick(pick);
   const wrap = document.createElement("label");
   wrap.className = "desk-rec-slide";
   const input = document.createElement("input");
   input.type = "range";
   input.min = "0";
-  input.max = "2";
+  input.max = side ? "1" : "2";
   input.value = "0";
   input.className = "desk-rec-range";
   input.setAttribute("aria-label", "More on this bet");
   input.setAttribute("aria-valuemin", "0");
-  input.setAttribute("aria-valuemax", "2");
+  input.setAttribute("aria-valuemax", side ? "1" : "2");
   input.setAttribute("aria-valuenow", "0");
   input.setAttribute("aria-valuetext", REC_MORE_SAY[0]);
   wrap.append(input);
@@ -155,7 +156,8 @@ function recMoreSlider(board, pick) {
 function recMoreStep(board, pick, card) {
   const input = card.querySelector(".desk-rec-range");
   const now = input ? Number(input.value) || 0 : 0;
-  recMoreSet(board, pick, card, (now + 1) % 3);
+  const max = input ? Number(input.max) || 2 : 2;
+  recMoreSet(board, pick, card, (now + 1) % (max + 1));
 }
 
 function recMoreSet(board, pick, card, level) {
@@ -181,7 +183,7 @@ function recMoreSet(board, pick, card, level) {
     card.append(more);
   }
   more.dataset.level = String(n);
-  if (n >= 2 && !more.dataset.card) {
+  if (n >= 2 && !more.dataset.card && !(typeof homeSidePick === "function" && homeSidePick(pick))) {
     more.dataset.card = "1";
     const hit = typeof startHit === "function" ? startHit(board, pick) : null;
     const mark = more.querySelector(".desk-rec-mark");

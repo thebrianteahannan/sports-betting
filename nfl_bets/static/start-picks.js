@@ -73,7 +73,15 @@ function startClose() {
 
 function startHit(board, pick) {
   const index = typeof legBoostFind === "function" ? legBoostFind(board.people) : new Map();
-  return index.get(`${pick.label}|${pick.market}|${pick.match}`) || [...index.values()].find((row) => row.bet.label === pick.label && row.bet.match === pick.match);
+  const hit = index.get(`${pick.label}|${pick.market}|${pick.match}`) || [...index.values()].find((row) => row.bet.label === pick.label && row.bet.match === pick.match);
+  if (hit || typeof homeSidePick !== "function" || !homeSidePick(pick)) return hit || null;
+  let found = null;
+  (board.people || []).some((person) => person && person.kind === "team" && (person.bets || []).some((bet) => {
+    if (bet.label !== pick.label || String(bet.market || "") !== String(pick.market || "") || bet.match !== pick.match) return false;
+    found = { person, bet };
+    return true;
+  }));
+  return found;
 }
 
 function startSeek(board, pick) {
@@ -193,7 +201,7 @@ function startBetAsk(board, pick, card) {
 
 function startBet(board, pick) {
   const hit = startHit(board, pick);
-  if (hit) { startUndo = { board, key: parlayKey(hit.bet), ids: new Set(saveList().map((row) => row.id)) }; return legSwapAdd(hit.person, hit.bet); }
+  if (hit) { startUndo = { board, key: parlayKey(hit.bet), ids: new Set(saveList().map((row) => row.id)) }; return legSwapAdd(hit.person && hit.person.kind === "player" ? hit.person : null, hit.bet); }
   window.location.href = `/?${new URLSearchParams({ game: pick.match, label: pick.label, market: pick.market || "" })}`;
 }
 
@@ -498,6 +506,7 @@ function startOnRecPage() {
 }
 
 function startRecUp(pick) {
+  if (typeof homeSidePick === "function" && homeSidePick(pick)) return true;
   if (typeof tagStackSay !== "function") return true;
   const say = tagStackSay(pick);
   return !(say && say.cash < -0.004);
@@ -515,6 +524,8 @@ function startRecPool(games, opts) {
   let held = 0;
   const push = (pick) => {
     if (!pick) return;
+    const sidePick = typeof homeSidePick === "function" && homeSidePick(pick);
+    if (opts && opts.side ? !sidePick : sidePick) return;
     const key = `${pick.label}|${pick.market}|${pick.match}|${pick.odds}`;
     if (seen.has(key)) return;
     const plain = opts && opts.plain;
@@ -539,7 +550,7 @@ function startRecPool(games, opts) {
 function startRecCard(board, pick, index) {
   const card = homeRecRow(pick, index, { stay: true });
   card.startPick = pick;
-  card.title = "Show the player";
+  card.title = typeof homeSidePick === "function" && homeSidePick(pick) ? "Show the game" : "Show the player";
   const actions = document.createElement("span");
   actions.className = "desk-rec-go";
   actions.append(
@@ -684,9 +695,9 @@ function cashRecHost(cards) {
   return host;
 }
 
-function startRecFeed(board, box, root) {
+function startRecFeed(board, box, root, side) {
   const games = leftGames();
-  const pool = startRecPool(games);
+  const pool = startRecPool(games, side ? { side: true } : null);
   const when = typeof startWhenSay === "function" ? startWhenSay() : (startSpan === "week" ? "this week" : "tonight");
   const cash = cashRecCards(board);
   const recs = [];
@@ -995,12 +1006,13 @@ function startRecs(board, box, root) {
   const history = !!(board && board.dataset && board.dataset.page === "history");
   const tab = history ? startHistTab : startTab;
   const homeGames = !!(box && box.id === "desk-games" && typeof homeGamesTab !== "undefined" && homeGamesTab === "games");
-  if (tab !== "rec" && !homeGames) {
+  const side = tab === "sides" && !(box && box.id === "desk-games");
+  if (tab !== "rec" && !side && !homeGames) {
     const pool = startRecPool(typeof leftGames === "function" ? leftGames() : []);
     return { recs: [], games: [], picks: pool.picks || [], all: pool.picks || [] };
   }
   const left = leftGames().filter((game) => startGameOk(game.match)), when = typeof startWhenSay === "function" ? startWhenSay() : "today";
-  const feed = tab === "rec" ? startRecFeed(board, box, root) : { recs: [], picks: [], all: [] };
+  const feed = tab === "rec" || side ? startRecFeed(board, box, root, side) : { recs: [], picks: [], all: [] };
   const games = homeGameRows(left, box).filter((node) => !startFavOnly || !node.startGame || startFavGame(node.startGame.match)).map((node) => {
     if (!node.classList.contains("desk-game") || node.classList.contains("desk-game-live")) return node;
     const copy = node.cloneNode(true), game = node.startGame;
@@ -1008,7 +1020,7 @@ function startRecs(board, box, root) {
     return copy;
   });
   if (startFavOnly && !games.some((node) => node.startGame)) games.push(Object.assign(document.createElement("p"), { className: "desk-games-note", textContent: `None of your teams play ${when}. Uncheck Only my teams for the rest.` }));
-  if (tab !== "rec") {
+  if (tab !== "rec" && !side) {
     const pool = startRecPool(typeof leftGames === "function" ? leftGames() : []);
     return { recs: [], games, picks: pool.picks || [], all: pool.picks || [] };
   }
@@ -1500,15 +1512,20 @@ function startPaint(again) {
   if (board.dataset.page === "rec" && tabNow === "parlays" && typeof recDialSeat === "function" && typeof recParlayBuild === "function" && typeof recParlayDialCounts === "function") {
     const rows = (recParlayBuild(board).rows || []).filter((row) => typeof recParlayFit !== "function" || recParlayFit(row));
     recDialSeat(recParlayDialCounts(rows));
-  } else if (board.dataset.page === "rec" && tabNow === "rec" && typeof recDialArrive === "function") {
+  } else if (board.dataset.page === "rec" && (tabNow === "rec" || tabNow === "sides") && typeof recDialArrive === "function") {
     const counts = typeof recDialCountOf === "function" ? recDialCountOf(all) : null;
     if (counts) recDialArrive(counts);
   }
   const goldenN = startMetals ? ["golden", "silver", "bronze", "parlayGolden", "parlaySilver", "parlayBronze"].reduce((sum, key) => sum + (((startMetals[key] || {}).history || []).length), 0) : (startGolden && Array.isArray(startGolden.history) ? startGolden.history.length : null);
+  const recCount = (list) => typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function" ? list.filter((pick) => recStyleBand(pick) >= recHitFloor).length : (typeof recDialCountOf === "function" ? recDialCountOf(list).all : list.length);
+  const slate = typeof leftGames === "function" ? leftGames() : [];
+  const playerList = history || tabNow !== "sides" ? picks : (startRecPool(slate).picks || []);
+  const sideList = history ? [] : (tabNow === "sides" ? picks : (startRecPool(slate, { side: true }).picks || []));
   const tabList = history
     ? [["stats", "Hit Rates", null], ["golden", "Golden", goldenN], ["close", "The close", null]]
     : [
-      ["rec", "Players", typeof recHitFloor === "number" && recHitFloor > 0 && typeof recStyleBand === "function" ? picks.filter((pick) => recStyleBand(pick) >= recHitFloor).length : (typeof recDialCountOf === "function" ? recDialCountOf(picks).all : picks.length)],
+      ["rec", "Players", recCount(playerList)],
+      ["sides", "Games", recCount(sideList)],
       ["parlays", "Parlays", tabNow === "parlays" && typeof recParlayCount === "function" ? recParlayCount(board) : null],
     ];
   tabList.forEach(([id, label, count]) => {
@@ -1572,9 +1589,9 @@ function startPaint(again) {
   if (!history && tabNow !== "td" && tabNow !== "moves" && tabNow !== "record" && tabNow !== "news") {
     row.append(startFilterSay(gamesNow, box), startFilterPack(box, leagues, gameBar, board, picks, tabNow));
   }
-  const lineNote = !history && (tabNow === "rec" || tabNow === "parlays") ? startLineNote() : null;
-  const dial = picks.length && (tabNow === "rec" || tabNow === "parlays") && typeof recDialBar === "function" ? recDialBar(startDialCommit) : null;
-  const body = tabNow === "rec"
+  const lineNote = !history && (tabNow === "rec" || tabNow === "sides" || tabNow === "parlays") ? startLineNote() : null;
+  const dial = picks.length && (tabNow === "rec" || tabNow === "sides" || tabNow === "parlays") && typeof recDialBar === "function" ? recDialBar(startDialCommit) : null;
+  const body = tabNow === "rec" || tabNow === "sides"
     ? [...(lineNote ? [lineNote] : []), ...(dial ? [dial] : []), ...recs]
         : tabNow === "parlays"
       ? [...(lineNote ? [lineNote] : []), ...(dial ? [dial] : []), ...(typeof recParlayBody === "function" ? recParlayBody(board) : [])]
@@ -1610,7 +1627,7 @@ function startPaint(again) {
     placeTab();
     requestAnimationFrame(placeTab);
   }
-  if (tabNow === "rec" && typeof recDialCountPaint === "function") {
+  if ((tabNow === "rec" || tabNow === "sides") && typeof recDialCountPaint === "function") {
     const counts = typeof recDialCountOf === "function" ? recDialCountOf(all) : { golden: 0, all: all.length };
     recDialCountPaint(counts);
   }
@@ -1619,7 +1636,7 @@ function startPaint(again) {
     recDialCountPaint(recParlayDialCounts(rows));
   }
   if (typeof recDialApply === "function") recDialApply(typeof recDial === "number" ? recDial : 2, { quiet: true });
-  if (tabNow === "rec" && typeof priceMoveMark === "function") priceMoveMark();
+  if ((tabNow === "rec" || tabNow === "sides") && typeof priceMoveMark === "function") priceMoveMark();
   const waiting = (typeof startNeedsWeek === "function" && startNeedsWeek() && startWeekLoading) || !homeRecs || homeRecs.loading;
   const shown = tabNow === "moves" || tabNow === "record" || tabNow === "news" || box.querySelector("button.desk-rec, .rec-parlay-card, .rec-strategy, .find-start-td-page");
   if (!history && !Array.isArray(window.beatNews) && typeof newsLoad === "function") newsLoad().then(() => { if (box.isConnected && startTab !== "news") startPaint((again || 0) + 1); });

@@ -326,6 +326,7 @@ function recParlayMatePool(sport) {
     const hits = Number(pick.hits), n = Number(pick.n), book = recParlayChance(pick.odds);
     const kick = Date.parse(pick.kickoff || "");
     const pickSport = typeof homePickSport === "function" ? homePickSport(pick) : (pick.sport || "");
+    if (typeof homeSidePick === "function" && homeSidePick(pick)) return null;
     if (!(n >= 5) || !Number.isFinite(hits) || book == null || (Number.isFinite(kick) && kick <= now)) return null;
     if (sport && pickSport && pickSport !== sport) return null;
     const pull = typeof edgePull === "function" ? edgePull(hits, n) : null;

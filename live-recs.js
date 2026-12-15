@@ -98,11 +98,11 @@ function prune() {
 }
 
 function recRecord(match, kickoff, story) {
-  const kick = Date.parse(kickoff || ""), bets = story && story.bets;
-  if (!bets || !Number.isFinite(kick) || Date.now() >= kick) return;
+  const kick = Date.parse(kickoff || ""), bets = story && story.bets, lines = (story && story.lines) || [];
+  if ((!bets && !lines.length) || !Number.isFinite(kick) || Date.now() >= kick) return;
   const seen = new Set();
   const prior = new Map((((recs[`${match}|${kickoff}`] || {}).picks) || []).map((pick) => [`${pick.label}|${pick.market}`, pick]));
-  const picks = [bets, bets.stars].filter(Boolean).flatMap((set) => set.picks || []).filter((pick) => {
+  const picks = [bets, bets && bets.stars].filter(Boolean).flatMap((set) => set.picks || []).concat(lines).filter((pick) => {
     const id = `${pick.label}|${pick.market}`;
     if (!pick.label || seen.has(id)) return false;
     seen.add(id); return true;
@@ -111,7 +111,7 @@ function recRecord(match, kickoff, story) {
     return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
   });
   if (!picks.length) return;
-  stampFair(bets, picks);
+  if (bets) stampFair(bets, picks);
   recs[`${match}|${kickoff}`] = { match, kickoff, at: Date.now(), picks, story };
   save(`${match}|${kickoff}`);
   prune();
@@ -130,9 +130,10 @@ function fairFields(pick) {
   return { postedOdds: pick.postedOdds != null ? pick.postedOdds : null, fair: pick.fair != null ? pick.fair : null, fairBooks: pick.fairBooks != null ? pick.fairBooks : null, fairEx: !!pick.fairEx, closeOdds: pick.closeOdds != null ? pick.closeOdds : null, closeFair: pick.closeFair != null ? pick.closeFair : null };
 }
 
-function recOpen(book) {
+function recOpen(book, kind) {
+  const want = kind || "player";
   const games = book && book.pack === 1 && Array.isArray(book.games) ? book.games : null;
-  return ((book && book.people) || []).filter((person) => person && person.kind === "player").map((person) => ({
+  return ((book && book.people) || []).filter((person) => person && person.kind === want).map((person) => ({
     ...person,
     bets: (person.bets || []).map((bet) => {
       if (!games || !Array.isArray(bet)) return bet;
@@ -140,6 +141,29 @@ function recOpen(book) {
       return { label: bet[0], odds: bet[1], match: game[0], sport: game[1], kickoff: game[2], market: bet[3] || "" };
     }),
   }));
+}
+
+function recTake(book, kind, people) {
+  recOpen(book, kind).forEach((person) => {
+    const have = people.get(person.key);
+    if (!have) { people.set(person.key, { ...person, bets: (person.bets || []).slice() }); return; }
+    const seen = new Set(have.bets.map((bet) => `${bet.label}|${bet.odds}|${bet.match}`));
+    (person.bets || []).forEach((bet) => {
+      const id = `${bet.label}|${bet.odds}|${bet.match}`;
+      if (!seen.has(id)) { seen.add(id); have.bets.push(bet); }
+    });
+  });
+}
+
+function recGameLines(teams, game) {
+  const rows = [];
+  (teams || []).forEach((person) => {
+    (person.bets || []).forEach((bet) => {
+      if (bet.match !== game.match || (bet.kickoff && bet.kickoff !== game.kickoff) || !/^(spread|moneyline|total)$/i.test(bet.market || "")) return;
+      rows.push({ label: bet.label, market: bet.market, odds: bet.odds });
+    });
+  });
+  return [...new Map(rows.map((row) => [`${row.label}|${row.market}`, row])).values()];
 }
 
 async function recWarm(board) {
@@ -152,32 +176,36 @@ async function recWarm(board) {
     const near = (game) => Date.parse(game.kickoff) - now < 12 * 3600000;
     const games = ((board && board.games) || []).filter((game) => /^(NBA|NFL|NHL)$/.test(game.sport) && Date.parse(game.kickoff) > now && Date.parse(game.kickoff) - now < 14 * 24 * 3600000);
     const bare = (kept) => kept && (kept.picks || []).some((pick) => pick.who && !pick.team);
-    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || bare(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    const unlined = (kept) => kept && !kept.lined;
+    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || bare(kept) || unlined(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
     if (!todo.length) return;
     const choose = require("./choose-api").chooseBet;
     const [today, week] = await Promise.all([
       choose({ list: "lookup", when: "today" }, board),
       choose({ list: "lookup", when: "week" }, board),
     ]);
-    const people = new Map();
-    [today, week].forEach((book) => {
-      recOpen(book).forEach((person) => {
-        const have = people.get(person.key);
-        if (!have) { people.set(person.key, { ...person, bets: (person.bets || []).slice() }); return; }
-        const seen = new Set(have.bets.map((bet) => `${bet.label}|${bet.odds}|${bet.match}`));
-        (person.bets || []).forEach((bet) => {
-          const id = `${bet.label}|${bet.odds}|${bet.match}`;
-          if (!seen.has(id)) { seen.add(id); have.bets.push(bet); }
-        });
-      });
-    });
-    const players = [...people.values()];
+    const people = new Map(), clubs = new Map();
+    [today, week].forEach((book) => { recTake(book, "player", people); recTake(book, "team", clubs); });
+    const players = [...people.values()], teams = [...clubs.values()];
     const empty = [], missed = [];
     for (const game of todo) {
       const props = players.flatMap((person) => (person.bets || []).filter((bet) => bet.match === game.match && /\d/.test(`${bet.market} ${bet.label}`) && !SKIP.test(`${bet.market} ${bet.label}`)).map((bet) => ({ label: bet.label, market: bet.market, odds: bet.odds, who: person.name })));
-      if (!props.length) { empty.push(game.match); continue; }
-      try { await require("./game-story").gameStory({ match: game.match, kickoff: game.kickoff, props }, board); } catch (error) { console.error("live recs warm failed:", game.match, error); }
-      if (!recs[`${game.match}|${game.kickoff}`]) missed.push(game.match);
+      const lines = recGameLines(teams, game);
+      if (!props.length && !lines.length) {
+        empty.push(game.match);
+        const key = `${game.match}|${game.kickoff}`;
+        const kept = recs[key];
+        if (kept && !kept.lined) { kept.lined = true; save(key); }
+        continue;
+      }
+      const key = `${game.match}|${game.kickoff}`;
+      try {
+        await require("./game-story").gameStory({ match: game.match, kickoff: game.kickoff, props, lines }, board);
+        const kept = recs[key];
+        if (kept) { if (!kept.lined) { kept.lined = true; save(key); } }
+        else { recs[key] = { match: game.match, kickoff: game.kickoff, at: Date.now(), picks: [], lined: true }; save(key); }
+      } catch (error) { console.error("live recs warm failed:", game.match, error); }
+      if (!recs[key] || !(recs[key].picks || []).length) missed.push(game.match);
     }
     console.log(`[live] recs warm: ${todo.length} games, ${empty.length} with no props, ${missed.length} with no list`);
     if (empty.length) console.log("[live] no props:", empty.join("; "));
@@ -220,9 +248,16 @@ async function recRanked(days, keepStarted) {
     return kick > now && day(kick) === day(now);
   });
   const picks = tonight.flatMap((row) => {
-    const story = (((row.story || {}).bets || {}).picks) || [];
-    const src = story.length ? story : (row.picks || []);
-    return src.map((pick) => ({ ...pick, match: row.match, kickoff: row.kickoff }));
+    const storyPicks = (((row.story || {}).bets || {}).picks) || [];
+    const lines = ((row.story || {}).lines) || [];
+    const src = storyPicks.length || lines.length ? storyPicks.concat(lines) : (row.picks || []);
+    const seen = new Set();
+    return src.filter((pick) => {
+      const id = `${pick && pick.label}|${pick && pick.market}`;
+      if (!pick || !pick.label || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }).map((pick) => ({ ...pick, match: row.match, kickoff: row.kickoff }));
   });
   const cleared = (pick) => {
     if (pick.tier !== "good" || !/^(?:his record is only \d+ games|that game ran hot|those \d+ games ran hot)$/.test(pick.drop || "")) return pick;
@@ -339,7 +374,7 @@ async function recSample() {
   }
   const marked = await markGolden(dedupePicks((await recRanked(null, true)).ranked.concat(ranked)));
   const sports = await sportMap().catch(() => new Map());
-  const flagged = flagMetals(ranked, marked);
+  const flagged = flagMetals(ranked, marked).filter((pick) => !/^(spread|moneyline|total)$/i.test(String(pick && pick.market || "")));
   const band = flagged.filter((pick) => inGoldenBand(pick.odds));
   const pool = band.length ? band : flagged;
   let picks = oneEach(pool, sports);
