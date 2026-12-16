@@ -293,11 +293,40 @@ function gameNews(match, game) {
   });
 }
 
+function newsBlob(item) {
+  return [item && item.player, item && item.team, item && item.nick, item && item.title, item && item.match, item && item.sport, item && item.source, item && item.line, newsLine(item), ...(item && item.read || [])].filter(Boolean).join(" ").toLowerCase();
+}
+
 function newsPage() {
   const box = document.createElement("section");
   box.className = "news-tab";
   const leagues = document.createElement("span");
   leagues.className = "desk-games-leagues";
+  const seek = document.createElement("label");
+  seek.className = "news-seek";
+  const icon = document.createElement("button");
+  icon.type = "button";
+  icon.className = "news-seek-go";
+  icon.setAttribute("aria-label", "Search the notes");
+  icon.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>`;
+  const input = document.createElement("input");
+  input.type = "search";
+  input.className = "news-seek-box";
+  input.placeholder = "Player, team, or a note";
+  input.setAttribute("aria-label", "Search the notes");
+  input.hidden = true;
+  let newsApply = () => {};
+  input.addEventListener("input", () => newsApply());
+  icon.addEventListener("click", () => {
+    if (input.hidden) { input.hidden = false; input.focus(); return; }
+    if (!input.value) { input.hidden = true; return; }
+    input.focus();
+    input.select();
+  });
+  seek.append(icon, input);
+  const tools = document.createElement("div");
+  tools.className = "news-tools";
+  tools.append(leagues, seek);
   const ticker = document.createElement("div");
   ticker.className = "news-ticker";
   ticker.setAttribute("aria-label", "Beat notes");
@@ -313,7 +342,7 @@ function newsPage() {
   const list = document.createElement("div");
   list.className = "news-list";
   ticker.hidden = true;
-  box.append(leagues, ticker, load, note, list);
+  box.append(tools, ticker, load, note, list);
   const paint = (data) => {
     if (!box.isConnected) return;
     if (load.isConnected) load.remove();
@@ -328,6 +357,7 @@ function newsPage() {
       button.type = "button";
       button.className = "news-ticker-item";
       button.dataset.sport = item.sport || "";
+      button.dataset.find = newsBlob(item);
       if (item.old) button.classList.add("news-old");
       button.textContent = newsSay(item);
       return button;
@@ -340,6 +370,7 @@ function newsPage() {
     const rowsByItem = [];
     items.forEach((item, index) => {
       const block = newsCard(item);
+      block.dataset.find = newsBlob(item);
       list.append(block);
       const line = block.querySelector(".news-row");
       rowsByItem[index] = line;
@@ -367,7 +398,12 @@ function newsPage() {
         button.classList.toggle("on", on);
         button.setAttribute("aria-pressed", String(on));
       });
-      const keep = (node) => !league || node.dataset.sport === league;
+      const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const hit = (node) => {
+        const parts = String(node.dataset.find || "").split(/[^a-z0-9]+/);
+        return words.every((word) => parts.some((part) => part === word || (word.length >= 4 && part.startsWith(word))));
+      };
+      const keep = (node) => (!league || node.dataset.sport === league) && hit(node);
       track.querySelectorAll(".news-ticker-item").forEach((node) => { node.hidden = !keep(node); });
       list.querySelectorAll(".news-item").forEach((node) => { node.hidden = !keep(node); });
       const shown = [...list.querySelectorAll(".news-item")].filter((node) => !node.hidden).length;
@@ -375,7 +411,7 @@ function newsPage() {
       ticker.hidden = !rolling;
       if (!shown) {
         note.hidden = false;
-        note.textContent = league ? `No ${league} notes.` : "No beat notes yet for today's board.";
+        note.textContent = words.length ? "Nothing matches that." : league ? `No ${league} notes.` : "No beat notes yet for today's board.";
       } else note.hidden = true;
       track.style.animationDuration = `${Math.max(28, (rolling / 2) * 7)}s`;
     };
@@ -397,8 +433,9 @@ function newsPage() {
     }
     apply(sports.includes(newsLeague) ? newsLeague : pick);
     const row = box.closest(".find-start") && box.closest(".find-start").querySelector(".find-start-row");
-    if (row && leagues.childElementCount && leagues.parentElement !== row) row.append(leagues);
-    else if (!leagues.childElementCount) leagues.remove();
+    if (row && tools.parentElement !== row) row.append(tools);
+    if (!leagues.childElementCount) leagues.remove();
+    newsApply = () => apply(newsLeague);
     const glass = document.getElementById("desk-glass-in");
     if (glass && newsScroll) glass.scrollTop = newsScroll;
   };

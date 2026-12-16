@@ -472,6 +472,12 @@ button.rec-dial-next[hidden] { display: none !important; }
 i.bet-kind.k-news { color: #e7c15a; background: transparent; border-color: #e7c15a; cursor: pointer; }
 .news-tab { display: flex; flex-direction: column; gap: 0.7rem; margin: 0.2rem 0 1rem; }
 .find-start-row > .desk-games-leagues { flex: 1 0 100%; margin: 0.45rem 0 0.15rem; }
+.find-start-row > .news-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex: 1 0 100%; margin: 0.45rem 0 0.15rem; }
+.find-start-row > .news-tools > .desk-games-leagues { flex: 1 1 auto; margin: 0; }
+.news-seek { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.news-seek-go, #desk.tv-full #desk-glass .news-seek-go { width: 2.1rem !important; height: 2.1rem; min-height: 0 !important; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3dff6e; border-radius: 8px; background: #07140f; color: #3dff6e; box-shadow: none; cursor: pointer; }
+.news-seek-box, #desk.tv-full #desk-glass .news-seek-box { width: min(16rem, 46vw); min-height: 2.1rem !important; height: 2.1rem; margin: 0; padding: 0 0.65rem; border: 1px solid #3dff6e; border-radius: 8px; background: #041018; box-shadow: none; color: #f4f7fb; font: 700 15px Outfit, system-ui, sans-serif; }
+.news-seek-box[hidden] { display: none !important; }
 #desk.tv-full #desk-glass .find-start-row > .desk-games-leagues .desk-games-league { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.3rem 0.6rem !important; font-size: 13px !important; }
 .news-ticker { overflow: hidden; border: 1px solid rgba(255, 197, 107, 0.45); border-radius: 999px; background: #07141c; }
 .news-ticker-track { display: flex; width: max-content; gap: 1.6rem; padding: 0.45rem 0.8rem; animation: news-ticker 40s linear infinite; }
