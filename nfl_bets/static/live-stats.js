@@ -53,7 +53,7 @@ function liveSay(row, have, kind) {
   return have >= bar ? `Has ${have} ${word}. Already cleared ${bar}.` : `Has ${have} ${word}. Needs ${bar - have} more.`;
 }
 
-function paintLive(list, heading, person) {
+function paintLiveStats(list, heading, person) {
   const now = Date.now();
   const bet = (person.bets || []).find((row) => { const kick = Date.parse(row.kickoff || ""); return kick <= now && kick > now - 6 * 3600000; });
   const path = bet && LIVE_PATHS[bet.sport];
@@ -98,5 +98,16 @@ function paintLive(list, heading, person) {
   const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } run(); }, 60000);
 }
 
-window.paintLiveStats = paintLive;
-window.paintLive = paintLive;
+function openTheGames(query) {
+  const frame = document.getElementById("live-frame");
+  if (!frame) { window.location.href = query ? `/live?${query}` : "/live"; return; }
+  const path = query ? `/live?${query}` : "/live";
+  const src = frame.getAttribute("src");
+  if (!src || src === "about:blank" || query) frame.src = path;
+  document.body.classList.add("live-on");
+  frame.hidden = false;
+  if (typeof pageUrl === "function") pageUrl("live");
+}
+
+window.paintLiveStats = paintLiveStats;
+window.paintLive = openTheGames;

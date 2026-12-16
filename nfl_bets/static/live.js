@@ -436,7 +436,7 @@ function liveFilterBar(bar, filters, liveN) {
   const clear = liveFiltersDirty() ? ` <button type="button" data-live-clear>Clear</button>` : "";
   const say = `<p class="live-filter-say">${liveEsc(bits.join(". "))}.${clear}</p>`;
   const liveGo = liveN && liveSpan !== "live" ? `<p class="live-now-go"><button type="button" data-week="live">${liveN} ${liveN === 1 ? "game is" : "games are"} live</button></p>` : "";
-  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details><div class="live-zoom-side"><button type="button" class="live-track" data-live-track>Track a live bet</button>${liveZoomBar()}</div></div>`;
+  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details><div class="live-zoom-side"><button type="button" class="live-track" data-live-track title="Paste a screenshot of a bet" aria-label="Paste a screenshot of a bet"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Paste a bet</span></button>${liveZoomBar()}</div></div>`;
 }
 
 function liveFiltersClear() {

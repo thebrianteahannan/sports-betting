@@ -59,6 +59,7 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
 .live-now-go button:hover { background: rgba(61, 255, 110, 0.12); }
 .live-zoom-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; }
 .live-track { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0.35rem 0.85rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.live-track svg { flex: none; }
 .live-track:hover { background: rgba(61, 255, 110, 0.12); }
 .live-track:disabled { opacity: 0.55; cursor: progress; }
 .live-track-pop { position: fixed; z-index: 40; display: grid; gap: 0.55rem; width: min(26rem, calc(100vw - 1.4rem)); padding: 0.8rem; border: 1px solid rgba(61, 255, 110, 0.7); border-radius: 12px; background: #07131a; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); color: #f4f7fb; }
