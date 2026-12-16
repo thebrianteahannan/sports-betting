@@ -449,6 +449,22 @@ body.live-recs-best .live-game[data-card-zoom="2"] .live-mine.live-rec .live-rec
 body.live-recs-best .live-game[data-card-zoom="4"] .live-mine.live-rec .live-rec-best,
 body.live-recs-best .live-game[data-card-zoom="2"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))),
 body.live-recs-best .live-game[data-card-zoom="4"] .live-mine.live-rec:not(:has(.live-mine-leg:not(.live-rec-best):not(.live-rec-more))) { display: none !important; }
+body.live-recs-on .live-rec-jump { display: none; }
+body[data-live-zoom="3"] .live-mine,
+body[data-live-zoom="4"] .live-mine { align-items: stretch; min-width: 0; box-sizing: border-box; }
+body[data-live-zoom="3"] .live-mine .live-mine-leg,
+body[data-live-zoom="4"] .live-mine .live-mine-leg,
+body.live-recs-best[data-live-zoom="3"] .live-mine.live-rec .live-mine-leg.live-rec-best,
+body.live-recs-best[data-live-zoom="4"] .live-mine.live-rec .live-mine-leg.live-rec-best {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  width: 100%; max-width: 100%; box-sizing: border-box; border-radius: 12px;
+}
+body[data-live-zoom="3"] .live-mine-leg .who,
+body[data-live-zoom="4"] .live-mine-leg .who { order: 1; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+body[data-live-zoom="3"] .live-mine-leg .prop,
+body[data-live-zoom="4"] .live-mine-leg .prop { order: 3; flex: 1 0 100%; min-width: 0; white-space: normal; }
+body[data-live-zoom="3"] .live-mine-leg .bet-kind,
+body[data-live-zoom="4"] .live-mine-leg .bet-kind { order: 4; }
 body:not(.live-recs-on) .live-today-recap { display: none; }
 .live-today-box > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; } .live-today-box > summary::-webkit-details-marker { display: none; }
 .live-today-box > summary::before { content: "▸"; color: #e7c15a; font-size: 14px; } .live-today-box[open] > summary::before { content: "▾"; }
