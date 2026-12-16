@@ -375,7 +375,7 @@ function birdGreet() {
   if (!called) return birdAskName();
   if (!window.memberBorn) return birdAskBorn();
   window.asking = false;
-  const shared = window.sharedGreet ? sharedGreet() : ""; birdSay(`Hey, ${called}. ${shared || "How are we going to find your favorite bet for today?"}`, [...(shared ? [["menu", window.sharedLabel ? sharedLabel() : "See the bets", "shared"]] : []), ["menu", "The Bets", "find"], ["menu", "The Games", "live"], ["menu", "The News", "news"]]);
+  const shared = window.sharedGreet ? sharedGreet() : ""; birdSay(`Hey, ${called}. ${shared || "How are we going to find your favorite bet for today?"}`, [...(shared ? [["menu", window.sharedLabel ? sharedLabel() : "See the bets", "shared"]] : []), ["menu", "The Bets", "find"], ["menu", "Parlay's Picks", "rec"], ["menu", "The Games", "live"]]);
 }
 
 function birdLaw() {
