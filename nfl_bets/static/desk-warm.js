@@ -45,20 +45,8 @@ function paintLive(query) {
 }
 
 function deskWarmLive() {
-  const frame = document.getElementById("live-frame");
-  if (!frame) { deskPartMark("live"); return; }
-  if (frame.dataset.ready) { deskPartMark("live"); return; }
-  const done = () => { frame.dataset.ready = "1"; deskPartMark("live"); };
-  const start = () => {
-    if (liveFrameSrc(frame)) { done(); return; }
-    frame.addEventListener("load", done, { once: true });
-    frame.src = "/live";
-    // Do not hold The Games on a long iframe wait — open once the frame is pointed.
-    setTimeout(done, 2500);
-  };
-  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 400));
-  if (document.readyState === "complete") idle(start, { timeout: 1200 });
-  else window.addEventListener("load", () => idle(start, { timeout: 1200 }), { once: true });
+  // The Games loads when the button is tapped. Do not boot that page on every visit.
+  deskPartMark("live");
 }
 
 window.addEventListener("message", (event) => {

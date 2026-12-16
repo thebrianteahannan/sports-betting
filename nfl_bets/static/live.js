@@ -48,9 +48,17 @@ function liveSavedSrc(name) {
   return near.length === 1 ? logos[near[0]] : "";
 }
 
+function liveLogoOnDark(src) {
+  const logo = String(src || "");
+  return logo.includes("/500/") ? logo.replace("/500/", "/500-dark/") : logo;
+}
+
 function liveMarkHtml(team) {
   const saved = liveSavedSrc(team && team.name) || (team && String(team.logo || "").startsWith("/marks/") ? team.logo : "");
-  return saved ? `<img src="${liveEsc(saved)}" alt=""/>` : "";
+  if (!saved) return "";
+  const dark = liveLogoOnDark(saved);
+  const fallback = dark !== saved ? ` onerror="this.onerror=null;this.src='${liveEsc(saved)}'"` : "";
+  return `<img src="${liveEsc(dark)}" alt=""${fallback}/>`;
 }
 
 function liveLogoFill(box) {
@@ -60,7 +68,7 @@ function liveLogoFill(box) {
     liveLogoMap = logos;
     sides.forEach((node) => {
       const name = node.dataset.name || (node.querySelector("b") || {}).textContent || "";
-      const logo = liveSavedSrc(name);
+      const logo = liveLogoOnDark(liveSavedSrc(name));
       if (!logo) return;
       let img = node.querySelector("img");
       if (!img) {
@@ -324,7 +332,7 @@ function liveZoomApply(next, opts) {
   const board = liveZoom === LIVE_ZOOM_MAX;
   const flipped = board !== liveBoardOn;
   liveBoardOn = board;
-  // 0 score · 1 buttons · 2 locked (medium) · 3 locked + best recommended (full) · 4 my bets only (full)
+  // 0 score · 1 buttons · 2 locked (medium). 3 and 4 keep that card: best recommended, then my bets.
   const mine = liveZoom >= 2, all = liveZoom >= 4, recs = liveZoom === 3, best = liveZoom === 3, every = false;
   document.body.classList.toggle("live-mine-off", !mine);
   document.body.classList.toggle("live-all-bets", all);

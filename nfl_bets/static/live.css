@@ -97,33 +97,50 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
 .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > .live-head > .live-card-zoom,
 .live-game[data-card-zoom]:not([data-card-zoom="0"]):not([data-card-zoom="1"]) > summary > .live-card-zoom { display: inline-flex; }
 .live-card-zoom input[type="range"] { width: min(160px, 50%); }
-/* 0 small blocks · 1 medium + buttons · 2 medium + locked bets · 3 full rows + locked + best recommended · 4 my bets only
-   Full-width rows start at 3 (recommendations / my bets). Only .live-pack goes multi-column — never #live. */
+/* 0 small blocks · 1 medium + buttons · 2 medium + locked bets.
+   3 and 4 keep that same card. 3 adds the best recommended, 4 is my bets.
+   Only .live-pack goes multi-column — never #live. */
 body[data-live-zoom="0"] .live-pack,
 body[data-live-zoom="1"] .live-pack,
-body[data-live-zoom="2"] .live-pack { display: grid; align-items: start; }
+body[data-live-zoom="2"] .live-pack,
+body[data-live-zoom="3"] .live-pack,
+body[data-live-zoom="4"] .live-pack { display: grid; align-items: start; }
 body[data-live-zoom="0"] .live-pack { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
 body[data-live-zoom="1"] .live-pack,
-body[data-live-zoom="2"] .live-pack { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+body[data-live-zoom="2"] .live-pack,
+body[data-live-zoom="3"] .live-pack,
+body[data-live-zoom="4"] .live-pack { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 body[data-live-zoom="0"] .live-pack > .live-game,
 body[data-live-zoom="1"] .live-pack > .live-game,
-body[data-live-zoom="2"] .live-pack > .live-game { margin: 0; }
+body[data-live-zoom="2"] .live-pack > .live-game,
+body[data-live-zoom="3"] .live-pack > .live-game,
+body[data-live-zoom="4"] .live-pack > .live-game { margin: 0; }
 body[data-live-zoom="0"] .live-game > summary, body[data-live-zoom="0"] .live-game > .live-head { padding: 8px 10px; gap: 4px 6px; }
 body[data-live-zoom="1"] .live-game > summary, body[data-live-zoom="1"] .live-game > .live-head,
-body[data-live-zoom="2"] .live-game > summary, body[data-live-zoom="2"] .live-game > .live-head { padding: 10px 12px; gap: 6px 8px; }
+body[data-live-zoom="2"] .live-game > summary, body[data-live-zoom="2"] .live-game > .live-head,
+body[data-live-zoom="3"] .live-game > summary, body[data-live-zoom="3"] .live-game > .live-head,
+body[data-live-zoom="4"] .live-game > summary, body[data-live-zoom="4"] .live-game > .live-head { padding: 10px 12px; gap: 6px 8px; }
 body[data-live-zoom="0"] .live-side img { width: 18px; height: 18px; }
 body[data-live-zoom="1"] .live-side img,
-body[data-live-zoom="2"] .live-side img { width: 22px; height: 22px; }
+body[data-live-zoom="2"] .live-side img,
+body[data-live-zoom="3"] .live-side img,
+body[data-live-zoom="4"] .live-side img { width: 22px; height: 22px; }
 body[data-live-zoom="0"] .live-side b { font-size: 12px; }
 body[data-live-zoom="1"] .live-side b,
-body[data-live-zoom="2"] .live-side b { font-size: 14px; }
+body[data-live-zoom="2"] .live-side b,
+body[data-live-zoom="3"] .live-side b,
+body[data-live-zoom="4"] .live-side b { font-size: 14px; }
 body[data-live-zoom="0"] .live-side i { font-size: 18px; }
 body[data-live-zoom="1"] .live-side i,
-body[data-live-zoom="2"] .live-side i { font-size: 20px; }
+body[data-live-zoom="2"] .live-side i,
+body[data-live-zoom="3"] .live-side i,
+body[data-live-zoom="4"] .live-side i { font-size: 20px; }
 body[data-live-zoom="0"] .live-clock,
 body[data-live-zoom="0"] .live-next li > i { font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
 body[data-live-zoom="1"] .live-clock,
-body[data-live-zoom="2"] .live-clock { font-size: 12px; }
+body[data-live-zoom="2"] .live-clock,
+body[data-live-zoom="3"] .live-clock,
+body[data-live-zoom="4"] .live-clock { font-size: 12px; }
 body[data-live-zoom="0"] .live-soon .live-side i:empty { display: none; }
 body[data-live-zoom="0"] .live-pack > .live-game[data-card-zoom]:not([data-card-zoom="0"]),
 body[data-live-zoom="0"] .live-pack > .live-game:has(.live-rec-show),
@@ -176,11 +193,19 @@ body[data-live-zoom="0"] .live-game:has(.live-rec-show) .live-mine-leg,
 body[data-live-zoom="1"] .live-game:has(.live-rec-show) .live-mine-leg,
 body[data-live-zoom="2"] .live-game:has(.live-rec-show) .live-mine-leg { max-width: 100%; }
 body[data-live-zoom="1"] .live-meta,
-body[data-live-zoom="2"] .live-meta { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
+body[data-live-zoom="2"] .live-meta,
+body[data-live-zoom="3"] .live-meta,
+body[data-live-zoom="4"] .live-meta { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
 body[data-live-zoom="1"] .live-open,
-body[data-live-zoom="2"] .live-open { margin-left: 0; }
-body[data-live-zoom="2"] .live-mine { max-width: 100%; }
-body[data-live-zoom="2"] .live-mine-leg { max-width: 100%; }
+body[data-live-zoom="2"] .live-open,
+body[data-live-zoom="3"] .live-open,
+body[data-live-zoom="4"] .live-open { margin-left: 0; }
+body[data-live-zoom="2"] .live-mine,
+body[data-live-zoom="3"] .live-mine,
+body[data-live-zoom="4"] .live-mine { max-width: 100%; }
+body[data-live-zoom="2"] .live-mine-leg,
+body[data-live-zoom="3"] .live-mine-leg,
+body[data-live-zoom="4"] .live-mine-leg { max-width: 100%; }
 .live-game[data-card-zoom="2"] .live-mine:not(.live-rec),
 .live-game[data-card-zoom="3"] .live-mine:not(.live-rec),
 .live-game[data-card-zoom="4"] .live-mine:not(.live-rec),

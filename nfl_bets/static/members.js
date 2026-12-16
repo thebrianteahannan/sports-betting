@@ -575,7 +575,18 @@ function pageOpen(kind) {
 
 function birdMenu(kind) {
   if (kind === "guide") { window.location.href = "/guide"; return; }
-  if (kind === "live") { if (typeof paintLive === "function") paintLive(); else window.location.href = "/live"; return; }
+  if (kind === "live") {
+    const bad = typeof paintLive === "function" && paintLive.length >= 2;
+    const open = typeof openTheGames === "function" ? openTheGames : (!bad && typeof paintLive === "function" ? paintLive : null);
+    if (open) { open(); return; }
+    const frame = document.getElementById("live-frame");
+    if (!frame) { window.location.href = "/live"; return; }
+    if (!frame.getAttribute("src") || frame.getAttribute("src") === "about:blank") frame.src = "/live";
+    document.body.classList.add("live-on");
+    frame.hidden = false;
+    if (typeof pageUrl === "function") pageUrl("live");
+    return;
+  }
   if (kind === "shared" && window.sharedOpenFresh) { sharedOpenFresh(); return; } if (kind === "how" && window.paintHow) { paintHow(); return; } if (kind === "stack" && window.trayStackOpen) { trayStackOpen(""); return; } if (kind === "pick" || kind === "ones") { if (window.birdMenu) birdMenu("bets"); return; } if (kind === "news" && window.paintRec) { if (typeof startTab !== "undefined") startTab = "news"; if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "rec" && window.paintRec) { if (typeof startTab !== "undefined") startTab = "rec"; if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintRec(); return; } if (kind === "moves") { if (window.paintMoves) { if (window.goFull) goFull(); paintMoves(); return; } return; } if (kind === "history") { if (window.paintHistory) { if (window.goFull) goFull(); paintHistory(); return; } if (window.goFull) goFull(); if (typeof showTab === "function") showTab("profile"); const box = document.getElementById("admin-history"); if (box) setTimeout(() => box.scrollIntoView({ block: "start" }), 60); return; } if (kind === "fantasy" && window.paintFantasy) { paintFantasy(); return; } if (kind === "manage") { window.saveGone = false; window.saveShut = false; pageUrl("manage"); window.pageUrlHold = true; birdMenu("find"); window.pageUrlHold = false; return; } if (kind === "find" && window.paintFind) { if (window.saveNew && !document.getElementById("desk").classList.contains("tv-full")) saveNew(); paintFind(); return; } if (kind !== "bets") return;
   pageUrl("bets");
   window.asking = true; if (window.goFull) goFull(); if (window.birdQuiet) birdQuiet(); if (window.tvPush && (document.querySelector("#desk-glass-in .rec-board") || { dataset: { page: "" } }).dataset.page !== "bets") tvPush();
