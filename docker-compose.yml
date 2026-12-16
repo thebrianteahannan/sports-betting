@@ -7,6 +7,20 @@
 # The bank and line history live in ./output.
 
 services:
+  site:
+    image: node:22-bookworm-slim
+    container_name: sportsbetting
+    working_dir: /app
+    command: ["node", "server.js"]
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+    volumes:
+      - .:/app
   nfl-bets:
     build: .
     image: nfl-bets:latest

@@ -81,9 +81,25 @@ function loadFindReady(data) {
   return { ...data, people: unpackFind(data) };
 }
 
+function findHold(data) {
+  let people = (data && data.people) || [];
+  if (data && data.pack === 1 && people[0] && Array.isArray(people[0].bets && people[0].bets[0])) people = unpackFind(data);
+  const players = new Set(), teams = new Set();
+  people.forEach((person) => (person.bets || []).forEach((bet) => {
+    if (!bet || Array.isArray(bet)) return;
+    const kick = Date.parse(bet.kickoff || "");
+    if (!bet.match || !(kick > Date.now())) return;
+    const key = `${bet.match}|${bet.kickoff}`;
+    if (person.kind === "player") players.add(key);
+    else teams.add(key);
+  }));
+  for (const key of teams) if (!players.has(key)) return 60 * 1000;
+  return 30 * 60 * 1000;
+}
+
 function loadFind(span) {
   const saved = findParts[span];
-  if (saved && saved.data && Date.now() - saved.at < 30 * 60 * 1000) {
+  if (saved && saved.data && Date.now() - saved.at < (saved.hold || 30 * 60 * 1000)) {
     if (saved.data.pack === 1) saved.data = loadFindReady(saved.data);
     return Promise.resolve(saved.data);
   }
@@ -96,7 +112,7 @@ function loadFind(span) {
     signal: AbortSignal.timeout(12000),
   }).then((res) => res.json()).then((data) => {
     const plain = loadFindReady(data);
-    findParts[span] = { at: Date.now(), data: plain };
+    findParts[span] = { at: Date.now(), data: plain, hold: findHold(plain) };
     return plain;
   }).catch((error) => {
     delete findParts[span];

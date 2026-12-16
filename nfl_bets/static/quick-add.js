@@ -157,13 +157,27 @@ function quickAddLogoImg(name) {
   return `<img class="desk-team-logo" src="${esc(dark)}" alt="" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>`;
 }
 
+function quickAddGameWhen(game) {
+  const at = Date.parse((game && game.kickoff) || "");
+  if (!Number.isFinite(at)) return "";
+  const when = new Date(at);
+  const zone = { timeZone: "America/New_York" };
+  const clock = when.toLocaleTimeString("en-US", { ...zone, hour: "numeric", minute: "2-digit" });
+  const day = when.toLocaleDateString("en-CA", zone);
+  const today = new Date().toLocaleDateString("en-CA", zone);
+  const week = day === today ? "" : when.toLocaleDateString("en-US", { ...zone, weekday: "short" });
+  return [week, `${clock} ET`].filter(Boolean).join(" ");
+}
+
 function quickAddGameHtml(game) {
   const sides = String(game.match || "").split(/\s+@\s+/);
-  if (sides.length !== 2) return esc(quickAddGameSay(game));
+  const when = quickAddGameWhen(game);
+  const clock = when ? `<i class="qa-when">${esc(when)}</i>` : "";
+  if (sides.length !== 2) return `${esc(quickAddGameSay(game))}${clock}`;
   return sides.map((side) => {
     const code = typeof gameShortTeam === "function" ? gameShortTeam(side) : side;
     return `${quickAddLogoImg(side)}<span>${esc(code)}</span>`;
-  }).join(`<i class="at">@</i>`);
+  }).join(`<i class="at">@</i>`) + clock;
 }
 
 function quickAddBetRec(bet) {
@@ -1425,9 +1439,12 @@ function quickAddBox(board) {
     const teams = quickAddTeams(people, quickAdd.sport, quickAdd.team);
     if (typeof teamTd === "function" && people && !people.tdBook) teamTd(people, "", game.match, game.kickoff || "");
     const bySide = new Map(sides.map((side) => [side, []]));
+    // A player with a price stays on the card even when the roster has not pinned his team yet.
+    const loose = [];
     players.forEach((person) => {
       const side = quickAddResolveSide(person, game, quickAdd.sport, people);
       if (side && bySide.has(side)) bySide.get(side).push(person);
+      else loose.push(person);
     });
     sides.forEach((side) => {
       const card = document.createElement("div");
@@ -1459,6 +1476,24 @@ function quickAddBox(board) {
       if (row.childElementCount) card.append(row);
       picks.append(card);
     });
+    if (loose.length) {
+      const block = document.createElement("div");
+      block.className = "quick-add-team-block";
+      const row = document.createElement("div");
+      row.className = "quick-add-team-picks";
+      loose.slice().sort((a, b) => Number(quickAddPersonRec(b, quickAdd.sport, quickAdd.team)) - Number(quickAddPersonRec(a, quickAdd.sport, quickAdd.team)) || a.name.localeCompare(b.name)).forEach((person) => {
+        if (quickAddHideDef && quickAddIsDefense(person)) return;
+        const rec = quickAddPersonRec(person, quickAdd.sport, quickAdd.team);
+        row.append(quickAddChip(quickAddPersonSay(person), quickAdd.player === person.key, () => {
+          quickAddPick(person.key, "");
+          paint();
+        }, { rec }));
+      });
+      if (row.childElementCount) {
+        block.append(row);
+        picks.append(block);
+      }
+    }
   } else {
     quickAddPlayerGroups(players, quickAdd.sport, quickAdd.team, game, people).forEach((group) => {
       const block = document.createElement("div");

@@ -2,7 +2,7 @@
 
 const SAVE_KEY = "pod-saved-parlays", SAVE_WHO = "pod-saved-parlays-who";
 window.parlayOpenId = window.parlayOpenId || "";
-let saveSendTimer = 0, saveHeld = "", saveRev = 0, savePending = 0;
+let saveSendTimer = 0, saveHeld = "", saveRev = 0, savePending = 0, saveUnsent = null;
 
 function saveList() {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "[]"); } catch (error) { return []; }
@@ -15,23 +15,24 @@ function saveStore(list) {
 }
 
 function saveSend(list) {
+  saveUnsent = list;
   if (!window.saveWho) return;
   clearTimeout(saveSendTimer);
   const rev = saveRev;
   savePending = 1;
-  saveSendTimer = setTimeout(() => fetch("/api/parlays", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parlays: list }) }).catch((error) => console.log("[parlay-save] could not send", error)).finally(() => { if (rev === saveRev) savePending = 0; }), 300);
+  saveSendTimer = setTimeout(() => fetch("/api/parlays", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parlays: list }) }).then((res) => { if (res.ok && rev === saveRev) saveUnsent = null; }).catch((error) => console.log("[parlay-save] could not send", error)).finally(() => { if (rev === saveRev) savePending = 0; }), 300);
 }
 
 async function saveSync() {
   const rev = saveRev;
   try {
     const response = await fetch("/api/parlays");
-    if (!response.ok || rev !== saveRev || savePending) return;
+    if (!response.ok || rev !== saveRev) return;
     const { who, parlays } = await response.json();
     const local = saveList(), owner = localStorage.getItem(SAVE_WHO) || "";
     window.saveWho = who;
     localStorage.setItem(SAVE_WHO, who);
-    if (rev !== saveRev || savePending) return;
+    if (rev !== saveRev || savePending || saveUnsent) { if (who) saveSend(saveUnsent || local); return; }
     if (!parlays.length && local.length && (!owner || owner === who)) { saveSend(local); return; }
     if (JSON.stringify(parlays) === JSON.stringify(local)) return;
     localStorage.setItem(SAVE_KEY, JSON.stringify(parlays));
@@ -392,11 +393,7 @@ function saveOpen(id) {
   paintParlay();
 }
 
-let saveDropAt = 0;
-
 function saveDrop(id) {
-  if (Date.now() - saveDropAt > 5 * 60 * 1000 && !window.confirm("Delete this saved parlay?")) return;
-  saveDropAt = Date.now();
   const row = saveList().find((item) => item.id === id);
   if (row && row.locked && typeof bankReturn === "function") bankReturn(id);
   const same = row && typeof parlayLeg !== "undefined" && saveSig(row.legs || []) && saveSig(row.legs || []) === saveSig([...parlayLeg.values()]);

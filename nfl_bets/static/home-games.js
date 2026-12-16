@@ -343,7 +343,11 @@ function homeSideRecord(pick) {
 
 function homeRecTitle(pick) {
   if (homeSidePick(pick)) {
-    if (/^total$/i.test(pick.market || "")) return String(pick.text || pick.label || "").trim();
+    if (/^total$/i.test(pick.market || "")) {
+      const prop = String(pick.text || pick.label || "").trim();
+      const match = String(pick.match || "").trim();
+      return [match, prop].filter(Boolean).join(" — ");
+    }
     const name = String(pick.team || pick.who || "").trim();
     const prop = String(pick.text || "").trim();
     return `${name} ${prop}`.replace(/\s+/g, " ").trim() || String(pick.label || "").trim();
@@ -381,6 +385,18 @@ function homeRecLogo(pick) {
   return { side, logo, dark: logo };
 }
 
+function homeRecMarks(pick) {
+  // A total belongs to the matchup, so the card carries both teams.
+  if (/^total$/i.test(String((pick && pick.market) || ""))) {
+    return String(pick.match || "").split(/\s+@\s+/).map((name) => name.trim()).filter(Boolean).map((name) => {
+      const logo = homeLogoSrc(name);
+      return logo ? { side: name, logo, dark: logo } : null;
+    }).filter(Boolean);
+  }
+  const one = homeRecLogo(pick);
+  return one.logo ? [one] : [];
+}
+
 function homeRecRow(pick, index, opts) {
   const stay = !!(opts && opts.stay);
   const card = document.createElement("button");
@@ -405,7 +421,7 @@ function homeRecRow(pick, index, opts) {
   else if (bronze) card.classList.add("desk-rec-bronze");
   const lead = golden ? "Golden Ticket" : silver ? "Silver Ticket" : bronze ? "Bronze Ticket" : hot ? "Other recommendations" : guest ? `${homePickSport(pick) || "Top"} pick` : index ? `#${index + 1}` : span === "today" ? "Today's free pick" : span === "tomorrow" ? "Tomorrow's top pick" : "Top pick";
   const when = pick.kickoff ? `${span === "week" ? `${new Date(pick.kickoff).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" })} ` : ""}${new Date(pick.kickoff).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : "";
-  const { side, logo, dark } = homeRecLogo(pick);
+  const marks = homeRecMarks(pick).map((mark) => `<img class="desk-team-logo desk-rec-logo" src="${esc(mark.dark || mark.logo)}" alt="${esc(mark.side)}" loading="lazy"${mark.dark && mark.dark !== mark.logo ? ` onerror="this.onerror=null;this.src='${esc(mark.logo)}'"` : ""}>`).join("");
   const hits = Number(pick.hits), games = Number(pick.n);
   const recordShown = games > 0 && Number.isFinite(hits) ? Math.round((100 * hits) / games) : null;
   const record = recordShown == null ? "" : `${recordShown}%`;
@@ -433,7 +449,7 @@ function homeRecRow(pick, index, opts) {
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
   const read = homeSidePick(pick) ? "" : homeRecStartSay(pick.read, pick.sport);
   const heard = homeSidePick(pick) ? homeSideRecord(pick) : `Hit in ${pick.hits} of his last ${pick.n}.`;
-  card.innerHTML = `<span class="desk-rec-name">${logo ? `<img class="desk-team-logo desk-rec-logo" src="${esc(dark)}" alt="${esc(side)}" loading="lazy"${dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>` : ""}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, heard].filter(Boolean).join(" "))}</span>`;
+  card.innerHTML = `<span class="desk-rec-name">${marks}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, heard].filter(Boolean).join(" "))}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const news = event.target.closest(".k-news");

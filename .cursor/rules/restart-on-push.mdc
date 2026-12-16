@@ -1,0 +1,18 @@
+---
+description: Restart the local Docker site after a push so it matches the live deploy
+alwaysApply: true
+---
+
+# Restart the local site after a push
+
+A push updates GitHub. Hostinger picks that up and redeploys the live site. The local site is the Docker container `sportsbetting` (compose service `site`) on port 3000. It keeps the Node program it started with until that container is restarted.
+
+When the user says push, or you push to the remote:
+
+1. Push first.
+2. After the push succeeds, from the project root run `docker compose up -d site`.
+3. If that container was already running, run `docker compose restart site` so it loads the new server code.
+4. Do not also start `node server.js` on the Mac. Port 3000 belongs to the container.
+5. Wait until `http://127.0.0.1:3000/` answers.
+
+The other container, `nfl-bets`, is the price checker on port 8793. Leave it alone.

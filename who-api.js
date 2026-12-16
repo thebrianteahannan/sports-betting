@@ -199,12 +199,30 @@ function inSpan(game, span) {
   return kick > Date.now() && day > today && day <= etDay(Date.now() + 14 * 24 * 60 * 60 * 1000);
 }
 
+function bookMissingProps(book, open, now) {
+  const players = new Set();
+  for (const person of (book && book.people) || []) {
+    if (!person || person.kind !== "player") continue;
+    for (const bet of person.bets || []) {
+      const game = ((book && book.games) || [])[bet[2]] || [];
+      players.add(`${game[0] || ""}|${game[2] || ""}`);
+    }
+  }
+  return (open || []).some((game) => {
+    const kick = Date.parse(game.kickoff || "");
+    if (!Number.isFinite(kick) || kick <= now) return false;
+    return !players.has(`${game.match || ""}|${game.kickoff || ""}`);
+  });
+}
+
 async function nameBook(games, offerLegs, span) {
   const now = Date.now();
   const open = (games || []).filter((game) => inSpan(game, span));
   const key = `${span || "all"}:${open.map((game) => String(game.id || "")).sort().join(",")}`;
   const saved = bookCache.get(key);
-  if (saved && now - saved.at < (open.some((game) => Date.parse(game.kickoff || "") <= now) ? 3 : 30) * 60 * 1000) return saved.book;
+  const started = open.some((game) => Date.parse(game.kickoff || "") <= now);
+  const ttl = saved && saved.ttl ? saved.ttl : (started ? 3 : 30) * 60 * 1000;
+  if (saved && now - saved.at < ttl) return saved.book;
   const pending = bookWait.get(key);
   if (pending) return pending;
   const job = nameBookBuild(open, offerLegs, key, now);
@@ -232,7 +250,9 @@ async function nameBookBuild(open, offerLegs, key, now) {
   }
   const book = await bookOf(pools);
   book.checked = open.length;
-  bookCache.set(key, { at: now, book });
+  const started = open.some((game) => Date.parse(game.kickoff || "") <= now);
+  const ttl = bookMissingProps(book, open, now) ? 60 * 1000 : (started ? 3 : 30) * 60 * 1000;
+  bookCache.set(key, { at: now, book, ttl });
   trimCache(bookCache, BOOK_CACHE_MAX, 35 * 60 * 1000);
   return book;
 }
