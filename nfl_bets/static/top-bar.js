@@ -68,6 +68,15 @@ function findUpPaint() {
     go.setAttribute("aria-label", "Back to the search box");
     go.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
     go.addEventListener("click", () => {
+      if (typeof startTab === "string" && startTab === "news") {
+        const notes = document.querySelector("#desk-glass-in .news-seek-box");
+        if (notes) {
+          notes.hidden = false;
+          notes.focus();
+          if (notes.value) notes.select();
+        }
+        return;
+      }
       const board = document.querySelector("#desk-glass-in .find-board");
       if (!board || board.dataset.page !== "find") {
         if (typeof birdMenu === "function") birdMenu("find");
@@ -85,7 +94,8 @@ function findUpPaint() {
   const board = document.querySelector("#desk-glass-in .find-board");
   const onBuild = board && board.dataset.page === "find";
   const label = onBuild && board.querySelector(":scope > label.find");
-  go.setAttribute("aria-label", onBuild ? "Search" : "Build a bet");
+  const onNews = typeof startTab === "string" && startTab === "news";
+  go.setAttribute("aria-label", onBuild ? "Search" : onNews ? "Search the notes" : "Build a bet");
   const away = desk.classList.contains("tv-full") && !!(label && row && label.getBoundingClientRect().bottom < row.getBoundingClientRect().top + 80);
   go.hidden = !(desk.classList.contains("tv-full") && board);
   desk.classList.toggle("find-up", away);
