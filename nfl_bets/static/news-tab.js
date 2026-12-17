@@ -327,15 +327,9 @@ function newsPage() {
   input.className = "news-seek-box";
   input.placeholder = "Player, team, or a note";
   input.setAttribute("aria-label", "Search the notes");
-  input.hidden = true;
   let newsApply = () => {};
   input.addEventListener("input", () => newsApply());
-  icon.addEventListener("click", () => {
-    if (input.hidden) { input.hidden = false; input.focus(); return; }
-    if (!input.value) { input.hidden = true; return; }
-    input.focus();
-    input.select();
-  });
+  icon.addEventListener("click", () => { input.focus(); input.select(); });
   seek.append(icon, input);
   const tools = document.createElement("div");
   tools.className = "news-tools";

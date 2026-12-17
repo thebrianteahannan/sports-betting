@@ -64,10 +64,10 @@ function moreLoader(soonHash, soonCssHash, partHashes, moreCssHash) {
     window.__podSoon = true;
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/bundle-soon.css?v=${soonCssHash}";
+    link.href = "/bundle-soon/${soonCssHash}.css";
     document.head.appendChild(link);
     var script = document.createElement("script");
-    script.src = "/bundle-soon.js?v=${soonHash}";
+    script.src = "/bundle-soon/${soonHash}.js";
     document.body.appendChild(script);
   };
   var parts = ${JSON.stringify(partHashes)};
@@ -81,7 +81,7 @@ function moreLoader(soonHash, soonCssHash, partHashes, moreCssHash) {
       return;
     }
     var script = document.createElement("script");
-    script.src = "/bundle-more.js?v=" + parts[i] + "&part=" + i;
+    script.src = "/bundle-more/" + parts[i] + "/" + i + ".js";
     script.onload = script.onerror = function () { setTimeout(function () { loadPart(i + 1); }, 40); };
     document.body.appendChild(script);
   }
@@ -91,7 +91,7 @@ function moreLoader(soonHash, soonCssHash, partHashes, moreCssHash) {
     window.podLoadSoon();
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/bundle-more.css?v=${moreCssHash}";
+    link.href = "/bundle-more/${moreCssHash}.css";
     document.head.appendChild(link);
     setTimeout(function () { loadPart(0); }, 0);
   };
@@ -113,7 +113,7 @@ function bundlePage() {
   const names = [...html.matchAll(TAG)].map((match) => match[1]);
   const styles = [...html.matchAll(STYLE)].map((match) => match[1]);
   const stamp = (name) => fs.statSync(path.join(STATIC, name)).mtimeMs;
-  const key = "v2|" + html + names.map(stamp).join(",") + "|" + styles.map(stamp).join(",");
+  const key = "v3|" + html + names.map(stamp).join(",") + "|" + styles.map(stamp).join(",");
   if (made && made.key === key) return made;
 
   const gateNames = names.filter((name) => GATE_JS.has(name));
@@ -144,15 +144,15 @@ function bundlePage() {
     .replace(TAG, () => {
       if (!firstJs) return "";
       firstJs = false;
-      return `<script src="/bundle.js?v=${hash}"></script>`;
+      return `<script src="/bundle/${hash}.js"></script>`;
     })
     .replace(STYLE, () => {
       if (!firstCss) return "";
       firstCss = false;
-      return `<link rel="preload" href="/bundle.css?v=${cssHash}" as="style">\n<link rel="preload" href="/bundle.js?v=${hash}" as="script">\n<link rel="stylesheet" href="/bundle.css?v=${cssHash}">`;
+      return `<link rel="preload" href="/bundle/${cssHash}.css" as="style">\n<link rel="preload" href="/bundle/${hash}.js" as="script">\n<link rel="stylesheet" href="/bundle/${cssHash}.css">`;
     });
 
-  made = { key, page, body, soon, soonCss, more, parts, css, moreCss, hash, soonHash, soonCssHash, cssHash, moreCssHash };
+  made = { key, page, body, soon, soonCss, more, parts, partHashes, css, moreCss, hash, soonHash, soonCssHash, cssHash, moreCssHash };
   return made;
 }
 

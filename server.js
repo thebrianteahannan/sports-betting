@@ -676,6 +676,24 @@ function keepFor(url) {
   return /\.html$/.test(url.pathname) ? "no-store" : url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "public, max-age=3600";
 }
 
+function bundleHit(url) {
+  const path = url.pathname;
+  let match = path.match(/^\/bundle\/([a-f0-9]{12})\.(js|css)$/);
+  if (match) return { kind: match[2] === "js" ? "js" : "css", hash: match[1] };
+  match = path.match(/^\/bundle-soon\/([a-f0-9]{12})\.(js|css)$/);
+  if (match) return { kind: match[2] === "js" ? "soon" : "soonCss", hash: match[1] };
+  match = path.match(/^\/bundle-more\/([a-f0-9]{12})\.css$/);
+  if (match) return { kind: "moreCss", hash: match[1] };
+  match = path.match(/^\/bundle-more\/([a-f0-9]{12})\/(\d+)\.js$/);
+  if (match) return { kind: "part", hash: match[1], part: Number(match[2]) };
+  return null;
+}
+
+function sendBundle(res, hash, current, body, type) {
+  if (body == null) { sendJson(res, { error: "not found" }, 404); return; }
+  send(res, 200, body, type, hash === current ? "public, max-age=31536000, immutable" : "no-store");
+}
+
 function serveStatic(res, name, cache) {
   const file = path.join(STATIC, name);
   if (!file.startsWith(STATIC)) {
@@ -709,16 +727,27 @@ async function onRequest(req, res) {
       if (made) sendPage(res, made.page); else sendPage(res, fs.readFileSync(path.join(STATIC, "index.html"), "utf8"));
       return;
     }
+    if (req.method === "GET" && bundleHit(url)) {
+      const hit = bundleHit(url);
+      const made = require("./script-bundle").bundlePage();
+      if (hit.kind === "js") sendBundle(res, hit.hash, made.hash, made.body, TYPES[".js"]);
+      else if (hit.kind === "css") sendBundle(res, hit.hash, made.cssHash, made.css, TYPES[".css"]);
+      else if (hit.kind === "soon") sendBundle(res, hit.hash, made.soonHash, made.soon, TYPES[".js"]);
+      else if (hit.kind === "soonCss") sendBundle(res, hit.hash, made.soonCssHash, made.soonCss, TYPES[".css"]);
+      else if (hit.kind === "moreCss") sendBundle(res, hit.hash, made.moreCssHash, made.moreCss, TYPES[".css"]);
+      else sendBundle(res, hit.hash, made.partHashes[hit.part], made.parts[hit.part], TYPES[".js"]);
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/bundle.js") {
-      send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], keepFor(url));
+      send(res, 200, require("./script-bundle").bundlePage().body, TYPES[".js"], "no-store");
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle-soon.js") {
-      send(res, 200, require("./script-bundle").bundlePage().soon, TYPES[".js"], keepFor(url));
+      send(res, 200, require("./script-bundle").bundlePage().soon, TYPES[".js"], "no-store");
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle-soon.css") {
-      send(res, 200, require("./script-bundle").bundlePage().soonCss, TYPES[".css"], keepFor(url));
+      send(res, 200, require("./script-bundle").bundlePage().soonCss, TYPES[".css"], "no-store");
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle-more.js") {
@@ -727,18 +756,18 @@ async function onRequest(req, res) {
       if (part != null) {
         const body = made.parts[Number(part)];
         if (body == null) { sendJson(res, { error: "not found" }, 404); return; }
-        send(res, 200, body, TYPES[".js"], keepFor(url));
+        send(res, 200, body, TYPES[".js"], "no-store");
         return;
       }
-      send(res, 200, made.more, TYPES[".js"], keepFor(url));
+      send(res, 200, made.more, TYPES[".js"], "no-store");
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle.css") {
-      send(res, 200, require("./script-bundle").bundlePage().css, TYPES[".css"], keepFor(url));
+      send(res, 200, require("./script-bundle").bundlePage().css, TYPES[".css"], "no-store");
       return;
     }
     if (req.method === "GET" && url.pathname === "/bundle-more.css") {
-      send(res, 200, require("./script-bundle").bundlePage().moreCss, TYPES[".css"], keepFor(url));
+      send(res, 200, require("./script-bundle").bundlePage().moreCss, TYPES[".css"], "no-store");
       return;
     }
     if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
