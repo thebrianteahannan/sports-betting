@@ -49,13 +49,26 @@ function newsRole(item) {
   return [club, word].filter(Boolean).join(" ");
 }
 
+function newsShow(item) {
+  if (!item) return false;
+  const player = String(item.player || "").trim();
+  if (item.status !== "weather" && !/\s/.test(player)) return false;
+  return !!((item.props || []).length || (item.bets || []).length || /[-+]?\d/.test(`${item.line || ""} ${(item.read || []).join(" ")}`));
+}
 function newsLine(item) {
-  const verb = newsVerb(item && item.status);
+  const player = newsFull(item) || String(item && item.player || "").trim();
+  const sent = String(item && item.line || "").trim();
+  if (sent && /\s/.test(player) && (/[-+]?\d/.test(sent) || (item.props || []).length || (item.bets || []).length || item.status === "weather")) return sent;
   const role = newsRole(item);
   const job = role ? `, ${role},` : "";
-  if (/\bthis (?:season|year)\b/i.test((item && item.title) || "")) return `${item.player}${job} is expected back this season, not this week`;
-  if (!verb) return (item && item.title) || "";
-  return `${item.player}${job} ${verb}`;
+  const title = String(item && item.title || "").replace(/\s+/g, " ").trim();
+  const verb = newsVerb(item && item.status);
+  const words = title.split(/\s+/).filter(Boolean);
+  const generic = words.length < 8 && /\b(expected to play|is limited|will play|cleared to play|is out|is doubtful|is questionable|injury report)\b/i.test(title);
+  if (/\bthis (?:season|year)\b/i.test(title) && /\s/.test(player)) return `${player}${job} is expected back this season, not this week`;
+  if (title && !generic) return title;
+  if (verb && /\s/.test(player)) return `${player}${job} ${verb}`;
+  return title;
 }
 
 function newsSay(item) {
@@ -101,7 +114,7 @@ function newsLoad(fresh) {
   if (window.beatNewsWait) return window.beatNewsWait;
   const run = fetch("/api/beats", { credentials: "same-origin" }).then((response) => (response.ok ? response.json() : { rows: [], news: [] })).then((data) => {
     window.beatRows = (data && data.rows) || [];
-    window.beatNews = ((data && data.news) || []).filter((item) => newsLive(item) && newsReal(item));
+    window.beatNews = ((data && data.news) || []).filter((item) => newsLive(item) && newsReal(item) && newsShow(item));
     newsAt = Date.now();
     newsWrite(window.beatNews, window.beatRows);
     return { news: window.beatNews, rows: window.beatRows };
@@ -346,7 +359,7 @@ function newsPage() {
   const paint = (data) => {
     if (!box.isConnected) return;
     if (load.isConnected) load.remove();
-    const items = (data && data.news) || [];
+    const items = ((data && data.news) || []).filter((item) => newsShow(item));
     if (!items.length) {
       ticker.hidden = true;
       note.textContent = "No beat notes yet for today's board.";

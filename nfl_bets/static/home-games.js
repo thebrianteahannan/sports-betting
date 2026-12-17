@@ -209,6 +209,11 @@ function homeLogosLoad() {
 
 homeLogosLoad();
 
+function homeLogoOnDark(logo) {
+  const src = String(logo || "");
+  return src.includes("/500/") ? src.replace("/500/", "/500-dark/") : src;
+}
+
 function homeLogoSrc(name) {
   const logos = homeLogos || {};
   const keys = Object.keys(logos).filter((key) => key && !key.includes("|"));
@@ -379,7 +384,7 @@ function homeRecLogo(pick) {
     if (hits.length === 1) side = hits[0];
   }
   const logo = (side && logos[side]) || homeLogoSrc(nick) || "";
-  return { side, logo, dark: logo };
+  return { side, logo, dark: homeLogoOnDark(logo) };
 }
 
 function homeRecMarks(pick) {
@@ -387,7 +392,7 @@ function homeRecMarks(pick) {
   if (/^total$/i.test(String((pick && pick.market) || ""))) {
     return String(pick.match || "").split(/\s+@\s+/).map((name) => name.trim()).filter(Boolean).map((name) => {
       const logo = homeLogoSrc(name);
-      return logo ? { side: name, logo, dark: logo } : null;
+      return logo ? { side: name, logo, dark: homeLogoOnDark(logo) } : null;
     }).filter(Boolean);
   }
   const one = homeRecLogo(pick);

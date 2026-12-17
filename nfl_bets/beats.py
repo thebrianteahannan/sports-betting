@@ -55,8 +55,6 @@ _INITIAL = re.compile(r"\b((?:[A-Z]\.){1,3}\s*[A-Z][A-Za-z]+)\b")
 _SHORT = re.compile(r"\b([A-Z]{2,3}\s+[A-Z][a-z]+)\b")
 _WORD = r"[A-Z][a-z]*(?:'[A-Za-z]+)?(?:[A-Z][a-z]+)*"
 _NAME = re.compile(rf"\b({_WORD}(?:\s+{_WORD}){{1,2}}(?:\s+(?:Jr|Sr|II|III|IV))?)\b")
-_ONE = re.compile(r"\b([A-Z][a-z]{2,})\b")
-_SKIP_ONE = {"The", "This", "That", "There", "What", "Here", "They", "Them", "Then", "When", "Where", "How", "Why", "His", "Her", "Their", "With", "From", "After", "Before", "About", "Today", "Tonight", "Tomorrow", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sources", "Coach", "Staff", "Expected", "Weather", "Rain", "Wind", "Snow", "Game", "Week", "Report"}
 _COLUMN = re.compile(r"\b(can tell us|looking ahead|looking back)\b", re.I)
 _AVAIL = re.compile(r"\b(ruled out|will not play|won't play|questionable|doubtful|inactive|injury|injured|scratched|limited|will play|expected to play|is out|remains out|on ir|waived|waivers)\b", re.I)
 _PHRASE_OUT = re.compile(r"\b(figure|find|found|point|points|pointed|turn|turns|turned|come|came|coming|check|sort|carry|stand|stood|help|iron|play|played|plays|set|speak|call|called|calling|work|works|worked|working|map|maps|show|shows|showed|single|singled)\s+out\b", re.I)
@@ -362,8 +360,7 @@ def _player_near(text: str, start: int, end: int, nick: str, floor: int) -> str:
         player = earlier[-1] if earlier else ""
     if player and " " not in player:
         longer = next((name for name in _names(text, nick) if name.casefold().endswith(" " + player.casefold())), "")
-        if longer:
-            return longer
+        return longer or ""
     return player
 
 
@@ -418,15 +415,6 @@ def _names(text: str, nick: str) -> list[str]:
                 continue
             if hit not in found:
                 found.append(hit)
-    if found:
-        return found
-    for hit in _ONE.findall(clean):
-        if hit in _SKIP_ONE or hit in _POS or hit in _NOT_PLAYER or hit in _TEAM_WORDS or hit in _VOICE_LAST or hit in _STOP:
-            continue
-        if nick_fold and hit.casefold() == nick_fold:
-            continue
-        if hit not in found:
-            found.append(hit)
     return found
 
 
