@@ -343,14 +343,11 @@ function homeSideRecord(pick) {
 
 function homeRecTitle(pick) {
   if (homeSidePick(pick)) {
-    if (/^total$/i.test(pick.market || "")) {
-      const prop = String(pick.text || pick.label || "").trim();
-      const match = String(pick.match || "").trim();
-      return [match, prop].filter(Boolean).join(" — ");
-    }
-    const name = String(pick.team || pick.who || "").trim();
-    const prop = String(pick.text || "").trim();
-    return `${name} ${prop}`.replace(/\s+/g, " ").trim() || String(pick.label || "").trim();
+    const match = String(pick.match || "").trim();
+    const prop = /^total$/i.test(pick.market || "")
+      ? String(pick.text || pick.label || "").trim()
+      : (`${String(pick.team || pick.who || "").trim()} ${String(pick.text || "").trim()}`.replace(/\s+/g, " ").trim() || String(pick.label || "").trim());
+    return [match, prop].filter(Boolean).join(" — ");
   }
   const label = String(pick.label || "").trim();
   const who = String(pick.who || "").trim();
@@ -449,7 +446,8 @@ function homeRecRow(pick, index, opts) {
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
   const read = homeSidePick(pick) ? "" : homeRecStartSay(pick.read, pick.sport);
   const heard = homeSidePick(pick) ? homeSideRecord(pick) : `Hit in ${pick.hits} of his last ${pick.n}.`;
-  card.innerHTML = `<span class="desk-rec-name">${marks}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc([pick.match, read, heard].filter(Boolean).join(" "))}</span>`;
+  const line = homeSidePick(pick) ? heard : [pick.match, read, heard].filter(Boolean).join(" ");
+  card.innerHTML = `<span class="desk-rec-name">${marks}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(line)}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);
   card.addEventListener("click", (event) => {
     const news = event.target.closest(".k-news");
