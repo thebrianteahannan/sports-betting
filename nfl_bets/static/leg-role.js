@@ -152,19 +152,65 @@ function fairLine(pick) {
 function pullClause(n, pulled, used, gap, shift, note) {
   const n1 = (value) => (Math.abs(value - Math.round(value)) < 0.05 ? String(Math.round(value)) : value.toFixed(1));
   const pct = (value) => `${(value * 100).toFixed(1)}%`;
-  const move = shift ? ` The ${note || "matchup"} ${shift < 0 ? `takes ${n1(Math.abs(shift))} points off it` : `adds ${n1(shift)} points`}, and the chance we use is ${pct(used)}` : "";
-  const head = shift
-    ? `${n} games get pulled toward 50% by adding 20 games at that rate, to ${pct(pulled)}.${move}`
-    : `${n} games get pulled toward 50% by adding 20 games at that rate, and the chance we use is ${pct(used)}`;
-  const hot = Number(n) === 1 ? "That game ran hot" : `Those ${n} games ran hot`;
-  if (gap >= 10) return `${head}. That chance sits ${n1(gap)} points above the price. ${hot}, and that is too far from the price to trust.`;
-  if (gap >= 3) return `${head}. That chance sits ${n1(gap)} points above the price.`;
-  if (gap > 0.05) return `${head}, which sits ${n1(gap)} points above the price.`;
-  if (gap < -0.05) return `${head}, which comes up ${n1(Math.abs(gap))} points short of the price.`;
-  return `${head}, which lands on the price.`;
+  const stretch = Number(n) === 1 ? "Pull that game toward a longer run" : "Pull that hot stretch toward a longer run";
+  const chance = shift
+    ? `add 20 games at that rate, to ${pct(pulled)}. The ${note || "matchup"} ${shift < 0 ? `takes ${n1(Math.abs(shift))} points off it` : `adds ${n1(shift)} points`}, and the chance we use is ${pct(used)}`
+    : `add 20 games at that rate, and the chance we use is ${pct(used)}`;
+  if (gap >= 10) return `${stretch}, ${chance}, still ${n1(gap)} points above the price. That stretch ran too hot to trust.`;
+  if (gap >= 3) return `${stretch}, ${chance}, still ${n1(gap)} points above the price.`;
+  if (gap > 0.05) return `${stretch}, ${chance}, which sits ${n1(gap)} points above the price.`;
+  if (gap < -0.05) return `${stretch}, ${chance}, which comes up ${n1(Math.abs(gap))} points short of the price.`;
+  return `${stretch}, ${chance}, which lands on the price.`;
+}
+
+function storyHow(pick) {
+  const hits = Number(pick && pick.hits), games = Number(pick && pick.n), odds = Number(pick && pick.odds);
+  if (!pick || !(games > 0) || !Number.isFinite(hits) || !Number.isFinite(odds) || !odds) return "";
+  const row = typeof edgeGap === "function" ? edgeGap(hits, games, pick.need, odds) : null;
+  if (!row) return "";
+  const moved = typeof matchupUse === "function" ? matchupUse(row.pulled, pick.matchupShift) : null;
+  const used = moved ? moved.used : row.pulled;
+  const gap = Math.round((used - row.price) * 1000) / 10;
+  const n1 = (value) => (Math.abs(value - Math.round(value)) < 0.05 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, ""));
+  const blob = `${pick.text || ""} ${pick.label || ""} ${pick.market || ""} ${pick.word || ""}`;
+  const line = String(pick.text || pick.label || "").match(/\b(?:over|under)\s+[\d.]+/i);
+  let prop = line ? line[0] : String(pick.text || "").trim();
+  if (/\breception/i.test(blob)) prop = `${(line && line[0]) || prop} catches`.replace(/\breceptions?\b/ig, "catches").replace(/\s+/g, " ").trim();
+  const sign = odds > 0 ? `+${odds}` : String(odds);
+  const need = `${(row.price * 100).toFixed(1)}%`;
+  const win = odds > 0 ? (5 * odds) / 100 : (5 * 100) / Math.abs(odds);
+  const cents = Math.round(win * 100) / 100;
+  const cash = `$${Math.abs(cents - Math.round(cents)) < 0.005 ? Math.round(cents) : cents.toFixed(2)}`;
+  const open = `${prop ? `${prop} at ` : ""}${sign} only has to happen ${need} of the time, and $5 returns ${cash}.`;
+  const avgN = Number(pick.avg);
+  const avg = Number.isFinite(avgN) ? n1(avgN) : "";
+  const unit = /\breception/i.test(blob) ? "catches" : String(pick.word || "").trim();
+  const record = avg ? `He has averaged ${avg}${unit ? ` ${unit}` : ""} and gotten there in ${hits} of his last ${games}.` : `He has gotten there in ${hits} of his last ${games}.`;
+  const pull = pullClause(games, row.pulled, used, gap, moved && moved.shift, pick.matchupNote);
+  const nfl = String(pick.sport || "").toUpperCase() === "NFL";
+  const role = pick.role === "thin"
+    ? (nfl ? "The touches are easy to take away." : "His minutes are thin, so the opportunity can vanish even if the matchup looks right.")
+    : pick.role === "solid"
+      ? (nfl ? "He has the job and the touches have held." : (pick.starter ? "He starts and his minutes have held, so the opportunity is locked in." : "His minutes have held without a start, so the opportunity looks steady."))
+      : "";
+  const room = Number(pick.avg) - Number(pick.reach);
+  const cushion = pick.cushion && Number.isFinite(room) ? `His average sits ${n1(room)} above the line, so a quiet night can still cash.` : "";
+  return [open, record, pull, role, cushion].filter(Boolean).join(" ");
+}
+
+function storyKeep(how) {
+  const text = String(how || "");
+  const bits = [];
+  const script = text.match(/The script backs it:[\s\S]*?(?=\s+The matchup works against it:|$)/);
+  const against = text.match(/The matchup works against it:[\s\S]*$/);
+  if (script) bits.push(script[0].trim());
+  if (against) bits.push(against[0].trim());
+  return bits.join(" ");
 }
 
 function edgeHow(pick) {
+  const told = storyHow(pick);
+  if (told) return [told, storyKeep(pick && pick.how), pick && pick.fairEx ? fairLine(pick) : ""].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   let how = String((pick && pick.how) || "").trim();
   const row = pick && edgeGap(pick.hits, pick.n, pick.need, pick.odds);
   if (!row) return pick && pick.fairEx ? `${how}${fairLine(pick)}`.trim() : how;
@@ -172,9 +218,9 @@ function edgeHow(pick) {
   const used = moved ? moved.used : row.pulled;
   const gap = Math.round((used - row.price) * 1000) / 10;
   const clause = pullClause(pick.n, row.pulled, used, gap, moved && moved.shift, pick.matchupNote);
-  const block = /\d+ games get pulled toward 50% by adding 20 games at that rate[\s\S]*?(?=\s+The other books|\s+The script backs|\s+The matchup works|\s+He starts|\s+His minutes|\s+Cushion:|$)/;
+  const block = /(?:\d+ games get pulled toward 50%|Pull that (?:hot stretch|game) toward a longer run), add 20 games at that rate[\s\S]*?(?=\s+The other books|\s+The script backs|\s+The matchup works|\s+He starts|\s+His minutes|\s+The touches|\s+He has the job|\s+His average|\s+Cushion:|$)/;
   if (block.test(how)) how = how.replace(block, clause);
-  else if (!/pulled toward 50%/.test(how)) {
+  else if (!/pulled toward 50%|add 20 games at that rate/.test(how)) {
     if (/clears the price by [\d.]+ percentage points/.test(how)) how = how.replace(/,?\s*so his record clears the price by [\d.]+ percentage points\.?/, `. ${clause}`);
     else how = how ? `${how} ${clause}` : clause;
   }

@@ -105,59 +105,13 @@ function startTeam(board, pick) {
 function startRecWhy(pick) {
   const box = document.createElement("div");
   box.className = "desk-rec-why";
-  const tips = [];
-  if (pick && pick.golden) tips.push({ label: "Golden Ticket", tip: "Golden Ticket: −120 to +120, and it has hit 60% or more." });
-  if (pick && pick.silver) tips.push({ label: "Silver Ticket", tip: "Silver Ticket: −150 to +150, and it has hit 55% or more." });
-  if (pick && pick.bronze) tips.push({ label: "Bronze Ticket", tip: "Bronze Ticket: −200 to +200, and it has hit 50% or more." });
-  if (typeof scriptKindSay === "function" && pick) {
-    const say = scriptKindSay(pick);
-    if (say && say.text && say.tip) tips.push({ label: say.text, tip: say.tip });
-  }
-  if (pick && (pick.role === "solid" || pick.role === "thin")) {
-    const nfl = String(pick.sport || "").toUpperCase() === "NFL";
-    tips.push({
-      label: pick.role === "solid" ? "Steady role" : "Thin role",
-      tip: pick.role === "solid"
-        ? (nfl ? "He has the job and the touches have held." : "His minutes and role look locked in.")
-        : (nfl ? "The touches are easy to take away." : "His minutes are thin, so the opportunity can vanish."),
-    });
-  }
-  if (pick && pick.cushion) {
-    const tip = typeof scriptCushionTip === "function" ? scriptCushionTip(pick) : "Cushion: he has room above the line, so a soft night can still cash.";
-    const nums = typeof scriptCushionNums === "function" ? scriptCushionNums(pick) : null;
-    const n1 = (value) => {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return "";
-      return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
-    };
-    tips.push({
-      label: "Cushion",
-      tip,
-      detail: nums
-        ? `Projected ${n1(nums.avg)} · Line ${n1(nums.line)} · Cushion +${n1(nums.room)} (${Math.round(nums.pct * 100)}%)`
-        : "",
-    });
-  }
   const said = typeof edgeHow === "function" ? edgeHow(pick) : (pick && pick.how) || "";
-  if (said) {
-    const why = document.createElement("p");
-    why.className = "desk-rec-why-how";
-    why.innerHTML = `<em>Why:</em> ${typeof esc === "function" ? esc(said) : String(said)}`;
-    box.append(why);
-  }
-  tips.forEach((row) => {
-    const line = document.createElement("p");
-    line.className = "desk-rec-why-tag";
-    line.innerHTML = `<b>${typeof esc === "function" ? esc(row.label) : row.label}</b> ${typeof esc === "function" ? esc(row.tip) : row.tip}`;
-    box.append(line);
-    if (row.detail) {
-      const detail = document.createElement("p");
-      detail.className = "desk-rec-why-nums";
-      detail.textContent = row.detail;
-      box.append(detail);
-    }
-  });
-  return box.childNodes.length ? box : null;
+  if (!said) return null;
+  const why = document.createElement("p");
+  why.className = "desk-rec-why-how";
+  why.textContent = said;
+  box.append(why);
+  return box;
 }
 
 function startCard(board, pick, card) {
@@ -514,7 +468,7 @@ function startRecUp(pick) {
 
 function startRecPool(games, opts) {
   if (startOnRecPage() && typeof tagStackPayReady === "function" && !tagStackPayReady() && typeof tagStackPayLoad === "function") tagStackPayLoad();
-  if (!homeRecs || (homeRecs.loading && !(homeRecs.picks || []).length)) return { status: "loading", picks: [], league: "" };
+  if (!homeRecs || ((homeRecs.loading || homeRecs.fault) && !(homeRecs.picks || []).length)) return { status: "loading", picks: [], league: "" };
   if (!(homeRecs.picks || []).length) return { status: (homeRecs.want || "auto") !== "week" ? "tonight" : "empty", picks: [], league: "" };
   const league = opts && Object.prototype.hasOwnProperty.call(opts, "league")
     ? (opts.league || "")

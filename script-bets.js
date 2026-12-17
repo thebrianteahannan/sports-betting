@@ -80,16 +80,23 @@ function propRecords(rows, log) {
 function sign(odds) { return odds > 0 ? `+${odds}` : String(odds); }
 
 function pullClause(n, pulled, used, gap, shift, note) {
-  const move = shift ? ` The ${note || "matchup"} ${shift < 0 ? `takes ${n1(Math.abs(shift))} points off it` : `adds ${n1(shift)} points`}, and the chance we use is ${pct(used)}` : "";
-  const head = shift
-    ? `${n} games get pulled toward 50% by adding 20 games at that rate, to ${pct(pulled)}.${move}`
-    : `${n} games get pulled toward 50% by adding 20 games at that rate, and the chance we use is ${pct(used)}`;
-  const hot = Number(n) === 1 ? "That game ran hot" : `Those ${n} games ran hot`;
-  if (gap >= 10) return `${head}. That chance sits ${n1(gap)} points above the price. ${hot}, and that is too far from the price to trust.`;
-  if (gap >= 3) return `${head}. That chance sits ${n1(gap)} points above the price.`;
-  if (gap > 0.05) return `${head}, which sits ${n1(gap)} points above the price.`;
-  if (gap < -0.05) return `${head}, which comes up ${n1(Math.abs(gap))} points short of the price.`;
-  return `${head}, which lands on the price.`;
+  const stretch = Number(n) === 1 ? "Pull that game toward a longer run" : "Pull that hot stretch toward a longer run";
+  const chance = shift
+    ? `add 20 games at that rate, to ${pct(pulled)}. The ${note || "matchup"} ${shift < 0 ? `takes ${n1(Math.abs(shift))} points off it` : `adds ${n1(shift)} points`}, and the chance we use is ${pct(used)}`
+    : `add 20 games at that rate, and the chance we use is ${pct(used)}`;
+  if (gap >= 10) return `${stretch}, ${chance}, still ${n1(gap)} points above the price. That stretch ran too hot to trust.`;
+  if (gap >= 3) return `${stretch}, ${chance}, still ${n1(gap)} points above the price.`;
+  if (gap > 0.05) return `${stretch}, ${chance}, which sits ${n1(gap)} points above the price.`;
+  if (gap < -0.05) return `${stretch}, ${chance}, which comes up ${n1(Math.abs(gap))} points short of the price.`;
+  return `${stretch}, ${chance}, which lands on the price.`;
+}
+
+function storyCash(odds) {
+  const o = Number(odds);
+  if (!Number.isFinite(o) || !o) return "";
+  const win = o > 0 ? (5 * o) / 100 : (5 * 100) / Math.abs(o);
+  const cents = Math.round(win * 100) / 100;
+  return `$${Math.abs(cents - Math.round(cents)) < 0.005 ? Math.round(cents) : cents.toFixed(2)}`;
 }
 
 function howPick(pick) {
@@ -112,11 +119,22 @@ function howPick(pick) {
       : "";
   const info = pick.cushionSet ? { on: !!pick.cushion, avg: Number(pick.avg), line: Number(pick.reach), room: Number(pick.avg) - Number(pick.reach), pct: Number(pick.reach) > 0 ? (Number(pick.avg) - Number(pick.reach)) / Number(pick.reach) : 0 } : (typeof betCushionInfo === "function" ? betCushionInfo(pick) : null);
   const cushion = info && info.on
-    ? ` Cushion: average ${n1(info.avg)} vs line ${n1(info.line)} (+${n1(info.room)}, ${Math.round(info.pct * 100)}%), so a soft night can still cash.`
+    ? ` His average sits ${n1(info.room)} above the line, so a quiet night can still cash.`
     : pick.cushion
-      ? ` His average sits ${n1(pick.avg - pick.reach)} above the line, so he has room and can still cash a quiet night.`
+      ? ` His average sits ${n1(pick.avg - pick.reach)} above the line, so a quiet night can still cash.`
       : "";
-  return `He averages ${n1(pick.avg)} ${pick.word || WORDS[pick.stat]} over his last ${pick.n} games and reached ${pick.reach} in ${pick.hits} of them (${Math.round(rate * 100)}%). At ${sign(pick.odds)} the bet needs ${pct(pick.need)}.${pulled}${role}${cushion}${pick.why ? ` The script backs it: ${pick.why}` : ""}${pick.against ? ` The matchup works against it: ${pick.against}` : ""}`;
+  const nfl = String(pick.sport || "").toUpperCase() === "NFL";
+  const roleLine = pick.role === "thin"
+    ? (nfl ? " The touches are easy to take away." : role)
+    : pick.role === "solid"
+      ? (nfl ? " He has the job and the touches have held." : role)
+      : role;
+  const prop = String(pick.text || pick.label || `${n1(pick.reach)} ${pick.word || WORDS[pick.stat] || ""}`).replace(/\breceptions\b/ig, "catches").replace(/\s+/g, " ").trim();
+  const cash = storyCash(pick.odds);
+  const open = `${prop ? `${prop} at ` : ""}${sign(pick.odds)} only has to happen ${pct(pick.need)} of the time${cash ? `, and $5 returns ${cash}` : ""}.`;
+  const unit = String(pick.word || WORDS[pick.stat] || "").replace(/\breceptions\b/ig, "catches");
+  const record = `He has averaged ${n1(pick.avg)}${unit ? ` ${unit}` : ""} and gotten there in ${pick.hits} of his last ${pick.n}.`;
+  return `${open} ${record} ${pulled.trim()}${roleLine}${cushion}${pick.why ? ` The script backs it: ${pick.why}` : ""}${pick.against ? ` The matchup works against it: ${pick.against}` : ""}`;
 }
 
 function howTicket(legs, kind, teams) {

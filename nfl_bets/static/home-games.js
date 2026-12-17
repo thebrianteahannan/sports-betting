@@ -299,7 +299,9 @@ function homeRecsLoad(forceWhen) {
   const guest = document.body.classList.contains("needs-member");
   // Keep "week" once chosen — paint() calls this with no arg and used to wipe it back to tonight.
   const want = forceWhen === "week" || forceWhen === "auto" ? forceWhen : ((homeRecs && homeRecs.want) || "auto");
-  if (homeRecs && homeRecs.guest === guest && homeRecs.want === want && (homeRecs.loading || Date.now() - homeRecs.at < 10 * 60 * 1000)) return;
+  const held = homeRecs && (homeRecs.picks || []).length;
+  const wait = held && !homeRecs.fault ? 10 * 60 * 1000 : 20000;
+  if (homeRecs && homeRecs.guest === guest && homeRecs.want === want && (homeRecs.loading || Date.now() - homeRecs.at < wait)) return;
   homeRecs = { loading: true, at: Date.now(), picks: (homeRecs && homeRecs.picks) || [], guest, want };
   const url = guest
     ? (want === "week" ? "/api/top-picks?when=week" : "/api/sample")
@@ -321,7 +323,7 @@ function homeRecsLoad(forceWhen) {
     homeGamesPaint();
     if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1);
     if (typeof manageRefresh === "function") manageRefresh();
-  }).catch((error) => { console.log("[home-games] could not load top picks", error); if (homeRecs && homeRecs.want === want) { homeRecs = { at: Date.now(), picks: [], guest: document.body.classList.contains("needs-member"), want }; homeGamesPaint(); if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1); } });
+  }).catch((error) => { console.log("[home-games] could not load top picks", error); if (homeRecs && homeRecs.want === want) { homeRecs = { at: Date.now(), picks: (homeRecs && homeRecs.picks) || [], fault: true, guest: document.body.classList.contains("needs-member"), want }; homeGamesPaint(); if (typeof startPaint === "function" && document.querySelector("#desk-glass-in .find-start")) startPaint(1); } });
 }
 
 function homeRecStartSay(text, sport) {
@@ -638,7 +640,7 @@ function homeWeekNote(box, league) {
 
 function homeRecRows(games, box) {
   const note = (text) => { const line = document.createElement("p"); line.className = "desk-games-note"; line.textContent = text; return [line]; };
-  if (!homeRecs || (homeRecs.loading && !homeRecs.picks.length)) return note("Looking up the picks.");
+  if (!homeRecs || ((homeRecs.loading || homeRecs.fault) && !homeRecs.picks.length)) return note("Looking up the picks.");
   if (!homeRecs.picks.length) {
     if ((homeRecs.want || "auto") !== "week") return [homeWeekNote(box, "")];
     return note("No picks are posted yet.");

@@ -474,10 +474,14 @@ const manageTeamWait = new Set();
 let manageTeamRefresh = false;
 
 function manageTeamBet(leg) {
-  const blob = `${(leg && leg.market) || ""} ${(leg && leg.label) || ""}`;
+  const market = String((leg && leg.market) || "");
+  const label = String((leg && leg.label) || "");
   const who = String((leg && leg.player) || "").trim();
   if (who && !/^(over|under)$/i.test(who)) return false;
-  return /@/.test(String((leg && leg.match) || "")) && /\b(total|spread|moneyline|money line|over|under)\b/i.test(blob);
+  if (!/@/.test(String((leg && leg.match) || ""))) return false;
+  if (!/\b(spread|moneyline|money line|total)\b/i.test(`${market} ${label}`)) return false;
+  if (/\b(reception|yard|rebound|assist|three|shot|goal|save|touchdown|\btd\b|carry|target|rush|pass)\b/i.test(`${market} ${label}`) && !/\b(total points|game total|team total)\b/i.test(market)) return false;
+  return true;
 }
 
 function manageTeamAsk(leg) {
@@ -567,7 +571,7 @@ function manageLegNote(leg) {
     blow.textContent = card.blowout.tag;
     row.append(blow);
   }
-  const stats = card.stats || [];
+  const stats = (card.stats || []).filter((stat) => manageTeamBet(leg) || manageStatOn(leg, stat.label));
   const swings = stats.filter((stat) => stat.tag === "Volatile");
   const steady = stats.filter((stat) => stat.tag !== "Volatile");
   if (swings.length) row.append(manageStatLine("vol", "Swings", swings, leg, card.games));

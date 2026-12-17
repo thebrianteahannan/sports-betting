@@ -799,6 +799,22 @@ function manageOddsPull(leg) {
   return fetch(`/api/price-history?${q}`, { credentials: "same-origin" }).then((res) => (res.ok ? res.json() : { series: [] })).catch(() => ({ series: [] }));
 }
 
+function priceStory(series) {
+  const odds = (series || []).map((point) => Number(point && (point.odds != null ? point.odds : point[0]))).filter((n) => Number.isFinite(n) && n);
+  const say = (n) => (n > 0 ? `+${n}` : String(n));
+  if (odds.length < 2 || odds.every((n) => n === odds[0])) return "The price has not moved.";
+  return `The price moved from ${say(odds[0])} to ${say(odds[odds.length - 1])}.`;
+}
+
+function priceTell(host, line) {
+  if (!host || !line) return false;
+  const story = host.querySelector(".manage-how, .desk-rec-why-how");
+  if (!story || /The price (?:has not moved|moved from)\b/.test(story.textContent)) return !!story;
+  const text = story.textContent.trim().replace(/\.?$/, ".");
+  story.textContent = `${text} ${line}`;
+  return true;
+}
+
 function manageOddsChart(host, legs, keep) {
   if (!host) return;
   const had = host.querySelector(":scope > .manage-price-chart");
@@ -816,12 +832,13 @@ function manageOddsChart(host, legs, keep) {
     if (!box.isConnected) return;
     const series = (legs || []).length > 1 ? manageParlaySeries(legs, packs) : ((packs[0] && packs[0].series) || []);
     box.replaceChildren();
-    if (series.length < 2) {
-      note.textContent = "The price has not moved.";
+    const line = priceStory(series);
+    if (!priceTell(host, line)) {
+      note.textContent = line;
       box.append(note);
-      return;
     }
-    box.append(priceMoveChart(series));
+    if (series.length >= 2) box.append(priceMoveChart(series));
+    else if (!box.childNodes.length) box.remove();
   }).catch(() => {
     if (!box.isConnected) return;
     note.textContent = "The price did not come back.";
