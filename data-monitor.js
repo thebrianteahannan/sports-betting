@@ -80,10 +80,18 @@ function join(job, beat) {
   const at = Number(beat && beat.at) || 0;
   const age = at ? Date.now() - at : Infinity;
   const ask = !job.intervalSec;
+  const started = Number(beat && beat.startedAt) || 0;
+  const usual = Number(beat && beat.usualMs) || 0;
+  const cap = Math.max(usual * 3, job.intervalSec ? job.intervalSec * 2000 : 120000, 120000);
+  const running = !!(beat && beat.run && started && Date.now() - started < cap);
   let fresh = false;
   let waiting = !beat;
   let status = "Has not reported yet.";
-  if (beat && ask) {
+  if (running) {
+    waiting = false;
+    fresh = true;
+    status = "In progress.";
+  } else if (beat && ask) {
     waiting = false;
     fresh = beat.ok !== false;
     status = beat.ok === false
@@ -92,13 +100,16 @@ function join(job, beat) {
   } else if (beat && beat.ok === false) {
     waiting = false;
     status = beat.note ? `Failed. ${beat.note}` : "The last pass failed.";
+  } else if (beat && beat.run && started) {
+    waiting = false;
+    status = `Started at ${when(started)} and did not finish.`;
   } else if (beat && age > job.intervalSec * 2000) {
     waiting = false;
     status = `Quiet. Last run ${when(at)}.`;
   } else if (beat) {
     fresh = true;
     waiting = false;
-    status = `Running. Last run ${when(at)}.${beat.note ? ` ${beat.note}` : ""}`;
+    status = `Last run ${when(at)}. On time.${beat.note ? ` ${beat.note}` : ""}`;
   }
   return {
     id: job.id,
@@ -111,6 +122,9 @@ function join(job, beat) {
     screens: job.screens,
     fresh,
     waiting,
+    running,
+    startedAt: running ? started : 0,
+    usualMs: usual,
     status,
   };
 }
@@ -143,15 +157,42 @@ async function view() {
   return { jobs };
 }
 
+async function priorOf(id) {
+  const here = place();
+  const { kv } = require("./live-recs");
+  const rows = await kv(`?k=eq.${encodeURIComponent(`bets/monitor/${here}/${id}`)}&select=v`);
+  const value = rows && rows[0] && rows[0].v;
+  return value && typeof value === "object" ? value : {};
+}
+
+async function writeBeat(id, body) {
+  const here = place();
+  const { kv } = require("./live-recs");
+  await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: `bets/monitor/${here}/${id}`, v: { id, place: here, ...body } } });
+}
+
+async function begin(id) {
+  try {
+    const prior = await priorOf(id);
+    const now = Date.now();
+    await writeBeat(id, { at: now, ok: true, run: true, startedAt: now, usualMs: Number(prior.usualMs) || 0, note: "" });
+  } catch (error) {
+    console.error("monitor begin failed:", id, error && error.message);
+  }
+}
+
 async function mark(id, ok, note) {
   try {
-    const here = place();
-    const { kv } = require("./live-recs");
-    const body = { id, place: here, at: Date.now(), ok: !!ok, note: String(note || "").slice(0, 180) };
-    await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: `bets/monitor/${here}/${id}`, v: body } });
+    const prior = await priorOf(id);
+    const now = Date.now();
+    const started = prior.run && Number(prior.startedAt) ? Number(prior.startedAt) : 0;
+    const took = started && now > started ? now - started : 0;
+    let usual = Number(prior.usualMs) || 0;
+    if (took > 80 && took < 30 * 60000) usual = usual ? Math.round(usual * 0.7 + took * 0.3) : took;
+    await writeBeat(id, { at: now, ok: !!ok, run: false, startedAt: started || now, finishedAt: now, tookMs: took, usualMs: usual, note: String(note || "").slice(0, 180) });
   } catch (error) {
     console.error("monitor mark failed:", id, error && error.message);
   }
 }
 
-module.exports = { view, mark };
+module.exports = { view, mark, begin };

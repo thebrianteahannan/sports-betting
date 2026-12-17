@@ -62,8 +62,18 @@ def _board_report(ok: bool, note: str) -> None:
         return
 
 
+def _board_begin() -> None:
+    try:
+        from nfl_bets.cloud import report_begin
+
+        report_begin("board")
+    except Exception:  # noqa: BLE001
+        return
+
+
 def run() -> dict[str, Any]:
     with _LOCK:
+        _board_begin()
         try:
             payload = _run()
         except Exception as exc:

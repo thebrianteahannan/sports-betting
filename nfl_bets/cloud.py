@@ -372,16 +372,61 @@ def _get(key: str) -> Any:
     return None
 
 
+def _monitor_key(job_id: str) -> str:
+    return f"bets/monitor/mac-nfl-bets/{job_id}"
+
+
+def _monitor_prior(job_id: str) -> dict[str, Any]:
+    try:
+        got = _get(_monitor_key(job_id))
+    except RuntimeError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def report_begin(job_id: str) -> None:
+    """The pull just started. The Data tab counts from here."""
+    if not configured():
+        return
+    prior = _monitor_prior(job_id)
+    now = int(time.time() * 1000)
+    try:
+        _put(_monitor_key(job_id), {
+            "id": job_id,
+            "place": "mac-nfl-bets",
+            "at": now,
+            "ok": True,
+            "run": True,
+            "startedAt": now,
+            "usualMs": int(prior.get("usualMs") or 0),
+            "note": "",
+        })
+    except RuntimeError:
+        return
+
+
 def report(job_id: str, ok: bool, note: str) -> None:
     """One line from this Mac checker, for the admin Data tab on either site."""
     if not configured():
         return
+    prior = _monitor_prior(job_id)
+    now = int(time.time() * 1000)
+    started = int(prior.get("startedAt") or 0) if prior.get("run") else 0
+    took = now - started if started and now > started else 0
+    usual = int(prior.get("usualMs") or 0)
+    if 80 < took < 30 * 60 * 1000:
+        usual = round(usual * 0.7 + took * 0.3) if usual else took
     try:
-        _put(f"bets/monitor/mac-nfl-bets/{job_id}", {
+        _put(_monitor_key(job_id), {
             "id": job_id,
             "place": "mac-nfl-bets",
-            "at": int(time.time() * 1000),
+            "at": now,
             "ok": bool(ok),
+            "run": False,
+            "startedAt": started or now,
+            "finishedAt": now,
+            "tookMs": took,
+            "usualMs": usual,
             "note": str(note or "")[:180],
         })
     except RuntimeError:

@@ -71,6 +71,15 @@ _NOT_PLAYER = {
 _KEYS = '(waived OR waivers OR "parting ways" OR "injury report" OR questionable OR doubtful OR "ruled out" OR inactive OR "snap count" OR "pitch count" OR "will start" OR "will play" OR "expected to play")'
 
 
+def _begin() -> None:
+    try:
+        from nfl_bets.cloud import report_begin
+
+        report_begin("news")
+    except Exception:
+        return
+
+
 def _report(ok: bool, note: str) -> None:
     try:
         from nfl_bets.cloud import report
@@ -89,6 +98,7 @@ def refresh(games: list[dict]) -> None:
 
 
 def _refresh(games: list[dict]) -> None:
+    _begin()
     path = out_dir() / "beats.json"
     if path.is_file() and time.time() - path.stat().st_mtime < _SKIP.total_seconds():
         _share(path)

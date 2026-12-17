@@ -1436,6 +1436,7 @@ server.listen(PORT, "0.0.0.0", () => {
   const warm = () => wantTick("warm", async () => {
     let note = "";
     let failed = "";
+    await require("./data-monitor").begin("picks");
     try {
       kvSweep();
       const now = await board();
@@ -1464,13 +1465,13 @@ server.listen(PORT, "0.0.0.0", () => {
     require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error));
     require("./data-monitor").mark("picks", !failed, failed || note);
   });
-  const fair = () => wantTick("fair", () => require("./live-recs").fairTick().then(() => {
+  const fair = () => wantTick("fair", () => require("./data-monitor").begin("fair").then(() => require("./live-recs").fairTick()).then(() => {
     require("./data-monitor").mark("fair", true, "Checked the other books.");
   }).catch((error) => {
     require("./data-monitor").mark("fair", false, error && error.message);
     console.error("fair price failed:", error);
   }));
-  const liveTick = () => wantTick("live", () => require("./live-api").liveBoard(true, { refresh: true }).then((boardNow) => {
+  const liveTick = () => wantTick("live", () => require("./data-monitor").begin("live").then(() => require("./live-api").liveBoard(true, { refresh: true })).then((boardNow) => {
     const live = (boardNow && boardNow.live || []).length;
     const next = (boardNow && boardNow.next || []).length;
     require("./data-monitor").mark("live", true, `${live} in progress, ${next} coming up.`);
