@@ -372,6 +372,22 @@ def _get(key: str) -> Any:
     return None
 
 
+def report(job_id: str, ok: bool, note: str) -> None:
+    """One line from this Mac checker, for the admin Data tab on either site."""
+    if not configured():
+        return
+    try:
+        _put(f"bets/monitor/mac-nfl-bets/{job_id}", {
+            "id": job_id,
+            "place": "mac-nfl-bets",
+            "at": int(time.time() * 1000),
+            "ok": bool(ok),
+            "note": str(note or "")[:180],
+        })
+    except RuntimeError:
+        return
+
+
 def _put(key: str, value: Any) -> None:
     _request(
         "kv",

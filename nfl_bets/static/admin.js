@@ -30,7 +30,7 @@ function loginWhen(stamp) {
 }
 
 function showAdminTab(name) {
-  ["members", "notes", "laws", "errors", "issues", "egress", "fantasy", "sell"].forEach((id) => {
+  ["members", "notes", "laws", "errors", "issues", "egress", "fantasy", "sell", "data"].forEach((id) => {
     const pane = document.getElementById(`admin-${id}`);
     if (pane) pane.hidden = id !== name;
     const button = document.querySelector(`[data-admin-tab="${id}"]`);
@@ -421,6 +421,7 @@ function bindAdmin() {
       if (button.dataset.adminTab === "laws" && window.paintLaws) window.paintLaws();
       if (button.dataset.adminTab === "fantasy" && window.paintFantasyUse) paintFantasyUse();
       if (button.dataset.adminTab === "egress") loadEgress();
+      if (button.dataset.adminTab === "data" && window.loadDataMonitor) loadDataMonitor();
       if (button.dataset.adminTab === "issues" && window.loadIssues) loadIssues();
     }
   });

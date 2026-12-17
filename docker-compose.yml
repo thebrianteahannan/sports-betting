@@ -19,6 +19,7 @@ services:
       - .env
     environment:
       PORT: "3000"
+      MONITOR_PLACE: "mac"
     volumes:
       - .:/app
   nfl-bets:

@@ -71,13 +71,32 @@ _NOT_PLAYER = {
 _KEYS = '(waived OR waivers OR "parting ways" OR "injury report" OR questionable OR doubtful OR "ruled out" OR inactive OR "snap count" OR "pitch count" OR "will start" OR "will play" OR "expected to play")'
 
 
+def _report(ok: bool, note: str) -> None:
+    try:
+        from nfl_bets.cloud import report
+
+        report("news", ok, note)
+    except Exception:
+        return
+
+
 def refresh(games: list[dict]) -> None:
+    try:
+        _refresh(games)
+    except Exception as exc:
+        _report(False, str(exc))
+        raise
+
+
+def _refresh(games: list[dict]) -> None:
     path = out_dir() / "beats.json"
     if path.is_file() and time.time() - path.stat().st_mtime < _SKIP.total_seconds():
         _share(path)
+        _report(True, "Kept the notes. They were still fresh.")
         return
     clubs = _clubs(games)
     if not clubs:
+        _report(True, "No club with an open game.")
         return
     found: list[dict] = []
     ok = False
@@ -103,11 +122,13 @@ def refresh(games: list[dict]) -> None:
             ok = ok or hit
             found.extend(rows)
     if not ok:
+        _report(False, "The news feeds did not answer.")
         return
     prior = [row for row in (read_json(path, {}).get("breaks") or []) if _still(row)]
     kept = _dedupe([*_breaks(found), *prior])
     write_json(path, {"at": datetime.now(timezone.utc).isoformat(), "breaks": kept[:140]})
     _share(path)
+    _report(True, f"{min(len(kept), 140)} notes.")
 
 
 def _share(path) -> None:

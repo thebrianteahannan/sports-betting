@@ -320,7 +320,9 @@ const lastProps = new Map();
 
 function logPrices(game, rows) {
   if (!game || !rows || !rows.length) return;
-  try { require("./price-log").note(game, rows); } catch (error) { console.error("price log failed:", error); }
+  try { require("./price-log").note(game, rows); } catch (error) { console.error("price log failed:", error); return; }
+  const match = String(game.match || "a game");
+  require("./data-monitor").mark("prices", true, `${rows.length} prices on ${match}.`);
 }
 
 function rememberProps(id, rows) {

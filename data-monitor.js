@@ -1,0 +1,157 @@
+/** Heartbeats from the checker and from each site process. The admin tab reads them back. */
+
+const JOBS = [
+  {
+    id: "board",
+    checker: true,
+    name: "FanDuel board",
+    process: "python -m nfl_bets.refresh, from loop.sh",
+    interval: "Every 10 minutes, and once when the container starts.",
+    intervalSec: 600,
+    data: "Writes the games, the parlay cards, and the strategy tickets. Publishes the board and the archive.",
+    screens: "Games, History, and Build a bet.",
+  },
+  {
+    id: "news",
+    checker: true,
+    name: "News",
+    process: "python -m nfl_bets.refresh, then the beat pull",
+    interval: "Every 10 minutes. A file younger than 8 minutes is kept and published again.",
+    intervalSec: 600,
+    data: "Writes the beat notes for clubs with an open game.",
+    screens: "News.",
+  },
+  {
+    id: "live",
+    name: "Live scores",
+    process: "node server.js, the live timer",
+    interval: "Every 20 seconds.",
+    intervalSec: 20,
+    data: "Pulls the ESPN scoreboard for the games in progress.",
+    screens: "Live Games.",
+  },
+  {
+    id: "picks",
+    name: "Picks",
+    process: "node server.js, the warm timer",
+    interval: "Every 10 minutes.",
+    intervalSec: 600,
+    data: "Refreshes the pick list, keeps props for games inside two hours, notes when props first post, seeds and prunes the price log, rebuilds the price clocks, then grades settled picks.",
+    screens: "Players, Games, Quick Add, and History.",
+  },
+  {
+    id: "fair",
+    name: "Other books",
+    process: "node server.js, the fair timer",
+    interval: "Every 30 minutes.",
+    intervalSec: 1800,
+    data: "Writes the fair price from the other books onto the picks.",
+    screens: "The story line on a pick.",
+  },
+  {
+    id: "prices",
+    name: "Price points",
+    process: "node server.js, when a game's props are pulled",
+    interval: "When a page asks.",
+    intervalSec: 0,
+    data: "Stores a price point when the number changes.",
+    screens: "The price chart on a pick.",
+  },
+];
+
+function place() {
+  return process.env.MONITOR_PLACE === "mac" ? "mac" : "live";
+}
+
+function placeName(name) {
+  if (name === "mac-nfl-bets") return "Mac, Docker container nfl-bets, port 8793";
+  if (name === "mac") return "Mac, Docker container sportsbetting, port 3000";
+  if (name === "live") return "Live site";
+  return "The Mac site or the live site";
+}
+
+function when(at) {
+  const n = Number(at);
+  if (!Number.isFinite(n) || !n) return "";
+  return `${new Date(n).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
+}
+
+function join(job, beat) {
+  const at = Number(beat && beat.at) || 0;
+  const age = at ? Date.now() - at : Infinity;
+  const ask = !job.intervalSec;
+  let fresh = false;
+  let waiting = !beat;
+  let status = "Has not reported yet.";
+  if (beat && ask) {
+    waiting = false;
+    fresh = beat.ok !== false;
+    status = beat.ok === false
+      ? `When a page asks. ${beat.note || "The last write failed."}`
+      : `When a page asks. Last write ${when(at)}.`;
+  } else if (beat && beat.ok === false) {
+    waiting = false;
+    status = beat.note ? `Failed. ${beat.note}` : "The last pass failed.";
+  } else if (beat && age > job.intervalSec * 2000) {
+    waiting = false;
+    status = `Quiet. Last run ${when(at)}.`;
+  } else if (beat) {
+    fresh = true;
+    waiting = false;
+    status = `Running. Last run ${when(at)}.${beat.note ? ` ${beat.note}` : ""}`;
+  }
+  return {
+    id: job.id,
+    place: (beat && beat.place) || "",
+    name: job.name,
+    where: beat && beat.place ? placeName(beat.place) : (job.checker ? placeName("mac-nfl-bets") : placeName("")),
+    process: job.process,
+    interval: job.interval,
+    data: job.data,
+    screens: job.screens,
+    fresh,
+    waiting,
+    status,
+  };
+}
+
+async function beats() {
+  const { kv } = require("./live-recs");
+  const rows = await kv(`?k=like.${encodeURIComponent("bets/monitor/")}*&select=k,v`);
+  return (rows || []).map((row) => {
+    const value = row && row.v && typeof row.v === "object" ? row.v : {};
+    const parts = String((row && row.k) || "").split("/");
+    return { ...value, place: value.place || parts[2] || "", id: value.id || parts[3] || "" };
+  }).filter((row) => row.id);
+}
+
+async function view() {
+  let rows = [];
+  try { rows = await beats(); } catch (error) { rows = []; }
+  const byJob = new Map();
+  rows.forEach((row) => {
+    const list = byJob.get(row.id) || [];
+    list.push(row);
+    byJob.set(row.id, list);
+  });
+  const jobs = [];
+  JOBS.forEach((job) => {
+    const hits = (byJob.get(job.id) || []).filter((row) => !job.checker || row.place === "mac-nfl-bets");
+    if (!hits.length) jobs.push(join(job, null));
+    else hits.forEach((hit) => jobs.push(join(job, hit)));
+  });
+  return { jobs };
+}
+
+async function mark(id, ok, note) {
+  try {
+    const here = place();
+    const { kv } = require("./live-recs");
+    const body = { id, place: here, at: Date.now(), ok: !!ok, note: String(note || "").slice(0, 180) };
+    await kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: `bets/monitor/${here}/${id}`, v: body } });
+  } catch (error) {
+    console.error("monitor mark failed:", id, error && error.message);
+  }
+}
+
+module.exports = { view, mark };

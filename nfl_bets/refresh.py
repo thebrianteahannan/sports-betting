@@ -53,9 +53,27 @@ _SOURCES = [
 ]
 
 
+def _board_report(ok: bool, note: str) -> None:
+    try:
+        from nfl_bets.cloud import report
+
+        report("board", ok, note)
+    except Exception:  # noqa: BLE001
+        return
+
+
 def run() -> dict[str, Any]:
     with _LOCK:
-        return _run()
+        try:
+            payload = _run()
+        except Exception as exc:
+            _board_report(False, str(exc))
+            raise
+        errors = payload.get("errors") or []
+        games = len(payload.get("games") or [])
+        note = f"{games} games. {errors[0]}" if errors else f"{games} games."
+        _board_report(not errors, note)
+        return payload
 
 
 def _run() -> dict[str, Any]:

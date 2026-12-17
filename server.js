@@ -770,7 +770,7 @@ async function onRequest(req, res) {
       send(res, 200, require("./script-bundle").bundlePage().moreCss, TYPES[".css"], "no-store");
       return;
     }
-    if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
+    if (req.method === "GET" && ["/app.css", "/app.js", "/desk.css", "/desk.js", "/choose.js", "/lessons.js", "/swipe.js", "/stars.js", "/filters.js", "/members.js", "/billing.js", "/ones.js", "/stack.js", "/stack-more.js", "/game-stacks.js", "/game-four.js", "/stack-grade.js", "/close-calls.js", "/nba-script.js", "/blowout-proof.js", "/hows.js", "/player-card.js", "/find.js", "/game-note.js", "/sift.js", "/find-sort.js", "/find-roster.js", "/club-theme.css", "/club-theme.js", "/tray-stack.js", "/club-colors.js", "/prop-seek.js", "/band-pick.js", "/top-bar.css", "/top-bar.js", "/game-guide.js", "/bet-shot.js", "/game-short.js", "/game-until.js", "/game-done.js", "/home-games.js", "/home-games.css", "/team-marks.js", "/rec-dial.js", "/rec-page.js", "/fav-teams.js", "/parlay-save.js", "/parlay-archive.js", "/friends.js", "/site-qr.js", "/site-qr.css", "/bird-tips.js", "/gate-sample.js", "/gate-sample.css", "/manifest.webmanifest", "/tv-ticker.js", "/tv-ticker.css", "/tv-lazy.js", "/leg-hist.js", "/leg-swap.js", "/leg-new.js", "/search-habit.js", "/habit-watch.js", "/live-stats.js", "/td-dive.js", "/prop-lines.js", "/reports.js", "/admin.js", "/data-monitor.js", "/slider-try.js", "/slider-try.css", "/row-slide.js", "/row-slide.css", "/sharecard.js", "/states.js", "/states.css", "/ask-bet.js", "/bet-ask.js", "/ask-bet.css", "/find-tray.css", "/slip.js", "/us-map.svg", "/doc-view.html", "/live.js", "/live-shot.js", "/live-read.js", "/live-pace.js", "/tray-live.js", "/who-bets.js", "/tray-live.css", "/rec-leg-tools.js", "/rec-leg-tools.css", "/tray-lock.js", "/tray-lock.css", "/leg-role.js", "/leg-role.css", "/leg-boost.js", "/rec-parlays.js", "/edge-prove.js", "/tag-stacks.js", "/edge-styles.js", "/rec-hit.js", "/price-trend.js", "/price-moves.js", "/start-picks.js", "/start-picks.css", "/manage-bets.js", "/manage-more.js", "/manage-bets.css", "/bank.js", "/slate-bet.js", "/fantasy.js", "/fantasy-seek.js", "/fantasy-admin.js", "/fantasy.css", "/quick-add.js", "/issue-ball.js", "/issue-ball.css", "/stack-brief.js", "/stack-brief.css", "/shared-tab.js", "/shared-tab.css", "/team-recs.js", "/team-recs.css", "/bet-from.js", "/bet-from.css", "/leg-hedge.js", "/leg-steady.js", "/leg-steady.css", "/stack-saved.js", "/stack-saved.css", "/chat.js", "/chat-card.js", "/chat.css", "/live.css", "/logo.png", "/favicon.ico", "/share-template.jpg"].includes(url.pathname)) {
       serveStatic(res, url.pathname.slice(1), keepFor(url));
       return;
     }
@@ -786,6 +786,12 @@ async function onRequest(req, res) {
       const user = await memberFrom(req);
       if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
       sendJson(res, require("./egress").view());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/admin/monitor") {
+      const user = await memberFrom(req);
+      if (!user || !isAdmin(user)) { sendJson(res, { error: "Sign in as an admin." }, 403); return; }
+      sendJson(res, await require("./data-monitor").view().catch(() => ({ jobs: [] })));
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/admin/mem") {
@@ -1428,6 +1434,8 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("Parlay of the Day site on port " + PORT);
   wantTick("prime", () => require("./price-log").prime());
   const warm = () => wantTick("warm", async () => {
+    let note = "";
+    let failed = "";
     try {
       kvSweep();
       const now = await board();
@@ -1447,14 +1455,29 @@ server.listen(PORT, "0.0.0.0", () => {
       } catch (error) {}
       const mem = memView();
       console.log("mem:", Math.round(mem.heapUsed / 1048576) + "MB heap", "kv=" + mem.kvCache, mem.who, mem.choose);
+      note = `${(now && now.games || []).length} games on the board.`;
     } catch (error) {
+      failed = (error && error.message) || "The pick pass failed.";
       console.error("live recs warm failed:", error);
     }
     await afterPage();
     require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error));
+    require("./data-monitor").mark("picks", !failed, failed || note);
   });
-  const fair = () => wantTick("fair", () => require("./live-recs").fairTick().catch((error) => console.error("fair price failed:", error)));
-  const liveTick = () => wantTick("live", () => require("./live-api").liveBoard(true, { refresh: true }).catch((error) => console.error("live board tick failed:", error)));
+  const fair = () => wantTick("fair", () => require("./live-recs").fairTick().then(() => {
+    require("./data-monitor").mark("fair", true, "Checked the other books.");
+  }).catch((error) => {
+    require("./data-monitor").mark("fair", false, error && error.message);
+    console.error("fair price failed:", error);
+  }));
+  const liveTick = () => wantTick("live", () => require("./live-api").liveBoard(true, { refresh: true }).then((boardNow) => {
+    const live = (boardNow && boardNow.live || []).length;
+    const next = (boardNow && boardNow.next || []).length;
+    require("./data-monitor").mark("live", true, `${live} in progress, ${next} coming up.`);
+  }).catch((error) => {
+    require("./data-monitor").mark("live", false, error && error.message);
+    console.error("live board tick failed:", error);
+  }));
   setTimeout(liveTick, 8000); setInterval(liveTick, 20000);
   setTimeout(warm, 30000); setInterval(warm, 10 * 60000);
   setTimeout(fair, 45000); setInterval(fair, 30 * 60000);
