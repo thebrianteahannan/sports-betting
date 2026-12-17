@@ -676,6 +676,8 @@
   font-weight: 600;
   line-height: 1.35;
 }
+.manage-board .manage-how.story-line { color: #f4f7fb; }
+.manage-board .story-hit { color: #e7c15a; font-weight: 800; }
 .manage-board .manage-tags .desk-rec-why,
 .manage-board .manage-tags .desk-rec-script { display: flex; flex-direction: column; gap: 0.28rem; }
 .manage-board .manage-tags .desk-rec-why-tag,

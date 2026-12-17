@@ -480,7 +480,7 @@ function manageTeamBet(leg) {
   if (who && !/^(over|under)$/i.test(who)) return false;
   if (!/@/.test(String((leg && leg.match) || ""))) return false;
   if (!/\b(spread|moneyline|money line|total)\b/i.test(`${market} ${label}`)) return false;
-  if (/\b(reception|yard|rebound|assist|three|shot|goal|save|touchdown|\btd\b|carry|target|rush|pass)\b/i.test(`${market} ${label}`) && !/\b(total points|game total|team total)\b/i.test(market)) return false;
+  if (/\b(receptions?|yards?|rebounds?|assists?|threes?|shots?|goals?|saves?|touchdowns?|tds?|carr(?:y|ies)|targets?|rush(?:ing)?|pass(?:ing)?)\b/i.test(`${market} ${label}`) && !/\b(total points|game total|team total)\b/i.test(market)) return false;
   return true;
 }
 

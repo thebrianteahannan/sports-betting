@@ -60,6 +60,30 @@ function legSwapStat(person, bet) {
   return market.replace(/\d+\+/g, "n+").replace(/^n\+\s+/, "").replace(/^made threes$/, "threes");
 }
 
+function legClearKey(bet) {
+  const text = `${(bet && bet.label) || ""} ${(bet && bet.market) || ""}`;
+  if (/\byard reception\b/i.test(text)) return "";
+  const plus = text.match(/(\d+(?:\.\d+)?)\s*\+/);
+  const over = text.match(/\bover\s+(\d+(?:\.\d+)?)/i);
+  let need = null;
+  if (plus) need = Number(plus[1]);
+  else if (over) {
+    const n = Number(over[1]);
+    if (Math.abs((n % 1) - 0.5) < 0.01) need = Math.round(n + 0.5);
+  }
+  return Number.isFinite(need) ? `over|${need}` : "";
+}
+
+function legDropTwins(rows, betOf) {
+  const seen = new Set();
+  return (rows || []).filter((row) => {
+    const key = legClearKey(betOf(row));
+    if (!key || seen.has(key)) return !key;
+    seen.add(key);
+    return true;
+  });
+}
+
 function legLineFind(key) {
   const old = parlayLeg.get(key);
   const board = legSwapBoard();
@@ -70,13 +94,14 @@ function legLineFind(key) {
   const under = (bet) => /\bunder\b/i.test(bet.label || "");
   const num = (bet) => Number((String(bet.label || "").replace(person.name, "").match(/\d+(?:\.\d+)?/) || String(bet.market || "").match(/\d+(?:\.\d+)?/) || [])[0]) || (stat(bet) === "touchdowns" ? 1 : 0);
   const seen = new Set(), same = (bet) => bet.label === old.label && bet.market === old.market;
-  return (person.bets || []).filter((bet) => {
+  const rows = (person.bets || []).filter((bet) => {
     const id = `${bet.label}|${bet.market}`;
     if (bet.match !== old.match || bet.kickoff !== old.kickoff || stat(bet) !== stat(old) || under(bet) !== under(old) || !Number(bet.odds) || seen.has(id)) return false;
     if (!same(bet) && parlayLeg.has(parlayKey(bet))) return false;
     seen.add(id);
     return true;
   }).map((bet) => ({ person, bet, now: same(bet) })).sort((a, b) => num(a.bet) - num(b.bet));
+  return legDropTwins(rows, (row) => row.bet);
 }
 
 function legGameWhat(bet) {

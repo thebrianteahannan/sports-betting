@@ -809,9 +809,17 @@ function priceStory(series) {
 function priceTell(host, line) {
   if (!host || !line) return false;
   const story = host.querySelector(".manage-how, .desk-rec-why-how");
-  if (!story || /The price (?:has not moved|moved from)\b/.test(story.textContent)) return !!story;
-  const text = story.textContent.trim().replace(/\.?$/, ".");
-  story.textContent = `${text} ${line}`;
+  if (!story) return false;
+  let bit = story.querySelector(":scope > .story-price");
+  if (!bit) {
+    const old = story.textContent.match(/The price (?:has not moved|moved from [^.]+)\./);
+    if (old && story.childNodes.length === 1 && story.firstChild.nodeType === 3) story.firstChild.textContent = story.firstChild.textContent.replace(old[0], "").replace(/\s+$/, "");
+    bit = document.createElement("b");
+    bit.className = "story-hit story-price";
+    if (story.textContent.trim()) story.append(document.createTextNode(" "));
+    story.append(bit);
+  }
+  bit.textContent = line;
   return true;
 }
 

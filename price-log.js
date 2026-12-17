@@ -332,6 +332,39 @@ function historyLine(text) {
   return hit ? Number(hit[0]) : null;
 }
 
+function historyStat(text) {
+  const fold = historyFold(text).replace(/\byds\b/g, "yards").replace(/\btds\b/g, "touchdowns");
+  if (/yard reception/.test(fold)) return "long reception";
+  if (/reception/.test(fold)) return "receptions";
+  if (/receiving yards/.test(fold)) return "receiving yards";
+  if (/rushing yards/.test(fold)) return "rushing yards";
+  if (/passing yards/.test(fold)) return "passing yards";
+  if (/rushing touchdowns/.test(fold)) return "rushing touchdowns";
+  if (/passing touchdowns/.test(fold)) return "passing touchdowns";
+  if (/receiving touchdowns/.test(fold)) return "receiving touchdowns";
+  if (/touchdown/.test(fold)) return "touchdowns";
+  if (/carries|rushing attempts/.test(fold)) return "carries";
+  if (/targets/.test(fold)) return "targets";
+  if (/shots on goal/.test(fold)) return "shots";
+  if (/\bgoals\b/.test(fold)) return "goals";
+  if (/assists/.test(fold)) return "assists";
+  if (/rebounds/.test(fold)) return "rebounds";
+  if (/\bthrees\b|3 pointers|3-pointers/.test(fold)) return "threes";
+  if (/\bpoints\b/.test(fold)) return "points";
+  return "";
+}
+
+function historyClear(text) {
+  const fold = historyFold(text);
+  if (/yard reception/.test(fold)) return null;
+  const plus = fold.match(/(\d+(?:\.\d+)?)\s*\+/);
+  const over = fold.match(/\bover\s+(\d+(?:\.\d+)?)/);
+  if (plus) return Number(plus[1]);
+  if (!over) return null;
+  const n = Number(over[1]);
+  return Math.abs((n % 1) - 0.5) < 0.01 ? Math.round(n + 0.5) : null;
+}
+
 function historyNear(kind, market) {
   const fold = (text) => historyFold(text).replace(/\banytime\b/g, "any time").replace(/\byds\b/g, "yards").replace(/\btds\b/g, "touchdowns").replace(/\btd\b/g, "touchdown");
   const a = fold(kind);
@@ -429,11 +462,15 @@ async function history(want) {
       const parts = String(key).split("\u0001");
       if (historyWho(parts[0]) !== who) return;
       const kind = historyFold(parts[1] || "");
+      const wantClear = historyClear(`${want && want.label || ""} ${want && want.market || ""}`);
+      const gotClear = historyClear(`${parts[0]} ${parts[1] || ""}`);
+      const stat = historyStat(market);
+      const sameClear = wantClear != null && gotClear != null && wantClear === gotClear && !!stat && stat === historyStat(kind);
       if (latest) {
-        if (!historyNear(kind, market)) return;
-      } else if (market && kind && kind !== market && !kind.includes(market) && !market.includes(kind)) return;
+        if (!historyNear(kind, market) && !sameClear) return;
+      } else if (market && kind && kind !== market && !kind.includes(market) && !market.includes(kind) && !sameClear) return;
       const theirs = historyLine(parts[0]);
-      if (line != null && theirs != null && Math.abs(line - theirs) > 1) return;
+      if (!sameClear && line != null && theirs != null && Math.abs(line - theirs) >= 0.01) return;
       const list = series || [];
       const at = Number((list[list.length - 1] || [])[1]) || 0;
       const plain = !/\b(alt|qtr|quarter|half|special|either|most|combine|each)\b|\b[1-4](?:st|nd|rd|th)\b/.test(kind);

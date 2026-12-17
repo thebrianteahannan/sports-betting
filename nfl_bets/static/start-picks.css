@@ -46,10 +46,13 @@
 .find-board .quick-add-value-more .manage-tag-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.5rem; margin: 0; color: #f4f7fb; font-size: 13px; font-weight: 600; line-height: 1.4; }
 .find-board .quick-add-value-more .manage-rec { display: inline-block; padding: 0 0.45rem; border-radius: 999px; background: #3dff6e; color: #04140c; font-size: 0.66rem; font-style: normal; font-weight: 800; letter-spacing: 0.03em; line-height: 1.5; text-transform: uppercase; }
 .find-board .quick-add-value-more .manage-how { color: #e7c15a; font-weight: 600; }
+.find-board .quick-add-value-more .manage-how.story-line { color: #f4f7fb; font-weight: 600; }
+.find-board .quick-add-value-more .story-hit { color: #e7c15a; font-weight: 800; }
 .find-board .quick-add-value-more .desk-rec-why { display: flex; flex-direction: column; gap: 0.28rem; margin: 0; }
 .find-board .quick-add-value-more .desk-rec-why-how,
 .find-board .quick-add-value-more .desk-rec-why-tag,
 .find-board .quick-add-value-more .desk-rec-why-nums { margin: 0; color: #e7c15a; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.find-board .quick-add-value-more .desk-rec-why-how { color: #f4f7fb; }
 .find-board .quick-add-value-more .desk-rec-why-how em { font-style: normal; font-weight: 800; color: #f4f7fb; }
 .find-board .quick-add-value-more .desk-rec-why-tag b { margin-right: 0.35rem; color: #f4f7fb; font-weight: 800; }
 .find-board .quick-add-value-more .manage-leg-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; margin: 0; min-width: 0; }
@@ -63,6 +66,8 @@
 .find-board .quick-add-value-more .manage-stat.on { padding: 0 0.35rem; border-radius: 999px; background: #e7c15a; color: #1a1400; }
 .find-board .quick-add-value-more .manage-stat.on i.hit { color: #1a1400; }
 .find-board .quick-add-value-more .manage-stat-line.vol .manage-stat { color: #ffb26b; }
+.find-board .quick-add-value-more .manage-stat-line.vol .manage-stat.on,
+.find-board .quick-add-value-more .manage-stat-line.vol .manage-stat.on i.hit { color: #1a1400; }
 .find-board .quick-add-value-more .find-card { margin: 0; }
 .find-board .quick-add-value-more .manage-price-chart { width: 100%; min-width: 0; margin: 0.15rem 0 0; }
 .find-board .quick-add-value-more .manage-price-call { margin: 0.05rem 0 0; color: #ffc56b; font-size: 13px; font-weight: 700; line-height: 1.35; }
@@ -631,7 +636,9 @@ i.bet-kind.k-move { color: #1a1206; background: #ff9a2e; border-color: #ff9a2e; 
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-how,
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-tag,
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-nums { margin: 0; color: #e7c15a; font-size: 13px; font-weight: 600; line-height: 1.4; text-align: left; text-transform: none; letter-spacing: normal; }
+:is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-how { color: #f4f7fb; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-how em { font-style: normal; font-weight: 800; color: #f4f7fb; }
+:is(#desk-glass-in .find-start, #desk-games) .story-hit { color: #e7c15a; font-weight: 800; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-tag b { margin-right: 0.35rem; color: #f4f7fb; font-weight: 800; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-why-nums { margin-top: -0.15rem; color: #f4f7fb; font-variant-numeric: tabular-nums; }
 :is(#desk-glass-in .find-start, #desk-games) .desk-rec-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.3rem; padding-top: 0.55rem; border-top: 1px solid rgba(61, 255, 110, 0.25); }

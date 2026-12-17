@@ -109,7 +109,8 @@ function startRecWhy(pick) {
   if (!said) return null;
   const why = document.createElement("p");
   why.className = "desk-rec-why-how";
-  why.textContent = said;
+  if (typeof storyMark === "function") why.innerHTML = storyMark(said);
+  else why.textContent = said;
   box.append(why);
   return box;
 }

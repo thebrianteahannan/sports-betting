@@ -354,7 +354,7 @@ function manageTags(legs) {
     const how = (typeof edgeHow === "function" ? edgeHow(pick) : String(pick.how || "")).trim();
     const rec = pick.tier === "good" ? "" : `<i class="manage-rec">Recommended</i>`;
     const edge = typeof manageEdgeTag === "function" ? manageEdgeTag(pick) : "";
-    row.innerHTML = `${rec}${tags}${edge}${how ? `<span class="manage-how">${esc(how)}</span>` : ""}`;
+    row.innerHTML = `${rec}${tags}${edge}${how ? `<span class="manage-how story-line">${typeof storyMark === "function" ? storyMark(how) : esc(how)}</span>` : ""}`;
     if (row.textContent.trim()) box.append(row);
     if (typeof recMoreAttach === "function") recMoreAttach(pick, box);
   });

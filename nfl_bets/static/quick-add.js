@@ -638,7 +638,8 @@ function quickAddValues(person, sport, prop, gameKey) {
     const on = typeof parlayKey === "function" && typeof parlayLeg !== "undefined" && parlayLeg.has(id);
     rows.push({ person, bet, under: /\bunder\b/i.test(bet.label || ""), num: quickAddLineNum(person, bet), on });
   });
-  return rows.sort((a, b) => Number(quickAddBetRec(b.bet)) - Number(quickAddBetRec(a.bet)) || a.num - b.num || Number(a.under) - Number(b.under) || Number(a.bet.odds) - Number(b.bet.odds));
+  const ranked = rows.sort((a, b) => Number(quickAddBetRec(b.bet)) - Number(quickAddBetRec(a.bet)) || a.num - b.num || Number(a.under) - Number(b.under) || Number(a.bet.odds) - Number(b.bet.odds));
+  return typeof legDropTwins === "function" ? legDropTwins(ranked, (row) => row.bet) : ranked;
 }
 
 function quickAddValueWindow(rows, selected) {

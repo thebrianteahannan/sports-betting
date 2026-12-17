@@ -208,6 +208,20 @@ function storyKeep(how) {
   return bits.join(" ");
 }
 
+function storyMark(text) {
+  const raw = String(text || "");
+  if (!raw) return "";
+  const esc = (value) => String(value).replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]));
+  const re = /([+-]\d+)(?!\.\d)|(\$\d+(?:\.\d+)?)|(\d+(?:\.\d+)?%)|(\d+ of (?:his|her|their) last \d+)|(\d+(?:\.\d+)? points (?:above the price|short of the price|better than those books|short of those books))|(too hot to trust)|(easy to take away)|(touches have held)|(quiet night can still cash)|(lands on the price)|(lands on those books)|(The price has not moved)/g;
+  let out = "", at = 0, hit;
+  while ((hit = re.exec(raw))) {
+    out += esc(raw.slice(at, hit.index));
+    out += `<b class="story-hit">${esc(hit[0])}</b>`;
+    at = hit.index + hit[0].length;
+  }
+  return out + esc(raw.slice(at));
+}
+
 function edgeHow(pick) {
   const told = storyHow(pick);
   if (told) return [told, storyKeep(pick && pick.how), pick && pick.fairEx ? fairLine(pick) : ""].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
