@@ -287,6 +287,15 @@
 .tag-stacks .tag-stack-say span { display: block; margin-top: 0.2rem; }
 .tag-stacks .tag-stack-say span:first-child { margin-top: 0; }
 #desk-glass .tag-stacks .tag-stack-say b { color: #f4f7fb; font-weight: 800; }
+.tag-stacks .strategy-bets { list-style: none; margin: 0.35rem 0 0.2rem 1.15rem; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; color: #f4f7fb; }
+#desk-glass .tag-stacks .strategy-bets > li { color: #f4f7fb; }
+#desk-glass .tag-stacks .strategy-bets > li > b { color: #f4f7fb; font-size: 13px; font-weight: 800; }
+#desk-glass .tag-stacks .strategy-bets > li.up > b { color: #3dff6e; }
+#desk-glass .tag-stacks .strategy-bets > li.down > b { color: #ff8f8f; }
+.tag-stacks .strategy-bets ol { list-style: none; margin: 0.12rem 0 0; padding: 0; }
+#desk-glass .tag-stacks .strategy-bets ol li { color: #f4f7fb; font-size: 13px; font-weight: 650; line-height: 1.35; }
+#desk-glass .tag-stacks .strategy-bets ol b { color: #f4f7fb; font-weight: 700; }
+#desk-glass .tag-stacks .strategy-bets ol i { margin-left: 0.4rem; color: #9fb3c8; font-style: normal; font-weight: 800; }
 .tag-stacks summary > span, .tag-stacks li > span, #desk.tv-full #desk-glass .tag-stacks summary > span, #desk.tv-full #desk-glass .tag-stacks li > span { color: #9fb3c8; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .tag-stacks summary > span.up, #desk-glass .tag-stacks summary > span.up > b { color: #3dff6e; }
 .tag-stacks summary > span.down, #desk-glass .tag-stacks summary > span.down > b { color: #ff8f8f; }

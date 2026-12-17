@@ -58,17 +58,18 @@ function strategyRecordRows(archive) {
     const cash = strategyRecordCash(ticket.american, ticket.result === "won");
     const need = strategyRecordNeed(ticket);
     if (cash == null || need == null) return;
-    const legs = (ticket.legs || []).map((leg) => String(leg.label || "")).join("|");
-    const id = `${name}|${legs || ticket.id || ""}`;
+    const legs = (ticket.legs || []).map((leg) => ({ label: String(leg.label || "").trim(), odds: leg.odds })).filter((leg) => leg.label);
+    const id = `${name}|${legs.map((leg) => leg.label).join("|") || ticket.id || ""}`;
     const when = strategyRecordWhen(ticket);
     const prior = seen.get(id);
     if (prior && prior.when >= when) return;
-    seen.set(id, { when, name, cash, need, won: ticket.result === "won" });
+    seen.set(id, { when, name, cash, need, won: ticket.result === "won", american: ticket.american, legs });
   });
   seen.forEach((row) => {
-    const book = books.get(row.name) || { name: row.name, all: strategyRecordBag(), early: strategyRecordBag(), late: strategyRecordBag(), kicks: [] };
+    const book = books.get(row.name) || { name: row.name, all: strategyRecordBag(), early: strategyRecordBag(), late: strategyRecordBag(), kicks: [], bets: [] };
     strategyRecordAdd(book.all, row.cash, row.won, row.need);
     book.kicks.push(row.when);
+    book.bets.push(row);
     books.set(row.name, book);
   });
   const kept = [...books.values()].filter((book) => book.all.n >= STRATEGY_MIN);
@@ -98,6 +99,26 @@ function strategyRecordMoney(n) {
   return `${sign}$${Math.abs(n).toFixed(2)}`;
 }
 
+function strategyRecordPrice(odds) {
+  const n = Number(odds);
+  return Number.isFinite(n) && n ? (n > 0 ? `+${n}` : String(n)) : "";
+}
+
+function strategyRecordDay(at) {
+  if (!at) return "";
+  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+}
+
+function strategyRecordBets(book, escHtml) {
+  const bets = (book.bets || []).slice().sort((a, b) => b.when - a.when);
+  if (!bets.length) return "";
+  return `<ol class="strategy-bets">${bets.map((bet, index) => {
+    const legs = (bet.legs || []).map((leg) => `<li><b>${escHtml(leg.label)}</b>${strategyRecordPrice(leg.odds) ? `<i>${escHtml(strategyRecordPrice(leg.odds))}</i>` : ""}</li>`).join("");
+    const head = [bet.won ? "Won" : "Lost", strategyRecordMoney(bet.cash), strategyRecordPrice(bet.american), strategyRecordDay(bet.when)].filter(Boolean).join(" · ");
+    return `<li class="${bet.won ? "up" : "down"}"${index >= 4 ? " hidden" : ""}><b>${escHtml(head)}</b>${legs ? `<ol>${legs}</ol>` : ""}</li>`;
+  }).join("")}</ol>`;
+}
+
 function strategyRecordHalf(bag, label) {
   if (!bag || !bag.n) return "";
   const hit = Math.round((100 * bag.won) / bag.n);
@@ -119,7 +140,7 @@ function strategyRecordHtml() {
     const say = grade && grade[1] ? grade[1] : "";
     const halves = [strategyRecordHalf(book.early, "The first half"), strategyRecordHalf(book.late, "The second half")].filter(Boolean);
     const note = [say, ...halves].filter(Boolean).map((line) => `<span>${escHtml(line)}</span>`).join("");
-    return { name: book.name, money: strategyRecordMoney(book.all.cash), line: `${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`, tone: book.up ? "up" : book.all.cash < -0.004 ? "down" : "flat", note };
+    return { name: book.name, money: strategyRecordMoney(book.all.cash), line: `${bets}, $5 on each · hit ${hit}% · the price needs ${price}%`, tone: book.up ? "up" : book.all.cash < -0.004 ? "down" : "flat", note, more: strategyRecordBets(book, escHtml) };
   }));
 }
 

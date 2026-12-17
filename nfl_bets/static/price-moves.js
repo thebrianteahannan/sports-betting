@@ -845,7 +845,7 @@ function manageOddsChart(host, legs, keep) {
       note.textContent = line;
       box.append(note);
     }
-    if (series.length >= 2) box.append(priceMoveChart(series));
+    if (series.length) box.append(priceMoveChart(series));
     else if (!box.childNodes.length) box.remove();
   }).catch(() => {
     if (!box.isConnected) return;

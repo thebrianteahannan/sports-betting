@@ -249,7 +249,7 @@ function recordListHtml(title, rows) {
   const items = rows.map((row) => {
     const tone = row.tone === "down" || row.tone === "flat" ? row.tone : "up";
     const rowHtml = `<b>${escHtml(row.name)}</b><span class="${tone}"><b>${escHtml(row.money)}</b> <i>${escHtml(row.line)}</i></span>`;
-    return `<li class="${tone}"><details><summary>${rowHtml}</summary>${row.note ? `<p class="tag-stack-say">${row.note}</p>` : ""}</details></li>`;
+    return `<li class="${tone}"><details><summary>${rowHtml}</summary>${row.note ? `<p class="tag-stack-say">${row.note}</p>` : ""}${row.more || ""}</details></li>`;
   }).join("");
   return `<section class="tag-stacks edge-styles"><h3>${escHtml(title)}</h3><ul>${items}</ul></section>`;
 }
@@ -270,13 +270,41 @@ function tagStackHtml(history, min) {
   }));
 }
 
-if (typeof document !== "undefined") document.addEventListener("toggle", (event) => {
-  const details = event.target;
-  if (!details.open || !details.closest || !details.closest(".tag-stacks")) return;
-  const list = details.closest("ul");
+function strategyBetsMore(list) {
+  [...list.querySelectorAll(":scope > li[hidden]")].slice(0, 4).forEach((node) => { node.hidden = false; });
+}
+
+function strategyBetsFill(list) {
   if (!list) return;
-  list.querySelectorAll("details[open]").forEach((node) => { if (node !== details) node.open = false; });
-}, true);
+  let guard = 0;
+  while (guard++ < 40 && list.querySelector(":scope > li[hidden]")) {
+    const shown = [...list.querySelectorAll(":scope > li:not([hidden])")];
+    const last = shown[shown.length - 1];
+    if (last && last.getBoundingClientRect().bottom > window.innerHeight + 48) return;
+    strategyBetsMore(list);
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("toggle", (event) => {
+    const details = event.target;
+    if (!details.open || !details.closest || !details.closest(".tag-stacks")) return;
+    const list = details.closest("ul");
+    if (!list) return;
+    list.querySelectorAll("details[open]").forEach((node) => { if (node !== details) node.open = false; });
+    const bets = details.querySelector(".strategy-bets");
+    if (bets) requestAnimationFrame(() => strategyBetsFill(bets));
+  }, true);
+  document.addEventListener("scroll", () => {
+    document.querySelectorAll(".strategy-bets").forEach((list) => {
+      if (!list.querySelector(":scope > li[hidden]")) return;
+      const shown = [...list.querySelectorAll(":scope > li:not([hidden])")];
+      const last = shown[shown.length - 1];
+      if (!last) return;
+      if (last.getBoundingClientRect().bottom < window.innerHeight + 120) strategyBetsMore(list);
+    });
+  }, true);
+}
 
 const tagStackRoot = typeof window === "undefined" ? globalThis : window;
 tagStackRoot.tagStackRecent = tagStackRecent;
