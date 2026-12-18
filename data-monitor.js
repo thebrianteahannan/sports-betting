@@ -76,14 +76,38 @@ function when(at) {
   return `${new Date(n).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
 }
 
+function isRunning(job, beat) {
+  const started = Number(beat && beat.startedAt) || 0;
+  const usual = Number(beat && beat.usualMs) || 0;
+  const cap = Math.max(usual * 3, job.intervalSec ? job.intervalSec * 2000 : 120000, 120000);
+  return !!(beat && beat.run && started && Date.now() - started < cap);
+}
+
+function chooseBeat(job, hits) {
+  if (!hits.length) return null;
+  const running = hits.filter((row) => isRunning(job, row));
+  const pool = running.length ? running : hits;
+  return pool.slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))[0];
+}
+
+function whereOf(job, hits, beat) {
+  if (job.checker) return placeName((beat && beat.place) || "mac-nfl-bets");
+  const places = [];
+  hits.forEach((row) => {
+    if (row.place && !places.includes(row.place)) places.push(row.place);
+  });
+  if (places.length > 1) return places.map(placeName).join(" and ");
+  if (beat && beat.place) return placeName(beat.place);
+  return placeName("");
+}
+
 function join(job, beat) {
   const at = Number(beat && beat.at) || 0;
   const age = at ? Date.now() - at : Infinity;
   const ask = !job.intervalSec;
   const started = Number(beat && beat.startedAt) || 0;
   const usual = Number(beat && beat.usualMs) || 0;
-  const cap = Math.max(usual * 3, job.intervalSec ? job.intervalSec * 2000 : 120000, 120000);
-  const running = !!(beat && beat.run && started && Date.now() - started < cap);
+  const running = isRunning(job, beat);
   let fresh = false;
   let waiting = !beat;
   let status = "Has not reported yet.";
@@ -124,6 +148,9 @@ function join(job, beat) {
     waiting,
     running,
     startedAt: running ? started : 0,
+    ranAt: started,
+    lastAt: at,
+    intervalSec: job.intervalSec || 0,
     usualMs: usual,
     status,
   };
@@ -151,8 +178,10 @@ async function view() {
   const jobs = [];
   JOBS.forEach((job) => {
     const hits = (byJob.get(job.id) || []).filter((row) => !job.checker || row.place === "mac-nfl-bets");
-    if (!hits.length) jobs.push(join(job, null));
-    else hits.forEach((hit) => jobs.push(join(job, hit)));
+    const beat = chooseBeat(job, hits);
+    const card = join(job, beat);
+    card.where = whereOf(job, hits, beat);
+    jobs.push(card);
   });
   return { jobs };
 }

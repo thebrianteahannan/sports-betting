@@ -64,12 +64,19 @@ function cashChance(odds, pct) {
   if (!Number.isFinite(n) || !n) return null;
   return (n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100)) * 100;
 }
+function cashLegPlace(bits) {
+  const hit = (bits || []).find((bit) => /\bat\b/i.test(bit));
+  if (!hit) return "";
+  const parts = hit.split(/\s+at\s+/i);
+  if (parts.length !== 2) return "";
+  return `${parts[0].trim()} @ ${parts[1].trim()}`;
+}
 function cashLegPick(leg) {
   const full = String((leg && leg.label) || "");
   const cut = full.split(" — ");
   const label = (cut[0] || full).trim();
   const bits = cut.slice(1).join(" — ").split(",").map((bit) => bit.trim()).filter(Boolean);
-  const place = bits.find((bit) => bit.includes("@")) || "";
+  const place = bits.find((bit) => bit.includes("@")) || cashLegPlace(bits);
   return {
     label,
     market: (leg && leg.market) || "",

@@ -287,15 +287,14 @@ function priceLine(name, look) {
   if (look.kind === "late") return `${name} starts ${clock(look.first)}, after the note.`;
   return "";
 }
-function known(player, names, props) {
+function known(player, names) {
   const who = fold(player);
   if (!who) return false;
   const hit = (name) => {
     const got = fold(name);
     return got === who || got.startsWith(`${who} `) || who.startsWith(`${got} `);
   };
-  if ((names || []).some(hit)) return true;
-  return Object.keys(props || {}).some((key) => hit(String(key).split("\u0001")[0].replace(/\s+(\d+\+|over|under).*$/i, "")));
+  return (names || []).some(hit);
 }
 function pushBet(bets, pick, name) {
   if (!pick || !pick.label) return;
@@ -465,7 +464,8 @@ function story(row, book, people, also) {
   const priced = beatPriced(ownLook, spreadLook, totalLook, props, bets);
   const price = priceClause(ownLook.kind !== "none" ? `His ${ownStat}` : (spreadLook.kind !== "none" ? `The ${club} spread` : "The total"), ownLook.kind !== "none" ? ownLook : (spreadLook.kind !== "none" ? spreadLook : totalLook));
   const line = noteSay(row, job ? `${club} ${job}` : "", price);
-  return { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line, bets, props, priced, old: moved > 0 };
+  const made = { player: row.player, team: row.team || "", nick: club, job: job ? `${club} ${job}` : "", match: row.match || "", sport: row.sport || "", status: row.status, source: outlet(row), voice: row.voice || "", title: row.title || "", published: row.published || "", also: (also || []).map((item) => ({ source: outlet(item), title: item.title || "", published: item.published || "" })), read, line, bets, props, priced, old: moved > 0, sense: row.sense || null };
+  return made;
 }
 function beatNickVerb(row) {
   const nick = String(row && row.nick || "");
@@ -493,6 +493,120 @@ function beatSide(match, name) {
     return got.includes(want) || got.split(/\s+/).pop() === want;
   }) || "";
 }
+function clubHit(side, team) {
+  const a = fold(side);
+  const b = fold(team);
+  if (!a || !b) return false;
+  if (a === b || a.endsWith(` ${b}`) || b.endsWith(` ${a}`)) return true;
+  const nick = b.split(" ").pop();
+  return !!(nick && nick.length > 3 && (a === nick || a.endsWith(` ${nick}`)));
+}
+
+function ownsPrice(item, player) {
+  const last = fold(player).split(" ").pop();
+  if (!last || last.length < 3) return false;
+  const hit = (text) => fold(text).includes(last);
+  return (item.props || []).some((bet) => hit(bet.label) || hit(bet.name)) || (item.bets || []).some((bet) => hit(bet.label) || hit(bet.name));
+}
+
+function senseBrief(item) {
+  const fact = item.sense || {};
+  return [
+    item.player,
+    item.sport || "",
+    `filed under ${item.team || item.nick || "nobody"}`,
+    `game ${item.match || ""}`,
+    `status ${item.status || ""}`,
+    `headline ${item.title || ""}`,
+    `draft ${item.line || ""}`,
+    fact.team ? `current team ${fact.team}` : "current team unknown",
+    `games this season ${fact.seasonGames == null ? "unknown" : fact.seasonGames}`,
+    fact.plays ? "this week's report says he plays" : "this week's report does not say he plays",
+    fact.depth ? `depth rank ${fact.depth}` : "",
+    item.played || "",
+  ].filter(Boolean).join(". ");
+}
+
+function senseLineOk(item, line) {
+  const text = String(line || "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > 280) return "";
+  if (/no settled|long run|can.?t promise|cannot promise|past results|1-800|gambler/i.test(text)) return "";
+  const last = fold(item.player).split(" ").pop();
+  if (item.status !== "weather" && last && last.length > 3 && !fold(text).includes(last)) return "";
+  const have = `${item.line || ""} ${(item.props || []).map((bet) => bet.label).join(" ")} ${(item.bets || []).map((bet) => bet.label).join(" ")}`;
+  const nums = [...text.matchAll(/[+-]?\d+(?:\.\d+)?/g)].map((hit) => hit[0].replace(/^\+/, ""));
+  if (nums.some((num) => !have.includes(num))) return "";
+  return text;
+}
+
+function senseRead(rows, text) {
+  const raw = String(text || "");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let parsed = null;
+  try { parsed = JSON.parse(raw.slice(start, end + 1)); } catch (error) { return null; }
+  const keep = Array.isArray(parsed && parsed.keep) ? parsed.keep : null;
+  if (!keep) return null;
+  const byId = new Map(keep.map((row) => [String(row && row.id), row]));
+  return rows.map((item, index) => {
+    const hit = byId.get(String(index + 1));
+    if (!hit) return null;
+    const line = senseLineOk(item, hit.line);
+    if (line) { item.line = /[.!?]$/.test(line) ? line : `${line}.`; item.title = item.line; return item; }
+    return senseOf(item, item.sense, item);
+  }).filter(Boolean);
+}
+
+async function senseAsk(rows) {
+  const key = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim().replace(/^["']|["']$/g, "");
+  if (!key || !rows.length) return null;
+  const model = String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim() || "gemini-3.8-flash";
+  const pack = rows.map((item, index) => `${index + 1}. ${senseBrief(item)}`).join("\n");
+  const system = "You edit the news on a sports betting site. Keep a note only when a fan would say it changes tonight's bet. Drop a note that is stale, about the wrong team, about practice that does not mean he plays, about a player who has not been playing, or that would make the site look foolish. If you are not sure it is fair, drop it. Reply with JSON only: {\"keep\":[{\"id\":1,\"line\":\"one sentence\"}]}. Omit a note to drop it. The line must name the player. Do not invent a price. Do not hedge.";
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    signal: AbortSignal.timeout(25000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: pack }] }],
+      generationConfig: { maxOutputTokens: 900 },
+    }),
+  });
+  if (!response.ok) return null;
+  const payload = await response.json().catch(() => ({}));
+  const parts = ((((payload.candidates || [])[0] || {}).content || {}).parts || []);
+  const said = parts.filter((part) => part && part.text && !part.thought).map((part) => part.text).join("\n");
+  return senseRead(rows, said);
+}
+
+async function senseJudge(rows) {
+  const head = rows.slice(0, 24);
+  const tail = rows.slice(24).map((item) => senseOf(item, item.sense, item)).filter(Boolean);
+  let judged = null;
+  try { judged = await senseAsk(head); } catch (error) { judged = null; }
+  const kept = judged || head.map((item) => senseOf(item, item.sense, item)).filter(Boolean);
+  return kept.concat(tail);
+}
+
+function senseOf(row, fact, item) {
+  if (!row || row.status === "weather" || !item) return item || null;
+  if (!fact || !fact.team) return item;
+  const sides = String(row.match || "").split(/\s+@\s+/);
+  if (!sides.some((side) => clubHit(side, fact.team))) return null;
+  const hope = /^(returning|limited|workout|role|offreport|news|report|snaps)$/.test(row.status || "") || /\b(practic|will play|expected to play|working out|back this season)\b/i.test(row.title || "");
+  const quiet = !fact.seasonGames && !fact.plays;
+  if (hope && quiet) return null;
+  if (!quiet) return item;
+  if (!/^(out|doubtful|questionable)$/.test(row.status || "") || !ownsPrice(item, row.player)) return null;
+  const his = String(item.line || "").split(/(?<=\.)\s+/).filter((bit) => /^\s*His\b/i.test(bit)).join(" ");
+  const head = `${row.player} is not playing tonight.`;
+  item.line = his ? `${head} ${his}` : head;
+  item.title = head;
+  return item;
+}
+
 function beatThisWeek(row) {
   const title = String(row && row.title || "");
   const hit = title.match(/\b(?:against|vs\.?|versus|@)\s+(?:the\s+)?([A-Za-z0-9]+)/i);
@@ -512,9 +626,26 @@ async function build(stored) {
   breaks.forEach((row) => { const key = `${fold(row.team)}|${String(row.sport || "").toLowerCase()}`; if (row.team && !roster.has(key)) { roster.set(key, null); teams.push([key, row.team, row.sport]); } });
   const sway = require("./sway-api");
   const played = new Map();
+  const sense = new Map();
+  let injuries = [];
+  try { injuries = await who.injuryAll(); } catch (error) { injuries = []; }
   await Promise.all([...new Set(breaks.map((row) => `${row.sport}\u0001${row.player}`))].map(async (key) => {
     const cut = key.indexOf("\u0001");
-    try { played.set(key, await sway.lastOut(key.slice(0, cut), key.slice(cut + 1))); } catch (error) { played.set(key, ""); }
+    const sport = key.slice(0, cut);
+    const name = key.slice(cut + 1);
+    try { played.set(key, await sway.lastOut(sport, name)); } catch (error) { played.set(key, ""); }
+    let fact = null;
+    try { fact = await sway.playerSense(sport, name); } catch (error) { fact = null; }
+    if (fact) {
+      const listed = injuries.find((hit) => who.nameHit && (who.nameHit(hit.player, name) || who.nameHit(name, hit.player)));
+      const text = listed ? `${listed.status} ${listed.note}` : "";
+      fact.plays = !!(listed && /\b(will play|expected to play|cleared to play|activated|is active)\b/i.test(text) && !/^(out|doubtful)$/.test(listed.status));
+      if (!fact.seasonGames && String(sport).toUpperCase() === "NFL" && who.depthSpot) {
+        const spot = await who.depthSpot(abbr(fact.team), name).catch(() => null);
+        fact.depth = spot ? spot.rank : 0;
+      }
+    }
+    sense.set(key, fact);
   }));
   await Promise.all(teams.map(async ([key, team, sport]) => {
     try {
@@ -539,7 +670,7 @@ async function build(stored) {
     else grouped.set(key, { row, also: [] });
   });
   const news = [...grouped.values()].map(({ row, also }) => {
-    const book = bookOf(books, row.match); row.played = played.get(`${row.sport}\u0001${row.player}`) || "";
+    const book = bookOf(books, row.match); row.played = played.get(`${row.sport}\u0001${row.player}`) || ""; row.sense = sense.get(`${row.sport}\u0001${row.player}`) || null;
     const people = roster.get(`${fold(row.team)}|${String(row.sport || "").toLowerCase()}`) || [];
     try {
       return story(row, book, people, also);
@@ -547,8 +678,10 @@ async function build(stored) {
       return { player: row.player, team: row.team || "", nick: row.nick || "", match: row.match, sport: row.sport || "", status: row.status, published: row.published, source: row.source || "", title: row.title || "", read: [], props: [], line: "", bets: [], old: false };
     }
   }).filter((item) => item && item.priced).sort((a, b) => (a.old === b.old ? 0 : a.old ? 1 : -1) || Date.parse(b.published || 0) - Date.parse(a.published || 0));
-  const fresh = Date.now() - 36 * 3600000, picked = news.slice(0, 40), have = new Set(picked);
-  news.forEach((item) => { if (have.has(item) || !item.sport || item.sport === "NFL" || Date.parse(item.published || 0) < fresh || picked.filter((row) => row.sport === item.sport).length >= 12) return; have.add(item); picked.push(item); });
+  const judged = await senseJudge(news);
+  judged.forEach((item) => { delete item.sense; });
+  const fresh = Date.now() - 36 * 3600000, picked = judged.slice(0, 40), have = new Set(picked);
+  judged.forEach((item) => { if (have.has(item) || !item.sport || item.sport === "NFL" || Date.parse(item.published || 0) < fresh || picked.filter((row) => row.sport === item.sport).length >= 12) return; have.add(item); picked.push(item); });
   const lines = [];
   const seen = new Set();
   picked.forEach((item) => {
@@ -563,7 +696,7 @@ async function build(stored) {
 async function rows(stored) {
   if (Date.now() - cache.at < 120000 && cache.news && cache.news.length) return { rows: cache.rows, news: cache.news };
   const run = build(stored).then((built) => { if ((built.news || []).length) cache = { at: Date.now(), rows: built.lines || [], news: built.news }; return built; }).catch((error) => ({ lines: [], news: [], error: String((error && error.message) || error) }));
-  const built = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve(null), 1500))]);
+  const built = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve(null), 20000))]);
   return built ? { rows: built.lines || [], news: built.news || [], error: built.error || "" } : { rows: [], news: [] };
 }
-module.exports = { rows, say, one, family };
+module.exports = { rows, say, one, family, senseOf, senseRead };

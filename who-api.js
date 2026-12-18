@@ -275,8 +275,12 @@ function nameHit(player, q) {
   return words.length > 0 && words.every((word) => tokens.some((token) => token === word || (word.length >= 4 && token.startsWith(word) && token.length - word.length <= 1)));
 }
 
-async function outPlayers() {
-  if (outCache.rows && Date.now() - outCache.at < 10 * 60 * 1000) return outCache.rows;
+function heldOut(row) {
+  return ["out", "doubtful", "questionable", "day-to-day"].includes(row.status) && !/not listed on|full participant|practiced fully|cleared to (play|return)|no injury designation|will play|expected to play/i.test(row.note || "");
+}
+
+async function injuryAll() {
+  if (outCache.all && Date.now() - outCache.at < 10 * 60 * 1000) return outCache.all;
   const rows = [];
   await Promise.all(OUT_PATHS.map(async (path) => {
     try {
@@ -285,16 +289,22 @@ async function outPlayers() {
       const data = await res.json();
       for (const team of data.injuries || []) {
         for (const item of team.injuries || []) {
-          const status = String(item.status || "").toLowerCase();
-          if (!["out", "doubtful", "questionable", "day-to-day"].includes(status) || /not listed on|full participant|practiced fully|cleared to (play|return)|no injury designation|will play|expected to play/i.test(String(item.shortComment || ""))) continue;
           const player = String((item.athlete || {}).displayName || "").trim();
-          if (player) rows.push({ player, team: String(team.displayName || ""), status, note: String(item.shortComment || "").trim(), spot: status === "out" ? spotLine(item.longComment) : "", back: String((item.details || {}).returnDate || "").slice(0, 10), sport: path.split("/")[1] });
+          if (!player) continue;
+          const status = String(item.status || "").toLowerCase();
+          rows.push({ player, team: String(team.displayName || ""), status, note: String(item.shortComment || "").trim(), spot: status === "out" ? spotLine(item.longComment) : "", back: String((item.details || {}).returnDate || "").slice(0, 10), sport: path.split("/")[1] });
         }
       }
     } catch (error) { /* a league feed can miss */ }
   }));
-  outCache = { at: Date.now(), rows };
+  outCache = { at: Date.now(), rows: rows.filter(heldOut), all: rows };
   return rows;
+}
+
+async function outPlayers() {
+  if (outCache.rows && Date.now() - outCache.at < 10 * 60 * 1000) return outCache.rows;
+  await injuryAll();
+  return outCache.rows || [];
 }
 
 async function playerClub(raw) {
@@ -472,4 +482,4 @@ async function depthSpot(code, player) {
   return best;
 }
 
-module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot, depthCrew, nameHit, cacheStats };
+module.exports = { playerNames, nameBook, playerClub, teamRoster, outList, hurtList, depthRank, depthSpot, depthCrew, nameHit, injuryAll, cacheStats };

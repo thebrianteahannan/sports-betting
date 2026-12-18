@@ -187,6 +187,7 @@ async function playerLog(sport, path, name) {
   const found = await search(name, path[0], path[1]);
   if (!found) return remember(key, "", [], []);
   let [names, rows, year] = await season(path[0], path[1], found.id, null);
+  const seasonGames = rows.length;
   if (year && rows.length < 8) {
     const older = await season(path[0], path[1], found.id, year - 1);
     names = names.length ? names : older[0];
@@ -197,7 +198,18 @@ async function playerLog(sport, path, name) {
   const pack = remember(key, found.team, names, rows.slice(0, 80));
   pack.name = found.name || "";
   pack.pos = found.pos || "";
+  pack.seasonGames = seasonGames;
   return pack;
+}
+
+async function playerSense(sport, name) {
+  const path = PATHS[String(sport || "")];
+  const who = String(name || "").trim();
+  if (!path || !who || /^weather$/i.test(who)) return null;
+  let pack = null;
+  try { pack = await playerLog(sport, path, who); } catch (err) { return null; }
+  if (!pack || !pack.team) return null;
+  return { team: pack.team, seasonGames: Number(pack.seasonGames) || 0, plays: false, depth: 0 };
 }
 
 function remember(key, team, names, rows) {
@@ -313,4 +325,4 @@ async function playerFace(sport, name) {
   try { return await search(name, path[0], path[1]); } catch (err) { return null; }
 }
 
-module.exports = { addSway, careerPack, playerFace, lastOut };
+module.exports = { addSway, careerPack, playerFace, lastOut, playerSense };

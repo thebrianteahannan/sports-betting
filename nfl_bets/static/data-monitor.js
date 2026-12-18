@@ -16,19 +16,44 @@ function dataMonitorSpan(ms) {
 function dataMonitorClock(at) {
   const n = Number(at);
   if (!Number.isFinite(n) || !n) return "";
-  return new Date(n).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  const zone = "America/New_York";
+  const day = new Date(n).toLocaleDateString("en-US", { timeZone: zone });
+  const today = new Date().toLocaleDateString("en-US", { timeZone: zone });
+  const opts = { hour: "numeric", minute: "2-digit", timeZone: zone };
+  if (day !== today) opts.weekday = "short";
+  return new Date(n).toLocaleTimeString("en-US", opts);
+}
+
+function dataMonitorNext(job) {
+  const step = Number(job.intervalSec) * 1000;
+  const base = Number(job.ranAt) || Number(job.lastAt) || 0;
+  if (!step || !base) return 0;
+  let next = base + step;
+  let guard = 0;
+  while (next <= Date.now() && guard < 48) {
+    next += step;
+    guard += 1;
+  }
+  return next > Date.now() ? next : 0;
+}
+
+function dataMonitorTitle(job) {
+  const name = job.name || "Process";
+  const next = dataMonitorNext(job);
+  return next ? `${name} · next ${dataMonitorClock(next)}` : name;
 }
 
 function dataMonitorShort(job) {
+  const usual = Number(job.usualMs) || 0;
   if (job.running && job.startedAt) {
     const gone = Date.now() - Number(job.startedAt);
-    const usual = Number(job.usualMs) || 0;
     const been = `Has been going for ${dataMonitorSpan(gone)}.`;
     if (!usual) return `${been} No usual time yet.`;
     const finish = dataMonitorClock(Number(job.startedAt) + usual);
     return `${been} It usually takes ${dataMonitorSpan(usual)}. It should finish about ${finish}.`;
   }
-  return job.status || "Has not reported yet.";
+  const base = job.status || "Has not reported yet.";
+  return usual ? `${base} Usually ${dataMonitorSpan(usual)}.` : base;
 }
 
 function dataMonitorBar(job) {
@@ -44,15 +69,39 @@ function dataMonitorApply(card, job, level) {
   const fill = bar && bar.querySelector("i");
   const mid = card.querySelector(".data-mid");
   const more = card.querySelector(".data-more");
+  const title = card.querySelector(".data-head b");
+  if (title) title.textContent = dataMonitorTitle(job);
   if (say) say.textContent = dataMonitorShort(job);
-  say.className = `data-short${job.fresh ? " up" : job.waiting ? "" : " down"}`;
+  if (say) say.className = `data-short${job.fresh ? " up" : job.waiting ? "" : " down"}`;
   if (bar) bar.hidden = !dataMonitorBar(job);
   if (fill) fill.style.width = `${dataMonitorBar(job)}%`;
   if (mid) mid.hidden = n < 1;
   if (more) more.hidden = n < 2;
+  card.dataset.name = job.name || "";
   card.dataset.run = job.running ? "1" : "";
+  card.dataset.fresh = job.fresh ? "1" : "";
+  card.dataset.wait = job.waiting ? "1" : "";
   card.dataset.started = job.running ? String(job.startedAt || "") : "";
+  card.dataset.ran = String(job.ranAt || "");
+  card.dataset.last = String(job.lastAt || "");
+  card.dataset.every = String(job.intervalSec || "");
   card.dataset.usual = String(job.usualMs || "");
+  card.dataset.status = job.status || "";
+}
+
+function dataMonitorFromCard(card) {
+  return {
+    name: card.dataset.name || "",
+    running: card.dataset.run === "1",
+    fresh: card.dataset.fresh === "1",
+    waiting: card.dataset.wait === "1",
+    startedAt: Number(card.dataset.started) || 0,
+    ranAt: Number(card.dataset.ran) || 0,
+    lastAt: Number(card.dataset.last) || 0,
+    intervalSec: Number(card.dataset.every) || 0,
+    usualMs: Number(card.dataset.usual) || 0,
+    status: card.dataset.status || "",
+  };
 }
 
 function dataMonitorCard(job) {
@@ -63,7 +112,7 @@ function dataMonitorCard(job) {
   const head = document.createElement("div");
   head.className = "data-head";
   const title = document.createElement("b");
-  title.textContent = job.name || "Process";
+  title.textContent = dataMonitorTitle(job);
   const zoom = document.createElement("label");
   zoom.className = "data-zoom";
   const input = document.createElement("input");
@@ -111,16 +160,12 @@ function dataMonitorCard(job) {
 }
 
 function dataMonitorTick() {
-  document.querySelectorAll("#admin-data .data-job[data-run='1']").forEach((card) => {
-    const job = {
-      running: true,
-      fresh: true,
-      startedAt: Number(card.dataset.started) || 0,
-      usualMs: Number(card.dataset.usual) || 0,
-      status: "",
-    };
-    const level = dataMonitorZoom.get(card.dataset.key) || 0;
-    dataMonitorApply(card, job, level);
+  document.querySelectorAll("#admin-data .data-job").forEach((card) => {
+    const job = dataMonitorFromCard(card);
+    const title = card.querySelector(".data-head b");
+    if (title) title.textContent = dataMonitorTitle(job);
+    if (!job.running) return;
+    dataMonitorApply(card, job, dataMonitorZoom.get(card.dataset.key) || 0);
   });
 }
 

@@ -572,18 +572,81 @@ function cashRecSeen(pick) {
   return picks.some((row) => String(row.label || "").toLowerCase() === label && (!market || String(row.market || "").toLowerCase() === market));
 }
 
+const cashRecHeld = new WeakMap();
+
+function cashRecPlayer(pick) {
+  const who = String((pick && pick.who) || "").replace(/:$/, "").trim();
+  const first = who.split(/\s+/)[0] || "";
+  if (!who || /^(over|under|alternate|total|team|spread|moneyline|either)$/i.test(first)) return "";
+  return who.split(/\s+/).length >= 2 ? who : "";
+}
+
+function cashRecImg(name) {
+  if (typeof homeLogoSrc !== "function") return "";
+  const logo = homeLogoSrc(name);
+  if (!logo) return "";
+  const dark = typeof homeLogoOnDark === "function" ? homeLogoOnDark(logo) : logo;
+  return `<img class="desk-team-logo desk-rec-logo" src="${esc(dark || logo)}" alt="${esc(name)}" loading="lazy"${dark && dark !== logo ? ` onerror="this.onerror=null;this.src='${esc(logo)}'"` : ""}>`;
+}
+
+function cashRecTeam(pick) {
+  const player = cashRecPlayer(pick);
+  if (!player) return "";
+  const bare = typeof quickAddBare === "function" ? quickAddBare(player) : player.toLowerCase();
+  if (typeof clubOf !== "undefined" && clubOf.get(bare)) return clubOf.get(bare);
+  const rows = typeof homeRecs !== "undefined" && homeRecs ? [homeRecs.golden, homeRecs.silver, homeRecs.bronze, ...(homeRecs.picks || [])].filter(Boolean) : [];
+  const want = player.toLowerCase();
+  const hit = rows.find((row) => String(row.who || row.label || "").toLowerCase().startsWith(want) && row.team);
+  if (hit) return hit.team;
+  if (typeof quickAddResolveSide === "function") {
+    const people = ((document.querySelector(".find-board") || {}).people) || [];
+    return quickAddResolveSide({ name: player, kind: "player" }, { match: pick.match, kickoff: pick.kickoff, sport: pick.sport }, pick.sport, people) || "";
+  }
+  return "";
+}
+
+function cashRecMarks(pick) {
+  const sides = String((pick && pick.match) || "").split(/\s+@\s+/).map((side) => side.trim()).filter(Boolean);
+  const player = cashRecPlayer(pick);
+  if (!player) {
+    const blob = `${pick.label || ""} ${pick.market || ""}`.toLowerCase();
+    const named = sides.filter((side) => {
+      const full = side.toLowerCase();
+      const nick = full.split(" ").pop();
+      return blob.includes(full) || (nick && nick.length > 3 && blob.includes(nick));
+    });
+    return (named.length === 1 ? named : sides).map(cashRecImg).join("");
+  }
+  const team = cashRecTeam(pick);
+  if (!team) return "";
+  const side = sides.find((item) => item.toLowerCase() === String(team).toLowerCase() || item.toLowerCase().endsWith(` ${String(team).toLowerCase()}`)) || team;
+  return cashRecImg(side);
+}
+
+function cashRecFillMarks() {
+  document.querySelectorAll(".desk-rec[data-cash='1']").forEach((card) => {
+    const name = card.querySelector(".desk-rec-name");
+    const pick = cashRecHeld.get(card);
+    if (!name || !pick || name.querySelector(".desk-rec-logo")) return;
+    const marks = cashRecMarks(pick);
+    if (marks) name.insertAdjacentHTML("afterbegin", marks);
+  });
+}
+
 function cashRecCard(board, pick, ticket) {
   const card = document.createElement("button");
   card.type = "button";
   card.className = "desk-game desk-rec";
   card.dataset.recRank = "0";
+  card.dataset.cash = "1";
+  cashRecHeld.set(card, pick);
   const band = typeof cashBand === "function" ? cashBand(pick.chance) : 0;
   if (band) card.dataset.styleHit = String(band);
   const odds = Number(pick.odds);
   const price = odds > 0 ? `+${odds}` : String(odds);
   const pct = typeof findPct === "function" ? findPct(odds) : (Number.isFinite(pick.chance) ? `${pick.chance.toFixed(1)}%` : "");
   const profit = typeof findCash === "function" ? findCash(odds) : "";
-  card.innerHTML = `<span class="desk-rec-name">${esc(pick.label)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay">${pct ? `<i class="pct">${esc(pct)}</i>` : ""}<i class="px">${esc(price)}</i>${profit ? `<i class="pay">${esc(`$5 profits ${profit}`)}</i>` : ""}</span><span class="desk-rec-how">Built to cash</span><span class="desk-rec-legs">${esc(ticket.name)}</span><span class="desk-rec-read">${esc(ticket.say)}</span>`;
+  card.innerHTML = `<span class="desk-rec-name">${cashRecMarks(pick)}${esc(pick.label)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay">${pct ? `<i class="pct">${esc(pct)}</i>` : ""}<i class="px">${esc(price)}</i>${profit ? `<i class="pay">${esc(`$5 profits ${profit}`)}</i>` : ""}</span><span class="desk-rec-how">Built to cash</span><span class="desk-rec-legs">${esc(ticket.name)}</span><span class="desk-rec-read">${esc(ticket.say)}</span>`;
   card.addEventListener("click", (event) => {
     if (document.body.classList.contains("needs-member")) {
       const join = document.getElementById("gate-join");
@@ -612,6 +675,7 @@ function cashRecPin(board, pick) {
   }));
   if (!found) return;
   pick.match = found.match || pick.match;
+  pick.team = found.team || pick.team;
   pick.market = found.market || pick.market;
   pick.kickoff = found.kickoff || pick.kickoff;
   pick.sport = found.sport || pick.sport;
@@ -638,6 +702,16 @@ function cashRecCards(board) {
       seen.add(id);
       cards.push(cashRecCard(board, pick, ticket));
     });
+  });
+  const games = new Map();
+  cards.forEach((card) => {
+    const pick = cashRecHeld.get(card);
+    const name = card.querySelector(".desk-rec-name");
+    if (!pick || !pick.match || !cashRecPlayer(pick) || (name && name.querySelector(".desk-rec-logo"))) return;
+    games.set(`${pick.sport}|${pick.match}`, pick);
+  });
+  games.forEach((pick) => {
+    if (typeof quickAddLoadRosters === "function") quickAddLoadRosters({ match: pick.match, kickoff: pick.kickoff, sport: pick.sport }, pick.sport, cashRecFillMarks);
   });
   return cards;
 }
