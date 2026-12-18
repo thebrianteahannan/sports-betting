@@ -134,7 +134,7 @@ function parseMoney(text) {
 }
 
 async function readMoney(image) {
-  if (!onMac()) {
+  if (!(await localVision())) {
     const key = geminiKey();
     if (!key) return { stake: "", payout: "" };
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`, {
@@ -206,8 +206,18 @@ async function readWords(text, ask) {
   return parseSlip(spoken);
 }
 
-function onMac() {
-  return process.platform === "darwin";
+let visionAt = 0;
+let visionOn = false;
+async function localVision() {
+  if (Date.now() - visionAt < 60000) return visionOn;
+  visionAt = Date.now();
+  try {
+    const response = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(800) });
+    const data = await response.json().catch(() => ({}));
+    const names = (data.models || []).map((row) => row.name);
+    visionOn = response.ok && names.some((name) => name === VISION || String(name).startsWith(`${VISION}:`));
+  } catch (err) { visionOn = false; }
+  return visionOn;
 }
 
 function openLegs(text) {
@@ -357,7 +367,7 @@ function today() {
 
 async function readShot(image, mime, ask) {
   const prompt = ask || ASK;
-  if (onMac()) {
+  if (await localVision()) {
     try { return await readLocal(image, prompt); } catch (err) {
       const text = ocrShot(image, mime);
       if (text.length >= 20) return readWords(text, prompt);
@@ -434,7 +444,7 @@ async function slipPost(user, body, readKey, writeKey) {
 }
 
 async function countCards(image) {
-  if (!onMac() || !image) return 0;
+  if (!(await localVision()) || !image) return 0;
   try {
     const response = await fetch(`${OLLAMA}/api/chat`, {
       method: "POST",
@@ -484,9 +494,10 @@ async function readShotStream(image, mime, ask, onLeg) {
   const found = [];
   const watch = watchLegs((leg, index) => { found[index] = leg; if (onLeg) onLeg(leg, index); });
   try {
-    if (onMac()) return await readLocal(image, ask, watch);
+    if (await localVision()) return await readLocal(image, ask, watch);
     return await readGeminiStream(image, mime, ask, watch);
   } catch (err) {
+    if (err && (err.name === "TimeoutError" || err.name === "AbortError")) throw new Error("That read took too long. Paste it again.");
     const legs = found.filter((leg) => leg && (leg.player || leg.market));
     if (legs.length) return { book: "", odds: "", stake: "", payout: "", kind: "", legs };
     const read = await readShot(image, mime, ask);
