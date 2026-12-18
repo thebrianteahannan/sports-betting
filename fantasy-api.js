@@ -37,6 +37,10 @@ const DST_NAME = {
   SF: "49ers D/ST", TB: "Buccaneers D/ST", TEN: "Titans D/ST", WSH: "Commanders D/ST",
 };
 
+function seasonOn(status) {
+  return status === "in_season" || status === "post_season";
+}
+
 function teamKey(team) {
   const raw = String(team || "").toUpperCase();
   return TEAM_NORM[raw] || raw;
@@ -930,12 +934,12 @@ async function leagueCheck(body, board) {
   const week = fantasyWeek(state) || null;
   const user = await resolveUser((body && (body.user || body.username)) || "");
   const leagues = await leaguesFor(user.user_id, season);
-  const live = leagues.some((row) => row.status === "in_season");
+  const live = leagues.some((row) => seasonOn(row.status));
   const ctx = live ? await loadLineupContext(season, week, board) : null;
   const only = String((body && body.leagueId) || "");
   const list = only ? leagues.filter((row) => row.league_id === only) : leagues;
   const rows = await mapPool(list, 3, async (league) => {
-    if (league.status !== "in_season") {
+    if (!seasonOn(league.status)) {
       return { league_id: league.league_id, name: league.name, ok: true, skip: true, tags: [], status: league.status };
     }
     try {
@@ -1123,7 +1127,7 @@ async function matchups(body, board) {
   const fresh = !!(body && (body.fresh || only));
   if (!fresh && matchupCache.data && matchupCache.key === key && Date.now() - matchupCache.at < 90 * 1000) return matchupCache.data;
   const leagues = await leaguesFor(user.user_id, season);
-  const live = week && leagues.some((row) => row.status === "in_season");
+  const live = week && leagues.some((row) => seasonOn(row.status));
   const projections = live ? await loadProjections(season, week).catch(() => ({})) : {};
   const stats = live ? await loadWeekStats(season, week).catch(() => ({})) : {};
   const names = live ? await loadPlayers().catch(() => ({})) : {};
