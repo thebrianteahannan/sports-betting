@@ -54,7 +54,7 @@ const JOBS = [
     process: "node server.js, the warm timer",
     interval: "Every 10 minutes, with the picks.",
     intervalSec: 600,
-    data: "Gathers the matchup, coach, weather, role, and news facts for the picks that can still ship, and keeps only the findings that change that bet.",
+    data: "Gathers the matchup, coach, weather, role, and news facts for every recommended player prop still ahead, and keeps only the findings that change that bet.",
     screens: "The line under a recommended pick.",
   },
   {

@@ -195,9 +195,9 @@ function sportBets(sport, boxes, outs, props, game, weather) {
       if (strict.length || loose.length) picks.push({ team: tag.team, strict, loose });
     });
   });
-  const out = ticketsFrom(picks, away, home);
-  if (out) out.records = records;
-  return out;
+  const out = ticketsFrom(picks, away, home) || { picks: [] };
+  out.records = records;
+  return records.length || (out.picks && out.picks.length) ? out : null;
 }
 
 module.exports = { sportBets };

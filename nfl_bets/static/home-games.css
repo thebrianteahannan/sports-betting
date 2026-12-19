@@ -162,6 +162,7 @@ body.home-games-on #who { top: var(--home-games-top); right: 16px; bottom: auto;
 }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-legs { grid-area: legs; color: #9fb3c8; font-size: 13px; }
 :is(#desk-games, #rec-page, .find-start) .desk-rec-read { grid-area: read; display: -webkit-box; overflow: hidden; color: #d5deea; font-size: 13px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+:is(#desk-games, #rec-page, .find-start) .desk-rec-side .desk-rec-read { display: block; overflow: visible; -webkit-line-clamp: unset; }
 :is(#desk-games, #rec-page, .find-start) .desk-game-sport { grid-area: sport; padding: 2px 6px; border: 1px solid #2a3a48; border-radius: 6px; color: #9fb3c8; font-size: 11px; font-weight: 800; }
 :is(#desk-games, #rec-page, .find-start) .desk-game-match { grid-area: match; overflow: hidden; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 :is(#desk-games, #rec-page, .find-start) .desk-game-when { grid-area: when; color: #9fb3c8; font-size: 13px; }

@@ -112,6 +112,17 @@ function startRecWhy(pick) {
   if (typeof storyMark === "function") why.innerHTML = storyMark(said);
   else why.textContent = said;
   box.append(why);
+  if (pick && pick.match && pick.label && !/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) {
+    const query = new URLSearchParams({ match: pick.match || "", kickoff: pick.kickoff || "", label: pick.label || "", market: pick.market || "", who: pick.who || "", team: pick.team || "", odds: pick.odds || "", sport: pick.sport || "" });
+    fetch(`/api/pick-dive?${query}`, { credentials: "same-origin", cache: "no-store" }).then((reply) => (reply.ok ? reply.json() : null)).then((data) => {
+      if (!data || !why.isConnected) return;
+      pick.dive = Array.isArray(data.dive) ? data.dive : [];
+      pick.read = data.read || pick.read || "";
+      const next = typeof edgeHow === "function" ? edgeHow(pick) : said;
+      if (typeof storyMark === "function") why.innerHTML = storyMark(next);
+      else why.textContent = next;
+    }).catch(() => {});
+  }
   return box;
 }
 
@@ -633,34 +644,145 @@ function cashRecFillMarks() {
   });
 }
 
+function cashRecFill(pick) {
+  if (!pick) return pick;
+  const id = `${pick.label}|${pick.market}`;
+  const recs = ((typeof legBoostRecs !== "undefined" && legBoostRecs.list) || []).concat((typeof homeRecs !== "undefined" && homeRecs && homeRecs.picks) || []);
+  const rec = recs.find((row) => row && row.label === pick.label && String(row.market || "") === String(pick.market || "") && (!pick.match || !row.match || row.match === pick.match));
+  const info = (typeof scriptRecAll !== "undefined" && scriptRecAll.get(id)) || (typeof legRecAll !== "undefined" && legRecAll.get(id)) || null;
+  const src = rec || info ? { ...(info || {}), ...(rec || {}) } : null;
+  if (!src) return pick;
+  ["hits", "n", "how", "need", "role", "kind", "basis", "tier", "avg", "reach", "cushion", "cushionRoom", "cushionPct", "matchupShift", "matchupNote", "team", "who", "sport", "read", "dive", "fair", "fairBooks", "fairEx"].forEach((key) => {
+    if (src[key] != null && src[key] !== "" && (pick[key] == null || pick[key] === "")) pick[key] = src[key];
+  });
+  return pick;
+}
+
+function cashRecPaint(card, pick, ticket) {
+  if (!card || !pick) return;
+  if (!pick.team && typeof cashRecTeam === "function") pick.team = cashRecTeam(pick) || pick.team;
+  const fresh = typeof homeRecRow === "function" ? homeRecRow(pick, 0, { stay: true }) : null;
+  if (fresh) {
+    [".desk-rec-name", ".desk-rec-pay", ".desk-rec-how", ".desk-rec-legs", ".desk-rec-read"].forEach((sel) => {
+      const now = card.querySelector(`:scope > ${sel}`);
+      const next = fresh.querySelector(`:scope > ${sel}`);
+      if (now && next) now.replaceWith(next);
+    });
+  }
+  const how = card.querySelector(".desk-rec-how");
+  if (how) {
+    const lead = [...how.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
+    if (lead) lead.textContent = "Built to cash";
+    else how.insertAdjacentText("afterbegin", "Built to cash");
+  }
+  const legs = card.querySelector(".desk-rec-legs");
+  if (legs && ticket && ticket.name) legs.textContent = [ticket.name, legs.textContent].filter(Boolean).join(" · ");
+  const name = card.querySelector(".desk-rec-name");
+  if (name && !name.querySelector(".desk-rec-logo") && typeof cashRecMarks === "function") {
+    const marks = cashRecMarks(pick);
+    if (marks) name.insertAdjacentHTML("afterbegin", marks);
+  }
+  const more = card.querySelector(":scope > .desk-rec-more");
+  if (more && typeof startRecWhy === "function") {
+    let why = more.querySelector(".desk-rec-why-how");
+    if (!why) {
+      const box = startRecWhy(pick);
+      if (box) more.prepend(box);
+      why = more.querySelector(".desk-rec-why-how");
+    }
+    const said = typeof edgeHow === "function" ? edgeHow(pick) : (pick.how || "");
+    if (why && said) {
+      if (typeof storyMark === "function") why.innerHTML = storyMark(said);
+      else why.textContent = said;
+    }
+  }
+}
+
+function cashRecDive(card, pick) {
+  if (!card || !pick || !pick.match || !pick.label || (typeof homeSidePick === "function" && homeSidePick(pick))) return;
+  const query = new URLSearchParams({ match: pick.match || "", kickoff: pick.kickoff || "", label: pick.label || "", market: pick.market || "", who: pick.who || "", team: pick.team || "", odds: pick.odds || "", sport: pick.sport || "" });
+  cashRecSoon(() => fetch(`/api/pick-dive?${query}`, { credentials: "same-origin", cache: "no-store" })).then((reply) => (reply.ok ? reply.json() : null)).then((data) => {
+    if (!data || !card.isConnected) return;
+    pick.dive = Array.isArray(data.dive) ? data.dive : [];
+    pick.read = data.read || pick.read || "";
+    cashRecPaint(card, pick, card.cashTicket);
+  }).catch(() => {});
+}
+
+const cashRecAsked = new Set();
+const cashRecGames = new Map();
+const cashRecQueue = [];
+let cashRecBusy = 0;
+
+function cashRecSoon(job) {
+  return new Promise((resolve, reject) => {
+    cashRecQueue.push({ job, resolve, reject });
+    cashRecPump();
+  });
+}
+
+function cashRecPump() {
+  while (cashRecBusy < 2 && cashRecQueue.length) {
+    const next = cashRecQueue.shift();
+    cashRecBusy += 1;
+    Promise.resolve().then(next.job).then(next.resolve, next.reject).finally(() => {
+      cashRecBusy -= 1;
+      cashRecPump();
+    });
+  }
+}
+
+function cashRecStory(pick) {
+  const game = `${pick.match}|${pick.kickoff}`;
+  let job = cashRecGames.get(game);
+  if (!job) {
+    job = { props: [], cards: [], promise: null };
+    cashRecGames.set(game, job);
+  }
+  const id = `${pick.label}|${pick.market || ""}`;
+  if (!job.props.some((row) => `${row.label}|${row.market || ""}` === id)) job.props.push({ label: pick.label, market: pick.market || "", odds: pick.odds, who: pick.who || "" });
+  if (!job.promise) {
+    job.promise = Promise.resolve().then(() => cashRecSoon(() => fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "story", match: pick.match, kickoff: pick.kickoff, props: job.props }) }))).then((res) => res.json()).then((data) => {
+      if (typeof scriptRecLearn !== "function") return;
+      if (data && data.bets) scriptRecLearn(data.bets);
+      else if (data) scriptRecLearn(data);
+      job.cards.forEach((row) => {
+        if (!row.card.isConnected) return;
+        cashRecFill(row.pick);
+        cashRecPaint(row.card, row.pick, row.card.cashTicket);
+      });
+    }).catch(() => { cashRecGames.delete(game); });
+  }
+  return job;
+}
+
+function cashRecLoad(board, card, pick) {
+  const jobs = [];
+  if (typeof legBoostRecLoad === "function") jobs.push(legBoostRecLoad());
+  if (pick.match && pick.kickoff && !(pick.how && Number(pick.n) > 0)) {
+    const job = cashRecStory(pick);
+    job.cards.push({ card, pick });
+    jobs.push(job.promise);
+  }
+  Promise.all(jobs).then(() => {
+    if (!card.isConnected) return;
+    cashRecFill(pick);
+    cashRecPaint(card, pick, card.cashTicket);
+  });
+  cashRecDive(card, pick);
+}
+
 function cashRecCard(board, pick, ticket) {
-  const card = document.createElement("button");
-  card.type = "button";
-  card.className = "desk-game desk-rec";
-  card.dataset.recRank = "0";
+  cashRecPin(board, pick);
+  cashRecFill(pick);
+  const card = startRecCard(board, pick, 0);
   card.dataset.cash = "1";
+  card.cashTicket = ticket;
   cashRecHeld.set(card, pick);
   const band = typeof cashBand === "function" ? cashBand(pick.chance) : 0;
   if (band) card.dataset.styleHit = String(band);
-  const odds = Number(pick.odds);
-  const price = odds > 0 ? `+${odds}` : String(odds);
-  const pct = typeof findPct === "function" ? findPct(odds) : (Number.isFinite(pick.chance) ? `${pick.chance.toFixed(1)}%` : "");
-  const profit = typeof findCash === "function" ? findCash(odds) : "";
-  card.innerHTML = `<span class="desk-rec-name">${cashRecMarks(pick)}${esc(pick.label)}</span><span class="desk-rec-go"><span class="desk-rec-bet">Bet it</span></span><span class="desk-rec-pay">${pct ? `<i class="pct">${esc(pct)}</i>` : ""}<i class="px">${esc(price)}</i>${profit ? `<i class="pay">${esc(`$5 profits ${profit}`)}</i>` : ""}</span><span class="desk-rec-how">Built to cash</span><span class="desk-rec-legs">${esc(ticket.name)}</span><span class="desk-rec-read">${esc(ticket.say)}</span>`;
-  card.addEventListener("click", (event) => {
-    if (document.body.classList.contains("needs-member")) {
-      const join = document.getElementById("gate-join");
-      if (join) join.click();
-      return;
-    }
-    const go = event.target.closest("[data-bet-go]");
-    if (go) {
-      card.querySelectorAll(".desk-rec-ask").forEach((node) => node.remove());
-      startBetGo(board, pick, go.dataset.betGo);
-      return;
-    }
-    if (event.target.closest(".desk-rec-bet")) { startBetAsk(board, pick, card); return; }
-  });
+  cashRecPaint(card, pick, ticket);
+  cashRecLoad(board, card, pick);
   return card;
 }
 

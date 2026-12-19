@@ -78,7 +78,7 @@ function matchups(boxes, outs) {
       const pick = shooters(team, gone(outs, side), group)[0];
       if (!pick || pick[1].shots < 2) return;
       const [name, row] = pick;
-      const seen = meet.map((box) => (box.teams.find((t) => t.id === team.id) || { people: [] }).people.find((p) => p.name === name)).filter(Boolean);
+      const seen = meet.map((box) => (((box.teams.find((t) => t.id === team.id) || {}).people) || []).find((p) => p.name === name)).filter(Boolean);
       const hist = seen.length >= 2 ? ` In ${seen.length} recent meetings he had ${seen.map((p) => p.shots).join(", ")} shots.` : "";
       if (gap >= need) out.push({ w: gap / need * 2.5, edge: true, text: `${name} has the matchup. ${The(foe.name)} give up ${n1(slot.shots)} shots a game to ${label}, against ${n1(mid.shots)} in this sample. He averages ${n1(row.shots)} shots in ${n1(row.toi)} minutes.${hist}`, say: `Watch ${name}: ${the(foe.name)} give up ${n1(slot.shots)} shots a game to ${label}, ${n1(gap)} more than usual.` });
       else if (gap <= -need) out.push({ w: -gap / need * 2, text: `${name} has the hard draw. ${The(foe.name)} hold ${label} to ${n1(slot.shots)} shots a game, against ${n1(mid.shots)} in this sample. He averages ${n1(row.shots)}.${hist}`, say: `${name} has a tough draw: ${the(foe.name)} hold ${label} to ${n1(slot.shots)} shots a game.` });

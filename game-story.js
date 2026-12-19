@@ -100,7 +100,7 @@ function mismatches(boxes, fives, outs) {
       const hole = gone.find((row) => row.group === one.group && /out|injured/.test(row.status) && (foe.players[row.name] || {}).min >= 24);
       const label = { G: "guards", F: "forwards", C: "centers" }[one.group];
       const row = team.players[one.name] || {};
-      const vs = meet.map((box) => (box.teams.find((side) => side.id === team.id) || { people: [] }).people.find((p) => p.name === one.name)).filter((p) => p && p.min > 0);
+      const vs = meet.map((box) => (((box.teams.find((side) => side.id === team.id) || {}).people) || []).find((p) => p.name === one.name)).filter((p) => p && p.min > 0);
       const seen = vs.length ? vs.reduce((sum, p) => sum + p.pts, 0) / vs.length : NaN;
       const hist = vs.length >= 2 ? ` In ${vs.length} recent meetings he scored ${vs.map((p) => p.pts).join(", ")}${Number.isFinite(row.pts) ? `, against his ${n1(row.pts)} now` : ""}.` : "";
       if (gap >= 2.5 || board >= 1.5 || (hole && gap > -1)) {
@@ -189,7 +189,7 @@ async function build(body, board) {
   const outs = { away: outsOf(read, boxes.away.name), home: outsOf(read, boxes.home.name) };
   const story = tell(game, boxes, read, fives, outs);
   try { story.bets = require("./script-bets").scriptBets(game, boxes, fives, outs, body.props); } catch (error) { console.error("script bets failed:", error); }
-  try { story.lines = require("./team-bets").teamBets(boxes, body.lines); } catch (error) { console.error("team bets failed:", error); }
+  try { story.lines = await require("./team-bets").teamBets(boxes, body.lines, { sport: "NBA", game }); } catch (error) { console.error("team bets failed:", error); }
   return story;
 }
 
@@ -203,13 +203,29 @@ function tell(game, boxes, read, fives, outs) {
 }
 
 function gameStory(body, board) {
-  const key = `${body.match}|${body.kickoff}`, count = Array.isArray(body.props) ? body.props.length : 0, lineCount = Array.isArray(body.lines) ? body.lines.length : 0;
+  const key = `${body.match}|${body.kickoff}`;
+  const props = Array.isArray(body.props) ? body.props : [];
+  const lines = Array.isArray(body.lines) ? body.lines : [];
   const kept = Date.now() >= Date.parse(body.kickoff || "") && require("./live-recs").recStory(body.match, body.kickoff);
   if (kept) return Promise.resolve({ ...kept, pregame: true });
   const hit = MEM.get(key);
-  if (hit && Date.now() - hit.at < KEEP && count <= hit.count && lineCount <= (hit.lines || 0)) return hit.promise;
-  const promise = build(body, board).then((data) => { if (!data.sections.length) MEM.delete(key); if (data.bets || (data.lines && data.lines.length)) require("./live-recs").recRecord(body.match, body.kickoff, data); return data; }).catch(() => { MEM.delete(key); return { sections: [] }; });
-  MEM.set(key, { at: Date.now(), promise, count, lines: lineCount });
+  const asked = hit && hit.asked;
+  const covered = asked && props.every((row) => asked.has(`${row && row.label}|${(row && row.market) || ""}`));
+  if (hit && Date.now() - hit.at < KEEP && covered && lines.length <= (hit.lines || 0)) return hit.promise;
+  const seen = new Set(asked || []);
+  const merged = [...((hit && hit.props) || [])];
+  props.forEach((row) => {
+    const id = `${row && row.label}|${(row && row.market) || ""}`;
+    if (!row || !row.label || seen.has(id)) return;
+    seen.add(id);
+    merged.push(row);
+  });
+  const lineRows = lines.length ? lines : ((hit && hit.lineRows) || lines);
+  const next = { ...body, props: merged, lines: lineRows };
+  const prior = hit && hit.promise;
+  const run = () => build(next, board).then((data) => { if (!data.sections.length) MEM.delete(key); if (data.bets || (data.lines && data.lines.length)) require("./live-recs").recRecord(body.match, body.kickoff, data); return data; }).catch(() => { MEM.delete(key); return { sections: [] }; });
+  const promise = prior ? prior.catch(() => null).then(run) : run();
+  MEM.set(key, { at: Date.now(), promise, count: merged.length, lines: lineRows.length, asked: seen, props: merged, lineRows });
   return promise;
 }
 

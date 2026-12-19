@@ -74,7 +74,12 @@ function cashLegPlace(bits) {
 function cashLegPick(leg) {
   const full = String((leg && leg.label) || "");
   const cut = full.split(" — ");
-  const label = (cut[0] || full).trim();
+  let label = (cut[0] || full).trim();
+  const market = String((leg && leg.market) || "");
+  if (label && market && !/\d/.test(label) && !/^(yes|no)$/i.test(label)) {
+    const prop = market.replace(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*-\\s*`, "i"), "").replace(/^Player to Record a /i, "").trim();
+    if (prop && prop.toLowerCase() !== label.toLowerCase() && !/^will there be/i.test(prop)) label = `${label} ${prop}`;
+  }
   const bits = cut.slice(1).join(" — ").split(",").map((bit) => bit.trim()).filter(Boolean);
   const place = bits.find((bit) => bit.includes("@")) || cashLegPlace(bits);
   return {

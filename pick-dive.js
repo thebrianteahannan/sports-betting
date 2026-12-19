@@ -40,7 +40,7 @@ function ground(line, notes) {
   const source = String(notes || "");
   const nums = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((item) => item[0]);
   if (!nums.every((num) => source.includes(num))) return "";
-  const names = [...text.matchAll(/\b[A-Z][A-Za-z'.-]+(?: [A-Z][A-Za-z'.-]+)+\b/g)].map((item) => item[0]);
+  const names = [...text.matchAll(/\b[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)+\b/g)].map((item) => item[0]);
   if (!names.every((name) => source.includes(name))) return "";
   return /[.!?]$/.test(text) ? text : `${text}.`;
 }
@@ -58,8 +58,10 @@ function touches(line, pick) {
   const name = look.last(look.who(pick));
   const market = `${pick.market || ""} ${pick.label || ""} ${pick.text || ""}`.toLowerCase();
   if (name && new RegExp(`\\b${name}\\b`, "i").test(line)) return true;
-  if (/wind|snow|rain|dome|outdoors/.test(line) && /pass|receiv|yard|shot|goal|run/.test(market)) return true;
-  if (/coach|meeting|one-score|blowout/.test(line)) return true;
+  if (/wind|gust|snow|rain|dome|outdoors/i.test(line) && /pass|receiv|yard|shot|goal|run/.test(market)) return true;
+  if (/throw|run game|catch up|shut down the pass/i.test(line) && /pass|receiv|yard|rush|carry/.test(market)) return true;
+  if (/shot|goal|favor/.test(line) && /shot|goal|assist|point/.test(market)) return true;
+  if (/coach|meeting|one-score|blowout/i.test(line)) return true;
   return false;
 }
 
@@ -68,8 +70,6 @@ function walks(line, pick) {
   const market = `${pick.market || ""} ${pick.label || ""} ${pick.text || ""}`.toLowerCase();
   if (name && OUT.test(line) && new RegExp(`\\b${name}\\b`, "i").test(line)) return true;
   if (name && HURT.test(line) && new RegExp(`\\b${name}\\b`, "i").test(line)) return true;
-  const wind = Number((line.match(/wind[^\d]{0,12}(\d+)/i) || [])[1]);
-  if (/pass|receiv|yard/.test(market) && ((wind >= 18) || /snow|heavy rain/i.test(line))) return true;
   const hist = line.match(/against the \S+ in (\d+) of the last (\d+)/i);
   if (hist && Number(hist[2]) >= 3 && Number(hist[1]) === 0 && !/under/i.test(market)) return true;
   return false;
@@ -80,10 +80,17 @@ function localFindings(pick, pack, bag) {
   const name = look.who(pick);
   const last = look.last(name);
   const market = `${pick.market || ""} ${pick.label || ""} ${pick.text || ""}`.toLowerCase();
+  const gone = String(pack.outs || "");
+  const fill = gone.match(new RegExp(`([A-Z][A-Za-z'.\\-]+(?:\\s+[A-Z][A-Za-z'.\\-]+)+),\\s*[A-Z]{1,3},\\s*(injured reserve|out|doubtful)[^()]*\\(([^)]*\\b${last}\\b[^)]*)\\)`, "i"));
+  if (fill) lines.push(`${fill[1]} is ${/injured reserve/i.test(fill[2]) ? "on injured reserve" : fill[2].toLowerCase()}. ${name} is listed for that role.`);
+  const hurt = gone.match(new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},\\s*[A-Z]{1,3},\\s*(questionable|doubtful|out|injured reserve)`, "i"));
+  if (hurt) lines.push(`${name} is ${/injured reserve/i.test(hurt[1]) ? "on injured reserve" : hurt[1].toLowerCase()}.`);
   if (bag.history && /against the/.test(bag.history)) lines.push(bag.history.split(/(?<=\.)\s/)[0]);
   const wind = Number((String(pack.weather).match(/wind (\d+) mph/i) || [])[1]);
+  const gusts = Number((String(pack.weather).match(/gusts (\d+) mph/i) || [])[1]);
   const temp = Number((String(pack.weather).match(/(-?\d+) degrees/i) || [])[1]);
   if (/pass|receiv|yard/.test(market) && wind >= 15) lines.push(`Wind is ${wind} mph. That cuts the ${/pass/.test(market) ? "passing" : "receiving"} yards.`);
+  if (/pass|receiv|yard/.test(market) && gusts >= 25) lines.push(`Gusts are ${gusts} mph. That cuts the ${/pass/.test(market) ? "passing" : "receiving"} yards.`);
   if (/pass|receiv|yard/.test(market) && Number.isFinite(temp) && temp <= 32 && !/indoor/i.test(pack.weather)) lines.push(`The forecast is ${temp} degrees. That cuts the deep passing.`);
   const faces = String(bag.face || "").split(/draws|faces|against|runs at/).slice(1).join(" ");
   const defenderOut = faces.split(/,| and /).some((who) => {
@@ -91,19 +98,14 @@ function localFindings(pick, pack, bag) {
     return bit && new RegExp(bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(pack.outs || "") && /out|doubtful/i.test(pack.outs || "");
   });
   if (bag.face && defenderOut) lines.push(`${bag.face.replace(/\.$/, "")}, and that defender is out.`);
-  else if (bag.face && bag.history && /against the/.test(bag.history)) lines.push(`${bag.face.replace(/\.$/, "")}. ${bag.history.split(/(?<=\.)\s/)[0]}`);
-  const script = String(pack.script || "").split(/(?<=\.)\s/).find((row) => /bench|sit|starters|lead|throw|run game|catch up|minutes|on the floor|fourth/i.test(row));
+  else if (bag.face && bag.history) lines.push(`${bag.face.replace(/\.$/, "")}. ${bag.history.split(/(?<=\.)\s/)[0]}`);
+  const script = String(pack.script || "").split(/(?<=\.)\s/).find((row) => /bench|sit|starters|lead|throw|run game|catch up|minutes|on the floor|fourth|shots a game|give up/i.test(row));
   if (script) lines.push(script);
   (bag.news || []).forEach((item) => {
     const blob = `${item.title} ${item.description}`;
     if (!new RegExp(`\\b${last}\\b`, "i").test(blob)) return;
     if (OUT.test(blob) || HURT.test(blob) || HUMAN.test(blob)) lines.push(item.title.replace(/\s+/g, " ").trim());
   });
-  const gone = String(pack.outs || "");
-  if (gone && name && new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(gone) && /out/i.test(gone)) {
-    const bit = gone.split(/(?<=\.)\s|[;]/).find((row) => new RegExp(look.last(name), "i").test(row) && /out/i.test(row));
-    if (bit) lines.push(bit.replace(/\s+/g, " ").trim());
-  }
   return lines;
 }
 
@@ -156,12 +158,46 @@ async function gamePack(game, board) {
   return pack;
 }
 
+const DIVE_KEY = "bets/pick-dive";
+let ready = null;
+
+async function diveReady() {
+  if (!ready) ready = loadDive();
+  return ready;
+}
+
+async function loadDive() {
+  try {
+    const rows = await require("./live-recs").kv(`?k=eq.${encodeURIComponent(DIVE_KEY)}&select=v`);
+    const bag = rows && rows[0] && rows[0].v;
+    Object.entries((bag && bag.picks) || {}).forEach(([key, row]) => { if (row && row.at) PICKS.set(key, row); });
+  } catch (error) { /* a missing cache just means the next pass reads again */ }
+}
+
+async function saveDive() {
+  const picks = {};
+  PICKS.forEach((row, key) => { picks[key] = row; });
+  try {
+    await require("./live-recs").kv("", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { k: DIVE_KEY, v: { at: Date.now(), picks } } });
+  } catch (error) { console.error("pick dive save failed:", error && error.message); }
+}
+
+function sidePick(pick) {
+  return /^(spread|moneyline|total)$/i.test(String((pick && pick.market) || ""));
+}
+
+function gameOf(pick, board) {
+  const games = ((board && board.games) || []);
+  return games.find((game) => game && game.match === pick.match && game.kickoff === pick.kickoff) || games.find((game) => game && game.match === pick.match) || { match: pick.match, kickoff: pick.kickoff, sport: pick.sport, awayName: String(pick.match || "").split(/\s+@\s+/)[0], homeName: String(pick.match || "").split(/\s+@\s+/)[1] };
+}
+
 async function diveOne(pick, game, board) {
+  await diveReady();
   const key = pickKey(pick);
   const pack = await gamePack(game, board);
-  const stamp = `${pack.stamp}|${pick.odds || ""}`;
+  const stamp = `${pack.stamp}|${pick.odds || ""}|4`;
   const hit = PICKS.get(key);
-  if (hit && Date.now() - hit.at < ttl(pick.kickoff) && hit.stamp === stamp) return hit;
+  if (hit && hit.findings && hit.findings.length && Date.now() - hit.at < ttl(pick.kickoff) && hit.stamp === stamp) return hit;
   const bag = await look.pickPack(pick, game, pack);
   const judged = await askJudge(pick, bag.notes);
   let row = { ...finish(pick, bag.notes, judged && Array.isArray(judged.lines) ? judged.lines : [], judged && judged.drop), stamp };
@@ -172,6 +208,24 @@ async function diveOne(pick, game, board) {
 
 function diveOf(pick) {
   return PICKS.get(pickKey(pick)) || null;
+}
+
+async function diveAsk(query, board) {
+  const pick = {
+    match: String(query.match || ""),
+    kickoff: String(query.kickoff || ""),
+    label: String(query.label || ""),
+    market: String(query.market || ""),
+    who: String(query.who || ""),
+    team: String(query.team || ""),
+    odds: query.odds,
+    sport: String(query.sport || ""),
+    how: String(query.how || ""),
+  };
+  if (!pick.match || !pick.label || sidePick(pick)) return { read: "", dive: [], keep: true };
+  const row = await diveOne(pick, gameOf(pick, board), board);
+  await saveDive();
+  return { read: (row && row.read) || "", dive: (row && row.findings) || [], keep: !row || row.keep !== false };
 }
 
 async function mapPool(items, limit, job) {
@@ -190,33 +244,35 @@ async function mapPool(items, limit, job) {
 async function diveWarm(board) {
   const monitor = require("./data-monitor");
   await monitor.begin("dive");
-  let done = 0, dropped = 0, failed = "";
+  let done = 0, dropped = 0, failed = "", listed = 0;
   try {
+    await diveReady();
     const recs = require("./live-recs");
-    const picked = await recs.recRankedList();
-    const started = picked.span === "today" ? (await recs.recRanked(null, true)).ranked : [];
+    const week = (await recs.recRanked(14)).ranked || [];
+    const started = (await recs.recRanked(null, true)).ranked || [];
     const seen = new Set();
-    const ranked = started.concat(picked.ranked || []).filter((pick) => {
+    const players = started.concat(week).filter((pick) => {
       const id = pickKey(pick);
-      if (!pick || seen.has(id)) return false;
+      if (!pick || sidePick(pick) || seen.has(id) || !(Date.parse(pick.kickoff) > Date.now())) return false;
       seen.add(id);
       return true;
+    }).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    listed = players.length;
+    const todo = players.filter((pick) => {
+      const hit = diveOf(pick);
+      return !hit || !(hit.findings && hit.findings.length) || hit.keep === false || Date.now() - hit.at >= ttl(pick.kickoff);
     });
-    const cut = Math.max(1, Math.ceil(ranked.length * 0.25));
-    const pool = ranked.slice(0, Math.max(cut, Math.min(16, ranked.length)));
-    const games = new Map(((board && board.games) || []).map((game) => [`${game.match}|${game.kickoff}`, game]));
-    await mapPool(pool, 2, async (pick) => {
-      if (/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) return;
-      const game = games.get(`${pick.match}|${pick.kickoff}`) || { match: pick.match, kickoff: pick.kickoff, sport: pick.sport, awayName: String(pick.match || "").split(/\s+@\s+/)[0], homeName: String(pick.match || "").split(/\s+@\s+/)[1] };
-      const row = await diveOne(pick, game, board);
+    await mapPool(todo, 2, async (pick) => {
+      const row = await diveOne(pick, gameOf(pick, board), board);
       done += 1;
       if (row && row.keep === false) dropped += 1;
     });
+    if (done) await saveDive();
   } catch (error) {
     failed = (error && error.message) || "The pick dive failed.";
     console.error("pick dive failed:", error);
   }
-  await monitor.mark("dive", !failed, failed || `${done} picks read, ${dropped} walked.`);
+  await monitor.mark("dive", !failed, failed || `${done} picks read, ${dropped} walked, ${listed} on the list.`);
 }
 
-module.exports = { diveWarm, diveOf, diveOne, pickKey };
+module.exports = { diveWarm, diveOf, diveOne, diveAsk, diveReady, pickKey };

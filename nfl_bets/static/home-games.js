@@ -343,9 +343,10 @@ function homeSideRecord(pick) {
   if (!Number.isFinite(hits) || !Number.isFinite(n) || n <= 0) return "";
   const market = String(pick.market || "");
   const over = /^over\b/i.test(`${pick.text || ""} ${pick.label || ""}`);
-  if (/^total$/i.test(market)) return `${over ? "Went over" : "Went under"} in ${hits} of the last ${n}.`;
-  if (/^moneyline$/i.test(market)) return `Won ${hits} of the last ${n}.`;
-  return `Covered ${hits} of the last ${n}.`;
+  const meet = `${Number(pick.meet) > 0 ? ", and their meetings" : ""}${Number(pick.qb) > 0 ? ", and these quarterbacks" : ""}`;
+  if (/^total$/i.test(market)) return [`${over ? "Went over" : "Went under"} in ${hits} of ${n} after the defenses and pace${meet}.`, pick.note || ""].filter(Boolean).join(" ");
+  if (/^moneyline$/i.test(market)) return [`Won ${hits} of ${n} after the defenses and pace${meet}.`, pick.note || ""].filter(Boolean).join(" ");
+  return [`Covered ${hits} of ${n} after the defenses and pace${meet}.`, pick.note || ""].filter(Boolean).join(" ");
 }
 
 function homeRecTitle(pick) {
@@ -405,7 +406,7 @@ function homeRecRow(pick, index, opts) {
   const stay = !!(opts && opts.stay);
   const card = document.createElement("button");
   card.type = "button";
-  card.className = "desk-game desk-rec";
+  card.className = homeSidePick(pick) ? "desk-game desk-rec desk-rec-side" : "desk-game desk-rec";
   card.dataset.moveLabel = pick.label || "";
   card.dataset.moveMarket = pick.market || "";
   card.dataset.moveMatch = pick.match || "";
@@ -453,7 +454,7 @@ function homeRecRow(pick, index, opts) {
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
   const dive = Array.isArray(pick.dive) && pick.dive.length ? pick.dive.join(" ") : "";
   const read = homeSidePick(pick) ? "" : homeRecStartSay(dive || pick.read, pick.sport);
-  const heard = homeSidePick(pick) ? homeSideRecord(pick) : `Hit in ${pick.hits} of his last ${pick.n}.`;
+  const heard = homeSidePick(pick) ? homeSideRecord(pick) : (Number(pick.n) > 0 ? `Hit in ${pick.hits} of his last ${pick.n}.` : "");
   const line = homeSidePick(pick) ? heard : [pick.match, read, heard].filter(Boolean).join(" ");
   card.innerHTML = `<span class="desk-rec-name">${marks}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(line)}</span>`;
   if (typeof manageOddsBind === "function") manageOddsBind(card.querySelector(".desk-rec-pay .px"), [{ label: pick.label || "", market: pick.market || "", match: pick.match || "", odds }], card);

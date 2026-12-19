@@ -944,6 +944,13 @@ async function onRequest(req, res) {
       sendJson(res, await require("./live-recs").recTop(120, url.searchParams.get("when")).catch(() => ({ picks: [] })));
       return;
     }
+    if (req.method === "GET" && url.pathname === "/api/pick-dive") {
+      const who = await memberFrom(req);
+      if (who && refuseBoard(res, who)) return;
+      const now = await board().catch(() => ({}));
+      sendJson(res, await require("./pick-dive").diveAsk(Object.fromEntries(url.searchParams), now).catch(() => ({ read: "", dive: [], keep: true })));
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/api/book-check") {
       const who = await memberFrom(req);
       if (who && refuseBoard(res, who)) return;

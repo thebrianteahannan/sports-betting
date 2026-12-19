@@ -108,7 +108,7 @@ function recRecord(match, kickoff, story) {
     seen.add(id); return true;
   }).map((pick) => {
     const old = prior.get(`${pick.label}|${pick.market}`);
-    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
+    return { label: pick.label, market: pick.market, odds: pick.odds, who: pick.who, team: pick.team || "", text: pick.text || "", sport: pick.sport || "", kind: pick.kind || "", basis: pick.basis || "", tier: pick.tier || "", drop: pick.drop || "", hits: pick.hits, n: pick.n, meet: pick.meet || 0, qb: pick.qb || 0, note: pick.note || "", need: pick.need, role: pick.role || "", cushion: !!pick.cushion, cushionRoom: pick.cushion ? pick.cushionRoom : null, cushionPct: pick.cushion ? pick.cushionPct : null, flow: !!pick.flow, weather: !!pick.weather, pace: !!pick.pace, usage: !!pick.usage, avg: pick.avg, reach: pick.reach, how: pick.how || "", matchupShift: Number(pick.matchupShift) || 0, matchupNote: pick.matchupNote || "", postedOdds: old && old.postedOdds != null ? old.postedOdds : Number(pick.odds), fair: old && old.fair != null ? old.fair : null, fairBooks: old && old.fairBooks != null ? old.fairBooks : null, fairEx: !!(old && old.fairEx), closeOdds: old && old.closeOdds != null ? old.closeOdds : null, closeFair: old && old.closeFair != null ? old.closeFair : null };
   });
   if (!picks.length) return;
   if (bets) stampFair(bets, picks);
@@ -177,7 +177,8 @@ async function recWarm(board) {
     const games = ((board && board.games) || []).filter((game) => /^(NBA|NFL|NHL|MLB|WNBA)$/.test(game.sport) && Date.parse(game.kickoff) > now && Date.parse(game.kickoff) - now < 14 * 24 * 3600000);
     const bare = (kept) => kept && (kept.picks || []).some((pick) => pick.who && !pick.team);
     const unlined = (kept) => kept && !kept.lined;
-    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || bare(kept) || unlined(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    const noPlayers = (kept) => !kept || !(kept.picks || []).some((pick) => pick && pick.who && !/^(spread|moneyline|total)$/i.test(pick.market || ""));
+    const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return noPlayers(kept) || bare(kept) || unlined(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
     if (!todo.length) {
       await require("./pick-dive").diveWarm(board);
       return;
@@ -205,8 +206,9 @@ async function recWarm(board) {
       try {
         await require("./game-story").gameStory({ match: game.match, kickoff: game.kickoff, props, lines }, board);
         const kept = recs[key];
-        if (kept) { if (!kept.lined) { kept.lined = true; save(key); } }
-        else { recs[key] = { match: game.match, kickoff: game.kickoff, at: Date.now(), picks: [], lined: true }; save(key); }
+        if (kept && (kept.picks || []).length) { if (!kept.lined) { kept.lined = true; save(key); } }
+        else if (kept) { kept.lined = false; kept.at = 0; }
+        else recs[key] = { match: game.match, kickoff: game.kickoff, at: 0, picks: [], lined: false };
       } catch (error) { console.error("live recs warm failed:", game.match, error); }
       if (!recs[key] || !(recs[key].picks || []).length) missed.push(game.match);
     }
@@ -223,7 +225,7 @@ async function recsList() {
     const full = new Map(((((row.story || {}).bets || {}).picks) || []).map((pick) => [`${pick.label}|${pick.market}`, pick]));
     return (row.picks || []).map((pick) => {
       const src = full.get(`${pick.label}|${pick.market}`) || pick;
-      return { label: pick.label, market: pick.market, odds: pick.odds, sport: src.sport || pick.sport || "", kind: src.kind || pick.kind || "", basis: src.basis || pick.basis || "", tier: src.tier || pick.tier || "", drop: src.drop || pick.drop || "", hits: src.hits != null ? src.hits : pick.hits, n: src.n != null ? src.n : pick.n, need: src.need != null ? src.need : pick.need, role: src.role || pick.role || "", cushion: !!(src.cushion || pick.cushion), cushionRoom: (src.cushion || pick.cushion) ? (src.cushionRoom != null ? src.cushionRoom : pick.cushionRoom) : null, cushionPct: (src.cushion || pick.cushion) ? (src.cushionPct != null ? src.cushionPct : pick.cushionPct) : null, flow: !!(src.flow || pick.flow), weather: !!(src.weather || pick.weather), pace: !!(src.pace || pick.pace), usage: !!(src.usage || pick.usage), avg: src.avg != null ? src.avg : pick.avg, reach: src.reach != null ? src.reach : pick.reach, how: src.how || pick.how || "", matchupShift: Number(src.matchupShift != null ? src.matchupShift : pick.matchupShift) || 0, matchupNote: src.matchupNote || pick.matchupNote || "", match: row.match, kickoff: row.kickoff, ...fairFields(src.fair != null || src.postedOdds != null ? src : pick) };
+      return { label: pick.label, market: pick.market, odds: pick.odds, sport: src.sport || pick.sport || "", kind: src.kind || pick.kind || "", basis: src.basis || pick.basis || "", tier: src.tier || pick.tier || "", drop: src.drop || pick.drop || "", hits: src.hits != null ? src.hits : pick.hits, n: src.n != null ? src.n : pick.n, meet: src.meet != null ? src.meet : pick.meet || 0, qb: src.qb != null ? src.qb : pick.qb || 0, note: src.note || pick.note || "", need: src.need != null ? src.need : pick.need, role: src.role || pick.role || "", cushion: !!(src.cushion || pick.cushion), cushionRoom: (src.cushion || pick.cushion) ? (src.cushionRoom != null ? src.cushionRoom : pick.cushionRoom) : null, cushionPct: (src.cushion || pick.cushion) ? (src.cushionPct != null ? src.cushionPct : pick.cushionPct) : null, flow: !!(src.flow || pick.flow), weather: !!(src.weather || pick.weather), pace: !!(src.pace || pick.pace), usage: !!(src.usage || pick.usage), avg: src.avg != null ? src.avg : pick.avg, reach: src.reach != null ? src.reach : pick.reach, how: src.how || pick.how || "", matchupShift: Number(src.matchupShift != null ? src.matchupShift : pick.matchupShift) || 0, matchupNote: src.matchupNote || pick.matchupNote || "", match: row.match, kickoff: row.kickoff, ...fairFields(src.fair != null || src.postedOdds != null ? src : pick) };
     });
   });
 }
@@ -254,7 +256,7 @@ async function recRanked(days, keepStarted) {
   const picks = tonight.flatMap((row) => {
     const storyPicks = (((row.story || {}).bets || {}).picks) || [];
     const lines = ((row.story || {}).lines) || [];
-    const src = storyPicks.length || lines.length ? storyPicks.concat(lines) : (row.picks || []);
+    const src = storyPicks.length ? storyPicks.concat(lines) : (row.picks || []);
     const seen = new Set();
     return src.filter((pick) => {
       const id = `${pick && pick.label}|${pick && pick.market}`;
@@ -318,6 +320,9 @@ async function recRanked(days, keepStarted) {
         need: pick.need,
         hits: pick.hits,
         n: pick.n,
+        meet: pick.meet || 0,
+        qb: pick.qb || 0,
+        note: pick.note || "",
         how: pick.how,
         matchupShift: Number(pick.matchupShift) || 0,
         matchupNote: pick.matchupNote || "",

@@ -200,9 +200,9 @@ function betsFrom(game, boxes, fives, outs, props, star) {
       if (strict.length || loose.length) picks.push({ team: tag.team, strict, loose });
     });
   });
-  const out = ticketsFrom(picks, away, home);
-  if (out) out.records = records;
-  return out;
+  const out = ticketsFrom(picks, away, home) || { picks: [] };
+  out.records = records;
+  return records.length || (out.picks && out.picks.length) ? out : null;
 }
 
 function ticketsFrom(picks, away, home) {

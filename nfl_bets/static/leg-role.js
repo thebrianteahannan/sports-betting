@@ -185,8 +185,21 @@ function storyHow(pick) {
   const avgN = Number(pick.avg);
   const avg = Number.isFinite(avgN) ? n1(avgN) : "";
   const unit = /\breception/i.test(blob) ? "catches" : String(pick.word || "").trim();
-  const record = avg ? `He has averaged ${avg}${unit ? ` ${unit}` : ""} and gotten there in ${hits} of his last ${games}.` : `He has gotten there in ${hits} of his last ${games}.`;
+  const total = /^total$/i.test(String(pick.market || ""));
+  const moneyline = /^moneyline$/i.test(String(pick.market || ""));
+  const spread = /^spread$/i.test(String(pick.market || ""));
+  const club = String(pick.team || "").trim() || String(pick.who || "").split(" ").pop();
+  const over = /^over\b/i.test(`${pick.text || ""} ${pick.label || ""}`);
+  const meet = `${Number(pick.meet) > 0 ? ", and their meetings" : ""}${Number(pick.qb) > 0 ? ", and these quarterbacks" : ""}`;
+  const record = total
+    ? `The game went ${over ? "over" : "under"} in ${hits} of ${games} after the defenses and pace${meet}.`
+    : moneyline
+      ? `The ${club} won in ${hits} of ${games} after the defenses and pace${meet}.`
+      : spread
+        ? `The ${club} covered in ${hits} of ${games} after the defenses and pace${meet}.`
+        : avg ? `He has averaged ${avg}${unit ? ` ${unit}` : ""} and gotten there in ${hits} of his last ${games}.` : `He has gotten there in ${hits} of his last ${games}.`;
   const pull = pullClause(games, row.pulled, used, gap, moved && moved.shift, pick.matchupNote);
+  const extra = String(pick.note || "").trim();
   const nfl = String(pick.sport || "").toUpperCase() === "NFL";
   const role = pick.role === "thin"
     ? (nfl ? "The touches are easy to take away." : "His minutes are thin, so the opportunity can vanish even if the matchup looks right.")
@@ -195,7 +208,7 @@ function storyHow(pick) {
       : "";
   const room = Number(pick.avg) - Number(pick.reach);
   const cushion = pick.cushion && Number.isFinite(room) ? `His average sits ${n1(room)} above the line, so a quiet night can still cash.` : "";
-  return [open, record, pull, role, cushion].filter(Boolean).join(" ");
+  return [open, record, extra, pull, role, cushion].filter(Boolean).join(" ");
 }
 
 function storyKeep(how) {
@@ -222,9 +235,15 @@ function storyMark(text) {
   return out + esc(raw.slice(at));
 }
 
+function diveSay(pick) {
+  const dive = Array.isArray(pick && pick.dive) && pick.dive.length ? pick.dive.join(" ") : "";
+  return dive || String((pick && pick.read) || "").trim();
+}
+
 function edgeHow(pick) {
   const told = storyHow(pick);
-  if (told) return [told, storyKeep(pick && pick.how), pick && pick.fairEx ? fairLine(pick) : ""].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  const dive = diveSay(pick);
+  if (told) return [told, storyKeep(pick && pick.how), pick && pick.fairEx ? fairLine(pick) : "", dive].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   let how = String((pick && pick.how) || "").trim();
   const row = pick && edgeGap(pick.hits, pick.n, pick.need, pick.odds);
   if (!row) return pick && pick.fairEx ? `${how}${fairLine(pick)}`.trim() : how;
@@ -241,7 +260,7 @@ function edgeHow(pick) {
   how = how.replace(/ The other books, with the juice removed, put it at [\d.]+% across \d+ books\.(?: The pulled record (?:clears that by [\d.]+ points|comes up [\d.]+ points short of that|lands on that)\.)?/g, "");
   how = how.replace(/ The other books, with FanDuel left out and the juice removed, put it at [\d.]+% across \d+ books\.(?: This price is [\d.]+ points (?:better than|short of) those books\.| This price lands on those books\.)?/g, "");
   if (pick.fairEx) how = `${how}${fairLine(pick)}`.trim();
-  return how;
+  return [how, diveSay(pick)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
 function metalEdgePrice(odds) {

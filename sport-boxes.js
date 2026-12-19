@@ -141,7 +141,7 @@ async function positions(sport, boxes) {
     const data = await json(`${site(sport)}/teams/${id}/roster`).catch(() => ({}));
     (data.athletes || []).forEach((group) => (group.items || []).forEach((one) => map.set(String(one.id), (one.position || {}).abbreviation || "")));
   }));
-  boxes.forEach((box) => box.teams.forEach((team) => team.people.forEach((one) => { if (!one.pos) one.pos = map.get(one.id) || ""; })));
+  boxes.forEach((box) => (box.teams || []).forEach((team) => (team.people || []).forEach((one) => { if (!one.pos) one.pos = map.get(one.id) || ""; })));
 }
 
 async function lastBoxes(sport, id, before) {
@@ -154,13 +154,101 @@ async function lastBoxes(sport, id, before) {
   return { boxes, lastAt: (rows[0] || {}).when || null };
 }
 
+function scoreOf(side) {
+  const raw = side && side.score;
+  if (raw && typeof raw === "object") return num(raw.value != null ? raw.value : raw.displayValue);
+  return num(raw);
+}
+
+async function meetSchedule(sport, id, season) {
+  const data = await json(`${site(sport)}/teams/${id}/schedule?season=${season}`);
+  return (data.events || []).filter((ev) => (((((ev.competitions || [])[0] || {}).status || {}).type || {}).completed)).map((ev) => {
+    const comp = (ev.competitions || [])[0] || {};
+    const sides = comp.competitors || [];
+    const mine = sides.find((side) => String((side.team || {}).id) === String(id)) || {};
+    const foe = sides.find((side) => String((side.team || {}).id) !== String(id)) || {};
+    return { id: String(ev.id), when: Date.parse(ev.date || ""), foe: String((foe.team || {}).id || ""), mine: { id: String(id), name: (mine.team || {}).displayName || "", pts: scoreOf(mine) }, other: { id: String((foe.team || {}).id || ""), name: (foe.team || {}).displayName || "", pts: scoreOf(foe) } };
+  });
+}
+
+async function loadMeets(sport, rows) {
+  const out = [];
+  for (let at = 0; at < rows.length; at += 6) {
+    const chunk = await Promise.all(rows.slice(at, at + 6).map(async (ev) => {
+      const box = await boxOf(sport, ev.id);
+      if (box) return { ...box, when: ev.when };
+      if (!Number.isFinite(ev.mine.pts) || !Number.isFinite(ev.other.pts)) return null;
+      return { id: ev.id, when: ev.when, teams: [ev.mine, ev.other] };
+    }));
+    out.push(...chunk.filter(Boolean));
+  }
+  return out;
+}
+
 async function meetBoxes(sport, awayId, homeId, before) {
   const year = new Date(before || Date.now()).getFullYear();
-  const seasons = sport === "NHL" ? [year, year - 1] : [year - 1, year - 2];
-  const lists = await Promise.all([played(sport, awayId).catch(() => [])].concat(seasons.map((season) => played(sport, awayId, season).catch(() => []))));
+  const seasons = [];
+  for (let season = year; season >= 1970; season--) seasons.push(season);
+  const lists = await Promise.all(seasons.map((season) => meetSchedule(sport, awayId, season).catch(() => [])));
   const seen = new Set();
-  const ids = lists.flat().filter((ev) => ev.foe === String(homeId) && (!before || ev.when < before) && !seen.has(ev.id) && seen.add(ev.id)).sort((a, b) => b.when - a.when).slice(0, 4);
-  return (await Promise.all(ids.map(async (ev) => { const box = await boxOf(sport, ev.id); return box ? { ...box, when: ev.when } : null; }))).filter(Boolean);
+  const rows = lists.flat().filter((ev) => ev.foe === String(homeId) && (!before || ev.when < before) && !seen.has(ev.id) && seen.add(ev.id)).sort((a, b) => b.when - a.when);
+  return loadMeets(sport, rows);
+}
+
+async function depthQbs(teamId) {
+  const data = await json(`${site("NFL")}/teams/${teamId}/depthcharts`).catch(() => ({}));
+  const chart = (data.depthchart || []).find((row) => ((row.positions || {}).qb));
+  return ((((chart || {}).positions || {}).qb || {}).athletes || []).map((ath) => ({ id: String(ath.id || ""), name: ath.displayName || "" })).filter((ath) => ath.id && ath.name);
+}
+
+function lastQbs(boxes, teamId) {
+  const seen = new Map();
+  (boxes || []).forEach((box) => {
+    const team = ((box && box.teams) || []).find((row) => String(row.id) === String(teamId));
+    ((team && team.people) || []).filter((one) => Number(one.passAtt) > 0).sort((a, b) => b.passAtt - a.passAtt).forEach((one) => {
+      if (one.id && one.name && !seen.has(String(one.id))) seen.set(String(one.id), { id: String(one.id), name: one.name });
+    });
+  });
+  return [...seen.values()];
+}
+
+async function qbEvents(id) {
+  const year = new Date().getFullYear();
+  const ids = new Set();
+  let empty = 0;
+  for (let season = year; season >= 2000 && empty < 2; season--) {
+    const data = await json(`https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/${id}/gamelog?season=${season}`).catch(() => ({}));
+    const keys = Object.keys(data.events || {});
+    if (!keys.length) { empty += 1; continue; }
+    empty = 0;
+    keys.forEach((key) => ids.add(String(key)));
+  }
+  return ids;
+}
+
+function starterQb(list, outs) {
+  const gone = new Set((outs || []).filter((row) => /^(out|doubtful|injured reserve)$/i.test(row.status || "")).map((row) => row.name));
+  return (list || []).find((row) => !gone.has(row.name)) || (list || [])[0] || null;
+}
+
+async function qbMeet(boxes, outs) {
+  if (!boxes || boxes.sport !== "NFL") return [];
+  const away = starterQb(boxes.qbs && boxes.qbs.away, outs && outs.away);
+  const home = starterQb(boxes.qbs && boxes.qbs.home, outs && outs.home);
+  if (!away || !home) return [];
+  const [awayGames, homeGames] = await Promise.all([qbEvents(away.id), qbEvents(home.id)]);
+  const ids = [...awayGames].filter((id) => homeGames.has(id));
+  const rows = [];
+  for (let at = 0; at < ids.length; at += 6) {
+    const chunk = await Promise.all(ids.slice(at, at + 6).map(async (id) => {
+      const box = await boxOf("NFL", id);
+      if (!box) return null;
+      const threw = (qb) => (box.teams || []).some((team) => (team.people || []).some((one) => String(one.id) === String(qb.id) && Number(one.passAtt) > 0));
+      return threw(away) && threw(home) ? { ...box, qb: true } : null;
+    }));
+    rows.push(...chunk.filter(Boolean));
+  }
+  return rows;
 }
 
 async function sportBoxes(sport, awayName, homeName, kickoff, before) {
@@ -170,17 +258,17 @@ async function sportBoxes(sport, awayName, homeName, kickoff, before) {
   if (hit && Date.now() - hit.at < HOUR) return hit.data;
   const [awayId, homeId] = await Promise.all([teamId(sport, awayName), teamId(sport, homeName)]);
   if (!awayId || !homeId) return null;
-  const [awayLast, homeLast, meet] = await Promise.all([lastBoxes(sport, awayId, before), lastBoxes(sport, homeId, before), meetBoxes(sport, awayId, homeId, before)]);
+  const [awayLast, homeLast, meet, awayQbs, homeQbs] = await Promise.all([lastBoxes(sport, awayId, before), lastBoxes(sport, homeId, before), meetBoxes(sport, awayId, homeId, before), sport === "NFL" ? depthQbs(awayId) : Promise.resolve([]), sport === "NFL" ? depthQbs(homeId) : Promise.resolve([])]);
   if (!awayLast.boxes.length || !homeLast.boxes.length) return null;
   const all = new Map();
   awayLast.boxes.concat(homeLast.boxes, meet).forEach((box) => all.set(box.id, box));
   await positions(sport, [...all.values()]);
   const mine = (boxes, id) => sideRows(boxes).filter((row) => row.team.id === String(id));
   const start = Date.parse(kickoff || "") || before || Date.now();
-  const side = (id, name, last) => ({ id, name, ...profile(sport, mine(last.boxes, id)), players: playerBook(sport, mine(last.boxes, id)), goalies: sport === "NHL" ? goalieBook(mine(last.boxes, id)) : [], scores: mine(last.boxes, id).map((row) => [row.team.pts, row.foe.pts]), rest: last.lastAt ? (start - last.lastAt) / 86400000 : null });
-  const data = { sport, away: side(awayId, awayName, awayLast), home: side(homeId, homeName, homeLast), base: profile(sport, sideRows(awayLast.boxes.concat(homeLast.boxes).filter((box, at, list) => list.findIndex((one) => one.id === box.id) === at))), meet };
+  const side = (id, name, last) => ({ id, name, ...profile(sport, mine(last.boxes, id)), players: playerBook(sport, mine(last.boxes, id)), goalies: sport === "NHL" ? goalieBook(mine(last.boxes, id)) : [], scores: mine(last.boxes, id).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: sport === "NFL" ? row.team.plays + row.foe.plays : row.team.shots + row.foe.shots })), rest: last.lastAt ? (start - last.lastAt) / 86400000 : null });
+  const data = { sport, away: side(awayId, awayName, awayLast), home: side(homeId, homeName, homeLast), base: profile(sport, sideRows(awayLast.boxes.concat(homeLast.boxes).filter((box, at, list) => list.findIndex((one) => one.id === box.id) === at))), meet, qbs: { away: awayQbs.length ? awayQbs : lastQbs(awayLast.boxes, awayId), home: homeQbs.length ? homeQbs : lastQbs(homeLast.boxes, homeId) } };
   MEM.set(key, { at: Date.now(), data });
   return data;
 }
 
-module.exports = { sportBoxes, readSport, iceGroup, footGroup, PATHS };
+module.exports = { sportBoxes, readSport, iceGroup, footGroup, PATHS, qbMeet };

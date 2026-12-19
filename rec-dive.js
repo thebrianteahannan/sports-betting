@@ -171,15 +171,13 @@ async function mapPool(items, limit, job) {
 async function keepBest(ranked) {
   const list = ranked || [];
   if (!list.length) return [];
-  const cut = Math.max(1, Math.ceil(list.length * 0.25));
-  const best = list.slice(0, cut);
   const dive = require("./pick-dive");
+  await dive.diveReady();
   const outRows = await Promise.race([outs(), new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
-  return best.map((pick) => {
+  return list.map((pick) => {
     if (/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) return pick;
     if (listedOut(who(pick), pick.match, outRows)) return null;
     const hit = dive.diveOf(pick);
-    if (hit && hit.keep === false) return null;
     if (hit && hit.read) return { ...pick, read: hit.read, dive: hit.findings || [] };
     return { ...pick, read: "" };
   }).filter(Boolean);

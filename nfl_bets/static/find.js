@@ -983,6 +983,19 @@ function profileRecRow(pick) {
     });
     row.append(go);
   }
+  if (pick && pick.match && pick.label && pick.who && !/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) {
+    const dive = document.createElement("span");
+    dive.className = "find-profile-dive";
+    const have = (Array.isArray(pick.dive) && pick.dive.length ? pick.dive.join(" ") : "") || String(pick.read || "").trim();
+    if (have) dive.textContent = have;
+    row.append(dive);
+    const query = new URLSearchParams({ match: pick.match || "", kickoff: pick.kickoff || "", label: pick.label || "", market: pick.market || "", who: pick.who || "", team: pick.team || "", odds: pick.odds || "", sport: pick.sport || "" });
+    fetch(`/api/pick-dive?${query}`, { credentials: "same-origin", cache: "no-store" }).then((reply) => (reply.ok ? reply.json() : null)).then((data) => {
+      if (!data || !dive.isConnected) return;
+      const text = (Array.isArray(data.dive) && data.dive.length ? data.dive.join(" ") : "") || String(data.read || "").trim();
+      if (text) dive.textContent = text;
+    }).catch(() => {});
+  }
   return row;
 }
 

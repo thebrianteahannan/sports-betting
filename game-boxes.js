@@ -109,10 +109,17 @@ async function lastBoxes(id, before) {
 
 async function meetBoxes(awayId, homeId, before) {
   const year = new Date().getFullYear();
-  const lists = await Promise.all([played(awayId).catch(() => []), played(awayId, year).catch(() => []), played(awayId, year - 1).catch(() => [])]);
+  const seasons = [];
+  for (let season = year; season >= 1970; season--) seasons.push(season);
+  const lists = await Promise.all(seasons.map((season) => played(awayId, season).catch(() => [])));
   const seen = new Set();
-  const ids = lists.flat().filter((ev) => ev.foe === String(homeId) && (!before || ev.when < before) && !seen.has(ev.id) && seen.add(ev.id)).sort((a, b) => b.when - a.when).slice(0, 4);
-  return (await Promise.all(ids.map(async (ev) => { const box = await boxOf(ev.id); return box ? { ...box, when: ev.when } : null; }))).filter(Boolean);
+  const ids = lists.flat().filter((ev) => ev.foe === String(homeId) && (!before || ev.when < before) && !seen.has(ev.id) && seen.add(ev.id)).sort((a, b) => b.when - a.when);
+  const out = [];
+  for (let at = 0; at < ids.length; at += 6) {
+    const chunk = await Promise.all(ids.slice(at, at + 6).map(async (ev) => { const box = await boxOf(ev.id); return box ? { ...box, when: ev.when } : null; }));
+    out.push(...chunk.filter(Boolean));
+  }
+  return out;
 }
 
 async function gameBoxes(awayName, homeName, before) {
@@ -127,8 +134,8 @@ async function gameBoxes(awayName, homeName, before) {
   const all = new Map();
   awayBoxes.concat(homeBoxes).forEach((box) => all.set(box.id, box));
   const data = {
-    away: { id: awayId, name: awayName, ...profile(mine(awayBoxes, awayId)), players: playerBook(mine(awayBoxes, awayId)), scores: mine(awayBoxes, awayId).map((row) => [row.team.pts, row.foe.pts]) },
-    home: { id: homeId, name: homeName, ...profile(mine(homeBoxes, homeId)), players: playerBook(mine(homeBoxes, homeId)), scores: mine(homeBoxes, homeId).map((row) => [row.team.pts, row.foe.pts]) },
+    away: { id: awayId, name: awayName, ...profile(mine(awayBoxes, awayId)), players: playerBook(mine(awayBoxes, awayId)), scores: mine(awayBoxes, awayId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss })) },
+    home: { id: homeId, name: homeName, ...profile(mine(homeBoxes, homeId)), players: playerBook(mine(homeBoxes, homeId)), scores: mine(homeBoxes, homeId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss })) },
     base: profile(sideRows([...all.values()])),
     meet,
   };

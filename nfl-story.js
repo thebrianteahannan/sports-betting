@@ -81,7 +81,7 @@ function matchups(boxes, outs) {
       const pick = Object.entries(team.players).filter(([name, row]) => row.pos === key && !outSet.has(name) && row.games >= 2).sort((a, b) => (b[1][use] || 0) - (a[1][use] || 0))[0];
       if (!pick || (pick[1][use] || 0) < (key === "RB" ? 8 : 4)) return;
       const [name, row] = pick, kind = key === "RB" ? "rushing" : "receiving";
-      const seen = meet.map((box) => (box.teams.find((t) => t.id === team.id) || { people: [] }).people.find((p) => p.name === name)).filter(Boolean);
+      const seen = meet.map((box) => (((box.teams.find((t) => t.id === team.id) || {}).people) || []).find((p) => p.name === name)).filter(Boolean);
       const hist = seen.length >= 2 ? ` In ${seen.length} recent meetings he had ${seen.map((p) => p[field]).join(", ")} ${kind} yards.` : "";
       const usual = key === "RB" ? `He gets ${n1(row.rushAtt)} carries for ${n0(row.rushYds)} yards.` : `He averages ${n0(row.recYds)} yards on ${n1(row.tgt)} targets.`;
       if (gap >= edge[key]) out.push({ w: gap / edge[key] * 2.5, edge: true, text: `${name} has the matchup. ${The(foe.name)} give up ${n0(slot[field])} ${kind} yards a game to ${label[key]}, against ${n0(mid[field])} in this sample. ${usual}${hist}`, say: `Watch ${name}: ${the(foe.name)} give up ${n0(slot[field])} ${kind} yards a game to ${label[key]}, ${n0(gap)} more than usual.` });

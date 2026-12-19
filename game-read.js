@@ -75,14 +75,16 @@ function weather(data, sport) {
   const city = String((venue.address || {}).city || "");
   const place = [String(venue.fullName || ""), city].filter(Boolean).join(" in ");
   const sky = info.weather || {};
-  const gust = typeof sky.gust === "number" ? sky.gust : (sky.wind && typeof sky.wind === "object" ? sky.wind.speed : null);
-  const posted = typeof sky.temperature === "number" || typeof gust === "number" || typeof sky.precipitation === "number";
+  const wind = sky.wind && typeof sky.wind === "object" && typeof sky.wind.speed === "number" ? sky.wind.speed : (typeof sky.wind === "number" ? sky.wind : null);
+  const gust = typeof sky.gust === "number" ? sky.gust : null;
+  const posted = typeof sky.temperature === "number" || typeof wind === "number" || typeof gust === "number" || typeof sky.precipitation === "number";
   const inside = venue.indoor === true || (/^(NBA|WNBA|NHL|NCAAB|Basketball|Hockey)$/.test(String(sport || "")) && !posted);
   const surface = inside ? "" : venue.grass === true ? "grass" : venue.grass === false ? "turf" : "";
   const where = inside ? "indoors" : ["outdoors", surface].filter(Boolean).join(" on ");
   const bits = [];
   if (typeof sky.temperature === "number") bits.push(`${Math.round(sky.temperature)} degrees`);
-  if (!inside && typeof gust === "number") bits.push(`wind ${Math.round(gust)} mph`);
+  if (!inside && typeof wind === "number") bits.push(`wind ${Math.round(wind)} mph`);
+  else if (!inside && typeof gust === "number") bits.push(`gusts ${Math.round(gust)} mph`);
   if (!inside && typeof sky.precipitation === "number") bits.push(`${sky.precipitation}% chance of precipitation`);
   const setting = [place, where].filter(Boolean).join(", ");
   return [setting && `${setting}.`, bits.length && `${bits.join(", ")}.`].filter(Boolean).join(" ");
@@ -500,4 +502,17 @@ async function readGame(body, board) {
   return { lead, sections };
 }
 
-module.exports = { gameRead, boardRow };
+async function coachNote(path, away, home) {
+  if (!path || !away || !home || !away.id || !home.id) return "";
+  const left = await coachCard(path, { id: away.id, name: away.name, short: away.name }).catch(() => null);
+  const right = await coachCard(path, { id: home.id, name: home.name, short: home.name }).catch(() => null);
+  if (!left || !right) return "";
+  const games = await coachVs(path, left, right).catch(() => []);
+  if (!games.length) return `${left.name} and ${right.name} have not coached against each other.`;
+  const wins = games.filter((game) => game.win === 1).length;
+  const losses = games.filter((game) => game.win === -1).length;
+  const ties = games.length - wins - losses;
+  return `${left.name} is ${ties ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`} against ${right.name}.`;
+}
+
+module.exports = { gameRead, boardRow, coachNote };

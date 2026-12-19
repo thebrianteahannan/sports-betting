@@ -13,10 +13,15 @@ function strategyLive(games) {
     const child = spawn("python3", ["-m", "nfl_bets.strategy_live"], { cwd: path.join(__dirname) });
     let out = "";
     let err = "";
+    let settled = false;
+    const finish = (cards) => { if (settled) return; settled = true; pending = null; resolve({ cards }); };
     child.stdout.on("data", (chunk) => { out += chunk; });
     child.stderr.on("data", (chunk) => { err += chunk; });
+    child.on("error", (error) => {
+      console.error("strategy live:", error && error.message);
+      finish(cache.cards);
+    });
     child.on("close", () => {
-      pending = null;
       try {
         const parsed = JSON.parse(out || "{}");
         cache = { at: Date.now(), cards: Array.isArray(parsed.cards) ? parsed.cards : [] };
@@ -24,9 +29,9 @@ function strategyLive(games) {
         if (err) console.error("strategy live:", err.slice(0, 400));
         cache = { at: Date.now(), cards: cache.cards };
       }
-      resolve({ cards: cache.cards });
+      finish(cache.cards);
     });
-    child.stdin.end(JSON.stringify(Array.isArray(games) ? games : []));
+    try { child.stdin.end(JSON.stringify(Array.isArray(games) ? games : [])); } catch (error) { finish(cache.cards); }
   });
   return pending;
 }

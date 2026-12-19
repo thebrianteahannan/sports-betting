@@ -77,25 +77,31 @@ function depthNames(data, keys) {
   return names.slice(0, 4);
 }
 
+function espnDays(kickoff) {
+  const at = Date.parse(kickoff || "") || Date.now();
+  const et = new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
+  const utc = new Date(at).toISOString().slice(0, 10).replace(/-/g, "");
+  return [...new Set([et, utc])];
+}
+
 async function sidesOf(game) {
   const path = PATHS[game.sport];
-  if (!path) return [];
+  if (!path) return { sides: [], probables: [], summary: null };
   let id = String(game.espnId || "");
   try {
     if (!id) {
-      const at = Date.parse(game.kickoff || "") || Date.now();
-      const day = new Date(at);
-      const stamp = `${day.getUTCFullYear()}${String(day.getUTCMonth() + 1).padStart(2, "0")}${String(day.getUTCDate()).padStart(2, "0")}`;
-      const board = await json(`https://site.web.api.espn.com/apis/site/v2/sports/${path}/scoreboard?dates=${stamp}`);
       const away = fold(last(game.awayName || String(game.match || "").split(/\s+@\s+/)[0]));
       const home = fold(last(game.homeName || String(game.match || "").split(/\s+@\s+/)[1]));
-      const hit = (board.events || []).find((event) => {
-        const blob = fold(`${event.name || ""} ${event.shortName || ""}`);
-        return away && home && blob.includes(away) && blob.includes(home);
-      });
-      id = hit ? String(hit.id || "") : "";
+      for (const stamp of espnDays(game.kickoff)) {
+        const board = await json(`https://site.web.api.espn.com/apis/site/v2/sports/${path}/scoreboard?dates=${stamp}`);
+        const hit = (board.events || []).find((event) => {
+          const blob = fold(`${event.name || ""} ${event.shortName || ""}`);
+          return away && home && blob.includes(away) && blob.includes(home);
+        });
+        if (hit) { id = String(hit.id || ""); break; }
+      }
     }
-    if (!id) return [];
+    if (!id) return { sides: [], probables: [], summary: null };
     const data = await json(`https://site.web.api.espn.com/apis/site/v2/sports/${path}/summary?event=${id}`);
     const comp = ((data.header || {}).competitions || [])[0] || ((data.boxscore || {}).teams ? {} : {});
     const rows = (comp.competitors || ((data.boxscore || {}).teams) || []).map((side) => {
@@ -218,7 +224,7 @@ async function gamePack(game, board) {
     probables: found.probables || [],
     look: checklist(sport),
   };
-  pack.stamp = fold(`${pack.outs}|${pack.weather}|${pack.coaches}`).slice(0, 180);
+  pack.stamp = fold(`${pack.weather}|${pack.outs}|${pack.coaches}`).slice(0, 180);
   return pack;
 }
 

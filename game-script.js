@@ -315,4 +315,10 @@ async function gameScript(path, sport, sides, game) {
   return { name: "How they play", script: true, text: text || cols.map((row) => row.lines.join(" ")).join(" "), lines: text ? [text] : [], cols };
 }
 
-module.exports = { gameScript };
+const TABLE_PATH = { NFL: "football/nfl", NBA: "basketball/nba", NHL: "hockey/nhl" };
+async function leagueTable(sport) {
+  const path = TABLE_PATH[sport];
+  return path ? table(path) : new Map();
+}
+
+module.exports = { gameScript, leagueTable };
