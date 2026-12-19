@@ -802,6 +802,7 @@ function manageOddsPull(leg) {
 function priceStory(series) {
   const odds = (series || []).map((point) => Number(point && (point.odds != null ? point.odds : point[0]))).filter((n) => Number.isFinite(n) && n);
   const say = (n) => (n > 0 ? `+${n}` : String(n));
+  if (!odds.length) return "";
   if (odds.length < 2 || odds.every((n) => n === odds[0])) return "The price has not moved.";
   return `The price moved from ${say(odds[0])} to ${say(odds[odds.length - 1])}.`;
 }
@@ -841,7 +842,7 @@ function manageOddsChart(host, legs, keep) {
     const series = (legs || []).length > 1 ? manageParlaySeries(legs, packs) : ((packs[0] && packs[0].series) || []);
     box.replaceChildren();
     const line = priceStory(series);
-    if (!priceTell(host, line)) {
+    if (line && !priceTell(host, line)) {
       note.textContent = line;
       box.append(note);
     }

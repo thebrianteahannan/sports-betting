@@ -324,7 +324,13 @@ function historyFold(text) {
 }
 
 function historyWho(text) {
-  return historyFold(text).split(/\d/)[0].replace(/\s+(over|under)\b.*$/, "").replace(/\s+[—-].*$/, "").trim();
+  const fold = historyFold(text);
+  const side = (fold.match(/\b(over|under)\b/) || [])[1] || "";
+  if (side && (/\b(total|spread|puck line|run line)\b/.test(fold) || /^(over|under)\b/.test(fold))) {
+    const team = fold.replace(/\b(alternate|alt)\b/g, " ").split(/\b(?:total|spread|puck line|run line|over|under)\b/)[0].replace(/[:\s]+$/g, "").trim();
+    return [team, side].filter(Boolean).join(" ");
+  }
+  return fold.split(/\d/)[0].replace(/\s+(over|under)\b.*$/, "").replace(/\s+[—-].*$/, "").trim();
 }
 
 function historyLine(text) {
@@ -445,6 +451,9 @@ async function history(want) {
   const match = historyFold(want && want.match);
   const line = historyLine(`${want && want.label || ""} ${want && want.market || ""}`);
   const latest = !!(want && want.latest);
+  const wantText = historyFold(`${want && want.label || ""} ${want && want.market || ""}`);
+  const wantAlt = /\balt/.test(wantText);
+  const wantHalf = /\b(half|quarter|period)\b/.test(wantText);
   if (!who) return { series: [] };
   let best = null;
   const better = (row) => {
@@ -462,6 +471,8 @@ async function history(want) {
       const parts = String(key).split("\u0001");
       if (historyWho(parts[0]) !== who) return;
       const kind = historyFold(parts[1] || "");
+      if (!wantAlt && /\balt/.test(`${kind} ${historyFold(parts[0])}`)) return;
+      if (!wantHalf && /\b(half|quarter|period)\b/.test(kind)) return;
       const wantClear = historyClear(`${want && want.label || ""} ${want && want.market || ""}`);
       const gotClear = historyClear(`${parts[0]} ${parts[1] || ""}`);
       const stat = historyStat(market);
