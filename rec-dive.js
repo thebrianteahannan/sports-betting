@@ -173,20 +173,16 @@ async function keepBest(ranked) {
   if (!list.length) return [];
   const cut = Math.max(1, Math.ceil(list.length * 0.25));
   const best = list.slice(0, cut);
-  const run = (async () => {
-    const outRows = await outs();
-    const reads = await mapPool(best, 4, async (pick) => {
-      if (/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) return { keep: true, read: "" };
-      const items = await notes(who(pick), pick.match).catch(() => []);
-      return judge(pick, items, outRows);
-    });
-    return best.map((pick, index) => {
-      const row = reads[index] || { keep: true, read: `${first(who(pick))} stayed in the best quarter. The notes did not come back.` };
-      return row.keep ? { ...pick, read: row.read } : null;
-    }).filter(Boolean);
-  })();
-  const quick = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
-  return quick || best.map((pick) => ({ ...pick }));
+  const dive = require("./pick-dive");
+  const outRows = await Promise.race([outs(), new Promise((resolve) => setTimeout(() => resolve(null), 1200))]);
+  return best.map((pick) => {
+    if (/^(spread|moneyline|total)$/i.test(String(pick.market || ""))) return pick;
+    if (listedOut(who(pick), pick.match, outRows)) return null;
+    const hit = dive.diveOf(pick);
+    if (hit && hit.keep === false) return null;
+    if (hit && hit.read) return { ...pick, read: hit.read, dive: hit.findings || [] };
+    return { ...pick, read: "" };
+  }).filter(Boolean);
 }
 
 module.exports = { keepBest };

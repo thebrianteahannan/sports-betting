@@ -142,7 +142,22 @@ function lastPlay(data) {
 }
 
 const SNAP = "bets/live-board.json";
-let snapMem = { at: 0, value: null }, pulling = null;
+let snapMem = { at: 0, value: null }, listMem = { at: 0, value: null }, pulling = null, pullingList = null, liveWantedAt = 0;
+
+function liveWant() { liveWantedAt = Date.now(); }
+function liveWanted() { return Date.now() - liveWantedAt < 45000; }
+
+function boardHasBox(board) {
+  return [...((board && board.live) || []), ...((board && board.done) || [])].some((game) => Array.isArray(game.teams) && game.teams.length);
+}
+
+function stripBox(board) {
+  const drop = (list) => (list || []).map((game) => {
+    const { teams, hurt, ...rest } = game;
+    return rest;
+  });
+  return { ...board, live: drop(board.live), next: board.next || [], ...(board.done ? { done: drop(board.done) } : {}) };
+}
 
 function sawGames(board) {
   return ((board && board.live) || []).length + ((board && board.next) || []).length + ((board && board.done) || []).length;
@@ -174,13 +189,19 @@ async function writeSnap(board) {
   await saving;
 }
 
-async function pullBoard(all) {
-  if (pulling) return pulling;
-  pulling = pullBoardNow(all).finally(() => { pulling = null; });
-  return pulling;
+async function pullBoard(all, track) {
+  if (track) {
+    if (pulling) return pulling;
+    pulling = pullBoardNow(all, true).finally(() => { pulling = null; });
+    return pulling;
+  }
+  if (pulling) return pulling.then((board) => stripBox(board));
+  if (pullingList) return pullingList;
+  pullingList = pullBoardNow(all, false).finally(() => { pullingList = null; });
+  return pullingList;
 }
 
-async function pullBoardNow(all) {
+async function pullBoardNow(all, track) {
   const now = Date.now(), live = [], next = [], done = [];
   const boards = await Promise.all(LEAGUES.map(([sport, path]) => json(`${BASE}/${path}/scoreboard`).then((data) => ({ sport, path, data })).catch(() => ({ sport, path, data: {} }))));
   boards.forEach(({ sport, path, data }) => (data.events || []).forEach((ev) => {
@@ -190,7 +211,7 @@ async function pullBoardNow(all) {
     else if (all && type.state === "post" && now - Date.parse(ev.date || "") < 24 * 3600000) { row.final = true; done.push(row); }
     else if (type.state === "pre" && Date.parse(ev.date || "") - now < 12 * 3600000) next.push(row);
   }));
-  await Promise.all([...live, ...done].map(async (row) => {
+  if (track) await Promise.all([...live, ...done].map(async (row) => {
     try { const data = await json(`${BASE}/${row.path}/summary?event=${row.id}`, row.final ? 600000 : KEEP); row.teams = boxOf(data); if (!row.final) { inPlay(data, row.teams); markOff(row.sport, data, row.teams, row.period, row.left); } row.hurt = hurtOf(data, row.when); if (!row.last) row.last = lastPlay(data); } catch (error) { row.teams = []; }
   }));
   [...live, ...next, ...done].forEach((row) => { delete row.path; });
@@ -215,17 +236,31 @@ async function readSnapSoon() {
   ]);
 }
 
+async function liveList(all) {
+  const mem = snapMem.value;
+  if (snapAge(mem) < 15000) return stripBox(shapeSnap(mem, all));
+  if (listMem.value && snapAge(listMem.value) < 15000) return shapeSnap(listMem.value, all);
+  const saved = await readSnapSoon();
+  const best = newerSnap(saved, mem);
+  if (snapAge(best) < 15000) return stripBox(shapeSnap(best, all));
+  const board = await pullBoard(all, false);
+  listMem = { at: Date.now(), value: board };
+  return board;
+}
+
 async function liveBoard(all, opts) {
+  const track = !(opts && opts.track === false);
+  if (!track) return liveList(all);
   const force = !!(opts && opts.refresh);
   const mem = snapMem.value;
-  if (!force && snapAge(mem) < 15000) return shapeSnap(mem, all);
+  if (!force && snapAge(mem) < 15000 && boardHasBox(mem)) return shapeSnap(mem, all);
   const saved = force ? null : await readSnapSoon();
   const best = newerSnap(saved, mem);
-  if (!force && snapAge(best) < 10 * 60000) return shapeSnap(best, all);
-  const board = await pullBoard(all);
-  if (!(board.live || []).length && (best && (best.live || []).length) && snapAge(best) < 2 * 60000) return shapeSnap(best, all);
+  if (!force && snapAge(best) < 10 * 60000 && boardHasBox(best)) return shapeSnap(best, all);
+  const board = await pullBoard(all, true);
+  if (!(board.live || []).length && (best && (best.live || []).length) && snapAge(best) < 2 * 60000 && boardHasBox(best)) return shapeSnap(best, all);
   if (sawGames(board)) writeSnap(board).catch(() => {});
-  else if (snapAge(best) < 10 * 60000) return shapeSnap(best, all);
+  else if (snapAge(best) < 10 * 60000 && boardHasBox(best)) return shapeSnap(best, all);
   return board;
 }
 
@@ -370,4 +405,4 @@ async function leagueTable(sport) {
   return teams;
 }
 
-module.exports = { liveBoard, liveWeek, teamLogos, homeSlate, json, boxOf, leagueTable };
+module.exports = { liveBoard, liveWeek, liveWant, liveWanted, teamLogos, homeSlate, json, boxOf, leagueTable };

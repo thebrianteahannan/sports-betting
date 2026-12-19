@@ -1316,7 +1316,7 @@ function startGoldenList() {
   if (startMetals || startGolden) paint(startMetals || { golden: startGolden });
   else box.innerHTML = `<p class="find-start-stats-load quiet">Looking up Golden Tickets.</p>`;
   if (!startMetals) {
-    fetch("/api/live?all=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
+    fetch("/api/live?all=1&list=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
       const tally = (data && data.tally) || {};
       startMetals = startMetalBag(tally);
       startGolden = startMetals.golden;

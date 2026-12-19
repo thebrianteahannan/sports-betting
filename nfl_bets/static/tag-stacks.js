@@ -190,7 +190,7 @@ function tagStackPayFill(history) {
 function tagStackPayLoad() {
   if (tagStackPay) return Promise.resolve(tagStackPay);
   if (tagStackPayLoad.wait) return tagStackPayLoad.wait;
-  tagStackPayLoad.wait = fetch("/api/live?all=1", { credentials: "same-origin" })
+  tagStackPayLoad.wait = fetch("/api/live?all=1&list=1", { credentials: "same-origin" })
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error("tags"))))
     .then((data) => {
       tagStackPayLoad.wait = null;

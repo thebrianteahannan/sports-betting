@@ -25,9 +25,9 @@ const JOBS = [
     id: "live",
     name: "Live scores",
     process: "node server.js, the live timer",
-    interval: "Every 20 seconds.",
+    interval: "Every 20 seconds while live tracking is on.",
     intervalSec: 20,
-    data: "Pulls the ESPN scoreboard for the games in progress.",
+    data: "Pulls the ESPN scoreboard and box scores for the games in progress.",
     screens: "Live Games.",
   },
   {
@@ -47,6 +47,15 @@ const JOBS = [
     intervalSec: 1800,
     data: "Writes the fair price from the other books onto the picks.",
     screens: "The story line on a pick.",
+  },
+  {
+    id: "dive",
+    name: "Pick dive",
+    process: "node server.js, the warm timer",
+    interval: "Every 10 minutes, with the picks.",
+    intervalSec: 600,
+    data: "Gathers the matchup, coach, weather, role, and news facts for the picks that can still ship, and keeps only the findings that change that bet.",
+    screens: "The line under a recommended pick.",
   },
   {
     id: "prices",

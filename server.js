@@ -1004,10 +1004,12 @@ async function onRequest(req, res) {
       const recs = require("./live-recs");
       const live = require("./live-api");
       const all = url.searchParams.get("all") === "1";
-      require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
+      const listOnly = url.searchParams.get("list") === "1";
+      if (!listOnly) live.liveWant();
+      if (!listOnly) require("./golden-log").settle().catch((error) => console.error("golden grade failed:", error));
       const soon = (job, empty) => Promise.race([Promise.resolve(job).catch(() => empty), new Promise((resolve) => setTimeout(() => resolve(empty), 2500))]);
       const [boardNow, list, week, tally, tickets] = await Promise.all([
-        live.liveBoard(all),
+        live.liveBoard(all, listOnly ? { track: false } : undefined),
         soon(recs.recsList(), []),
         live.liveWeek(board).catch(() => []),
         soon(require("./live-grade").gradeTally(), {}),
@@ -1023,8 +1025,10 @@ async function onRequest(req, res) {
         return spot ? { ...pick, golden: spot === "golden", silver: spot === "silver", bronze: spot === "bronze" } : pick;
       });
       sendJson(res, { ...boardNow, recs: marked, week, tally, tickets });
-      board().then((now) => recs.recWarm(now)).catch((error) => console.error("live recs warm failed:", error));
-      require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error));
+      if (!listOnly) {
+        board().then((now) => recs.recWarm(now)).catch((error) => console.error("live recs warm failed:", error));
+        require("./live-grade").gradeTick().catch((error) => console.error("live recs grade failed:", error));
+      }
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/board") {
@@ -1471,14 +1475,21 @@ server.listen(PORT, "0.0.0.0", () => {
     require("./data-monitor").mark("fair", false, error && error.message);
     console.error("fair price failed:", error);
   }));
-  const liveTick = () => wantTick("live", () => require("./data-monitor").begin("live").then(() => require("./live-api").liveBoard(true, { refresh: true })).then((boardNow) => {
-    const live = (boardNow && boardNow.live || []).length;
-    const next = (boardNow && boardNow.next || []).length;
-    require("./data-monitor").mark("live", true, `${live} in progress, ${next} coming up.`);
-  }).catch((error) => {
-    require("./data-monitor").mark("live", false, error && error.message);
-    console.error("live board tick failed:", error);
-  }));
+  const liveTick = () => wantTick("live", () => {
+    const liveApi = require("./live-api");
+    if (!liveApi.liveWanted()) {
+      require("./data-monitor").mark("live", true, "Waiting until someone turns on live tracking.");
+      return;
+    }
+    return require("./data-monitor").begin("live").then(() => liveApi.liveBoard(true, { refresh: true })).then((boardNow) => {
+      const live = (boardNow && boardNow.live || []).length;
+      const next = (boardNow && boardNow.next || []).length;
+      require("./data-monitor").mark("live", true, `${live} in progress, ${next} coming up.`);
+    }).catch((error) => {
+      require("./data-monitor").mark("live", false, error && error.message);
+      console.error("live board tick failed:", error);
+    });
+  });
   setTimeout(liveTick, 8000); setInterval(liveTick, 20000);
   setTimeout(warm, 30000); setInterval(warm, 10 * 60000);
   setTimeout(fair, 45000); setInterval(fair, 30 * 60000);

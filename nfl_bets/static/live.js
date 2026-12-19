@@ -1,4 +1,4 @@
-/** Live tracker page: scores, clocks, and every player's box score line for the games in progress, refreshed every 20 seconds. */
+/** Live tracker page: the games list by default. Live tracking, with box scores and a 20-second refresh, starts when that button is on. */
 
 try { sessionStorage.setItem("fromLive", "1"); } catch (error) {}
 // First open of the day shows the games. Filters from later the same day stay.
@@ -23,6 +23,7 @@ const liveOpen = new Set((() => { try { return JSON.parse(localStorage.getItem("
 const liveCard = Object.fromEntries(["court", "mine", "off"].map((kind) => [kind, new Set((() => { try { return JSON.parse(localStorage.getItem(`liveCard-${kind}`) || "[]"); } catch (error) { return []; } })())]));
 const liveCardClass = { court: "live-court-only", mine: "live-mine-only", off: "live-off-only" };
 const liveSlide = new Map();
+let liveTrackOn = false, livePoll = null;
 
 function liveEsc(text) {
   return String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -223,7 +224,21 @@ function liveGroup(group, key, many, mine, recs, known) {
   return `<div class="live-table" data-slide="${liveEsc(key)}"${liveOff(group.name) ? ` data-side="off"` : ""}><table>${head}${rows}</table></div>`;
 }
 
+function liveScoreCard(game, focus) {
+  focus = focus && typeof focus === "object" ? focus : null;
+  const away = Number(game.away && game.away.score), home = Number(game.home && game.home.score);
+  const like = { id: game.id, away: game.away, home: game.home, when: game.when }, picks = liveMine(like), recs = liveRecPicks(like, picks).length, open = liveRecOpen.has(like.id);
+  const id = focus ? `${like.id}|${focus.short}` : like.id;
+  const rec = (side) => (focus && focus.side === side ? focus.record : "");
+  const mark = (side) => (focus ? (focus.side === side ? "live-focus" : "live-other") : "");
+  const tag = recs ? `<button type="button" class="live-rec-tag${open ? " on" : ""}" data-rec-open="${liveEsc(like.id)}" aria-label="${recs} recommended" title="${recs} recommended"><img src="/scene/parrot-head-tight.webp?v=1" alt=""><b>${recs}</b></button><button type="button" class="live-rec-jump" data-rec-jump="${liveEsc(like.id)}">View recommended</button>` : "";
+  const match = (liveMine(like, liveRecs)[0] || {}).match || `${(game.away && game.away.name) || ""} @ ${(game.home && game.home.name) || ""}`;
+  const page = `/?${new URLSearchParams({ game: match, sport: game.sport, from: "live", ...(game.when ? { kick: game.when } : {}), ...(game.id ? { espn: game.id } : {}) })}`;
+  return `<div class="live-game live-soon${focus ? " live-team-card" : ""}${game.final ? " live-final" : ""}${picks.length ? " has-mine" : ""}" data-id="${liveEsc(id)}"><div class="live-head"><span class="live-sport">${liveEsc(game.sport)}</span>${liveSide(game.away, away > home, `${id}|away`, rec("away"), mark("away"))}<span class="live-at-sign">@</span>${liveSide(game.home, home > away, `${id}|home`, rec("home"), mark("home"))}<span class="live-clock">${liveEsc(game.clock)}</span>${game.last ? `<span class="live-last">${liveEsc(game.last)}</span>` : ""}${tag}${liveRoot(like, picks)}${liveRecRow(like, picks, open)}${liveCardSlider(!!(picks.length || recs))}<a class="live-open" href="${liveEsc(page)}">Open Game Page</a></div></div>`;
+}
+
 function liveGame(game, focus) {
+  if (!liveTrackOn) return liveScoreCard(game, focus);
   focus = focus && typeof focus === "object" ? focus : null;
   const away = Number(game.away.score), home = Number(game.home.score), picks = liveMine(game), mine = new Set(picks.map((pick) => liveFold(pick.who))), recs = new Set(liveMine(game, liveRecKept()).map((pick) => liveFold(pick.who)));
   const known = !game.final && (game.teams || []).some((team) => team.groups.some((group) => group.rows.some((row) => row.on)));
@@ -444,7 +459,7 @@ function liveFilterBar(bar, filters, liveN) {
   const clear = liveFiltersDirty() ? ` <button type="button" data-live-clear>Clear</button>` : "";
   const say = `<p class="live-filter-say">${liveEsc(bits.join(". "))}.${clear}</p>`;
   const liveGo = liveN && liveSpan !== "live" ? `<p class="live-now-go"><button type="button" data-week="live">${liveN} ${liveN === 1 ? "game is" : "games are"} live</button></p>` : "";
-  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details><div class="live-zoom-side"><button type="button" class="live-track" data-live-track title="Paste a screenshot of a bet" aria-label="Paste a screenshot of a bet"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Paste a bet</span></button>${liveZoomBar()}</div></div>`;
+  return `${say}${liveGo}<div class="live-filter-row"><details class="live-filter-fold"${liveFiltersOpen ? " open" : ""}><summary>Filters</summary>${bar}${filters}</details><div class="live-zoom-side"><button type="button" class="live-cast${liveTrackOn ? " on" : ""}" data-live-cast>${liveTrackOn ? "Live tracking on" : "Live tracking"}</button><button type="button" class="live-track" data-live-track title="Paste a screenshot of a bet" aria-label="Paste a screenshot of a bet"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Paste a bet</span></button>${liveZoomBar()}</div></div>`;
 }
 
 function liveFiltersClear() {
@@ -945,6 +960,17 @@ async function liveLoad() {
   return liveLoading;
 }
 
+function liveTrackPoll() {
+  if (livePoll) { clearInterval(livePoll); livePoll = null; }
+  if (liveTrackOn) livePoll = setInterval(() => { if (document.visibilityState === "visible") liveLoad(); }, 20000);
+}
+
+function liveTrackSet(on) {
+  liveTrackOn = !!on;
+  liveTrackPoll();
+  Promise.resolve(liveLoading).finally(() => liveLoad());
+}
+
 let liveParlayAt = 0;
 let liveParlayBusy = false;
 
@@ -963,7 +989,8 @@ async function liveFetch(again) {
   if (legsJob) legsJob.then((mine) => { if (mine) { liveLegsFrom(mine); if (liveLast) livePaint(liveLast, true); } });
   const topJob = fetch("/api/top-picks", { credentials: "same-origin", signal: AbortSignal.timeout(8000) }).then((reply) => (reply.ok ? reply.json() : null)).catch(() => null);
   try {
-    const res = await fetch("/api/live?all=1", { credentials: "same-origin", signal: AbortSignal.timeout(12000) });
+    const track = liveTrackOn;
+    const res = await fetch(track ? "/api/live?all=1" : "/api/live?all=1&list=1", { credentials: "same-origin", signal: AbortSignal.timeout(track ? 25000 : 12000) });
     if (res.status === 401) { document.getElementById("live").innerHTML = `<p class="live-note">Sign in on <a href="/">Parlay of the Day</a> to see live games.</p>`; return; }
     if (!res.ok) throw new Error(`live ${res.status}`);
     const data = await res.json();
@@ -987,6 +1014,7 @@ async function liveFetch(again) {
       liveSpanChosen = true;
       if (!liveOnlyPinned) { liveZoom = LIVE_ZOOM_MAX; liveOnlyPinned = true; }
     }
+    if (track !== liveTrackOn) return liveFetch(again);
     livePaint(data);
     liveFocus(data);
     liveMiss = 0;
@@ -1075,6 +1103,7 @@ document.getElementById("live").addEventListener("toggle", (event) => {
 }, true);
 
 document.getElementById("live").addEventListener("click", (event) => {
+  if (event.target.closest("[data-live-cast]")) { event.preventDefault(); liveTrackSet(!liveTrackOn); return; }
   if (event.target.closest("[data-live-track]")) { event.preventDefault(); if (window.liveShotOpen) liveShotOpen(); return; }
   const standLine = event.target.closest(".live-stand-line");
   if (standLine) {
@@ -1151,4 +1180,3 @@ document.getElementById("live").addEventListener("click", (event) => {
 fetch("/api/me", { credentials: "same-origin" }).then((res) => (res.ok ? res.json() : null)).then((me) => { const name = me && me.member && me.member.name; if (name) document.getElementById("live-profile").dataset.name = name; }).catch((error) => console.log("[live] could not load profile name", error));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") liveLoad(); });
 liveLoad();
-setInterval(() => { if (document.visibilityState === "visible") liveLoad(); }, 20000);

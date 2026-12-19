@@ -183,7 +183,7 @@ async function hangLook() {
       if (hangHome()) hangOpen({ span: "today", text: "Start free for 7 days — I'll walk you through tonight's picks." });
       return;
     }
-    const res = await fetch("/api/live?all=1", { credentials: "same-origin" });
+    const res = await fetch("/api/live?all=1&list=1", { credentials: "same-origin" });
     if (!res.ok || !hangHome()) return;
     const pick = hangPick(await res.json());
     if (pick && hangHome()) hangOpen(pick);

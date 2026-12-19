@@ -67,7 +67,7 @@ function homeLaterLoad() {
   homeLater.loading = true;
   const day = (at) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), next = day(Date.now() + 24 * 60 * 60 * 1000);
   const week = typeof startNeedsWeek === "function" && startNeedsWeek() && Date.now() - homeLater.weekAt >= 5 * 60 * 1000 ? loadFind("week").then((data) => loadedGames(Array.isArray(data && data.people) ? data.people : [], "week")) : Promise.resolve(null);
-  homeLater.job = Promise.all([fetch("/api/live?all=1", { credentials: "same-origin" }).then((reply) => (reply.ok ? reply.json() : null)), week]).then(([live, games]) => {
+  homeLater.job = Promise.all([fetch("/api/live?all=1&list=1", { credentials: "same-origin" }).then((reply) => (reply.ok ? reply.json() : null)), week]).then(([live, games]) => {
     homeLater.live = (live && live.live) || [];
     homeLater.done = (live && live.done) || [];
     if (games) {
@@ -451,7 +451,8 @@ function homeRecRow(pick, index, opts) {
   const stackHtml = homeSidePick(pick) ? "" : (stack ? `<span class="desk-rec-stack ${stack.tone}">${esc(stack.text)}</span>` : "");
   const style = typeof edgeStyleSay === "function" ? edgeStyleSay(pick) : null;
   const styleHtml = style ? `<span class="desk-rec-stack ${style.tone}">${esc(style.text)}</span>` : "";
-  const read = homeSidePick(pick) ? "" : homeRecStartSay(pick.read, pick.sport);
+  const dive = Array.isArray(pick.dive) && pick.dive.length ? pick.dive.join(" ") : "";
+  const read = homeSidePick(pick) ? "" : homeRecStartSay(dive || pick.read, pick.sport);
   const heard = homeSidePick(pick) ? homeSideRecord(pick) : `Hit in ${pick.hits} of his last ${pick.n}.`;
   const line = homeSidePick(pick) ? heard : [pick.match, read, heard].filter(Boolean).join(" ");
   card.innerHTML = `<span class="desk-rec-name">${marks}${esc(homeRecTitle(pick))}</span><span class="desk-rec-pay">${pay}</span><span class="desk-rec-how">${lead}${tags}${stackHtml}${styleHtml}</span><span class="desk-rec-legs">${esc(when)}</span><span class="desk-rec-read">${esc(line)}</span>`;

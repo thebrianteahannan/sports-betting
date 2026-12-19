@@ -287,7 +287,7 @@ function loadedGames(people, span) {
 
 function findGamesLive(button) {
   if (!button) return;
-  fetch("/api/live?all=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
+  fetch("/api/live?all=1&list=1", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
     if (!button.isConnected) return;
     const n = (data.live || []).length;
     button.classList.toggle("on-live", n > 0);

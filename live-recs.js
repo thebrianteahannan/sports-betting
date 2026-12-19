@@ -174,11 +174,14 @@ async function recWarm(board) {
   try {
     await pull();
     const near = (game) => Date.parse(game.kickoff) - now < 12 * 3600000;
-    const games = ((board && board.games) || []).filter((game) => /^(NBA|NFL|NHL)$/.test(game.sport) && Date.parse(game.kickoff) > now && Date.parse(game.kickoff) - now < 14 * 24 * 3600000);
+    const games = ((board && board.games) || []).filter((game) => /^(NBA|NFL|NHL|MLB|WNBA)$/.test(game.sport) && Date.parse(game.kickoff) > now && Date.parse(game.kickoff) - now < 14 * 24 * 3600000);
     const bare = (kept) => kept && (kept.picks || []).some((pick) => pick.who && !pick.team);
     const unlined = (kept) => kept && !kept.lined;
     const todo = games.filter((game) => { const kept = recs[`${game.match}|${game.kickoff}`]; return !kept || bare(kept) || unlined(kept) || now - kept.at > (near(game) ? 30 * 60000 : 6 * 3600000); }).sort((a, b) => Boolean(recs[`${a.match}|${a.kickoff}`]) - Boolean(recs[`${b.match}|${b.kickoff}`]) || Date.parse(a.kickoff) - Date.parse(b.kickoff));
-    if (!todo.length) return;
+    if (!todo.length) {
+      await require("./pick-dive").diveWarm(board);
+      return;
+    }
     const choose = require("./choose-api").chooseBet;
     const [today, week] = await Promise.all([
       choose({ list: "lookup", when: "today" }, board),
@@ -210,6 +213,7 @@ async function recWarm(board) {
     console.log(`[live] recs warm: ${todo.length} games, ${empty.length} with no props, ${missed.length} with no list`);
     if (empty.length) console.log("[live] no props:", empty.join("; "));
     if (missed.length) console.log("[live] no list:", missed.join("; "));
+    await require("./pick-dive").diveWarm(board);
   } finally { warming = false; }
 }
 
@@ -527,4 +531,4 @@ async function fillModel(rows) {
 
 pull();
 
-module.exports = { recRecord, recWarm, recsList, recRanked, recStory, recSample, recTop, recLazy, fairTick, kv, sportMap };
+module.exports = { recRecord, recWarm, recsList, recRanked, recRankedList, recStory, recSample, recTop, recLazy, fairTick, kv, sportMap };

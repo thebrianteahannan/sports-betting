@@ -58,6 +58,9 @@ body[data-live-zoom="0"] .live-game[data-card-zoom="0"] .live-rec-tag { position
 .live-now-go button { margin: 0; padding: 0.28rem 0.75rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; cursor: pointer; }
 .live-now-go button:hover { background: rgba(61, 255, 110, 0.12); }
 .live-zoom-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; }
+.live-cast { display: inline-flex; align-items: center; margin: 0; padding: 0.35rem 0.85rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.live-cast:hover { background: rgba(61, 255, 110, 0.12); }
+.live-cast.on { background: #3dff6e; color: #04140c; }
 .live-track { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0.35rem 0.85rem; border: 1px solid #3dff6e; border-radius: 999px; background: #07140f; color: #3dff6e; font: 700 14px Outfit, system-ui, sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer; }
 .live-track svg { flex: none; }
 .live-track:hover { background: rgba(61, 255, 110, 0.12); }
