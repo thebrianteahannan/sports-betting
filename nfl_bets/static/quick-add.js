@@ -1,5 +1,5 @@
 /** Quick add above Recommended: today/week → league → team or player → player → prop → value → current or new bet. */
-const QUICK_WHEN = [["done", "Finished Today"], ["live", "Live"], ["next", "Upcoming Today"], ["tomorrow", "Tomorrow"], ["week", "This Week"]];
+const QUICK_WHEN = [["live", "Live"], ["next", "Upcoming Today"], ["tomorrow", "Tomorrow"], ["week", "All This Week"]];
 const quickAdd = { when: "next", sport: "", team: "", side: "", player: "", prop: "", value: "", q: "", td: false };
 let quickAddHideDef = true;
 try { quickAddHideDef = localStorage.getItem("quickAddHideDef") !== "0"; } catch (error) {}
@@ -46,7 +46,7 @@ function quickAddWeekFresh() {
 
 function quickAddPullWeek(board, paint) {
   // Upcoming today still needs the week pack for late boards that only land on the full slate.
-  if (!board || (quickAdd.when !== "tomorrow" && quickAdd.when !== "week" && quickAdd.when !== "next")) return false;
+  if (!board || (!quickAdd.q.trim() && !quickAdd.player && quickAdd.when !== "tomorrow" && quickAdd.when !== "week" && quickAdd.when !== "next")) return false;
   const part = quickAddWeekFresh();
   if (part && board.people && board.people.quickWeekAt === part.at) return false;
   if (board.quickWeek === "in") return true;
@@ -71,9 +71,28 @@ function quickAddPullWeek(board, paint) {
   return true;
 }
 
+function quickAddWhenHit(game, when) {
+  if (typeof whenBucket !== "function") return true;
+  const bucket = whenBucket(Date.parse(game.kickoff || ""), game.match);
+  return when === "week" ? /^(live|next|tomorrow|week)$/.test(bucket) : bucket === when;
+}
+
+function quickAddGameRows(people, when) {
+  if (typeof loadedGames !== "function") return [];
+  if (when !== "week") return loadedGames(people, quickAddSpan(when)) || [];
+  const seen = new Set(), rows = [];
+  [...(loadedGames(people, "today") || []), ...(loadedGames(people, "week") || [])].forEach((game) => {
+    const key = `${game.match}|${game.kickoff}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    rows.push(game);
+  });
+  return rows;
+}
+
 function quickAddScope(people, when) {
   if (!when || !people.length) return [];
-  const games = (typeof loadedGames === "function" ? loadedGames(people, quickAddSpan(when)) : []).filter((game) => typeof whenBucket !== "function" || whenBucket(Date.parse(game.kickoff || ""), game.match) === when);
+  const games = quickAddGameRows(people, when).filter((game) => quickAddWhenHit(game, when));
   const keys = new Set(games.map((game) => `${game.match}|${game.kickoff}`));
   if (!keys.size) return [];
   return people.map((person) => {
@@ -128,9 +147,12 @@ function quickAddGames(people, sport, when) {
     return startGamesFor("live").filter((game) => game && String(game.match || "").trim() && quickAddOnSport(game, sport))
       .sort((a, b) => Date.parse(a.kickoff || a.when || "") - Date.parse(b.kickoff || b.when || "") || String(a.match).localeCompare(String(b.match)));
   }
-  const rows = typeof loadedGames === "function" ? loadedGames(people, quickAddSpan(want)) : [];
-  return (rows || []).filter((game) => quickAddOnSport(game, sport) && String(game.match || "").trim() && (typeof whenBucket !== "function" || whenBucket(Date.parse(game.kickoff || ""), game.match) === want))
-    .sort((a, b) => Date.parse(a.kickoff || "") - Date.parse(b.kickoff || "") || String(a.match).localeCompare(String(b.match)));
+  const rows = quickAddGameRows(people, want);
+  const live = want === "week" && typeof startGamesFor === "function" ? startGamesFor("live").filter((game) => game && String(game.match || "").trim() && quickAddOnSport(game, sport)) : [];
+  const seen = new Set(rows.map((game) => `${game.match}|${game.kickoff || ""}`));
+  live.forEach((game) => { const key = `${game.match}|${game.kickoff || game.when || ""}`; if (!seen.has(key)) { seen.add(key); rows.push(game); } });
+  return rows.filter((game) => quickAddOnSport(game, sport) && String(game.match || "").trim() && quickAddWhenHit(game, want))
+    .sort((a, b) => Date.parse(a.kickoff || a.when || "") - Date.parse(b.kickoff || b.when || "") || String(a.match).localeCompare(String(b.match)));
 }
 
 function quickAddGameKey(game) {
@@ -1209,7 +1231,7 @@ function quickAddTdStep(people, board, paint) {
   search.className = "quick-add-search";
   search.placeholder = "Type a player";
   search.value = quickAdd.q;
-  search.addEventListener("input", () => { quickAdd.q = search.value; paint(search.selectionStart); });
+  search.addEventListener("input", () => { quickAdd.q = search.value; paint(search.selectionStart == null ? 0 : search.selectionStart); });
   const q = quickAdd.q.trim().toLowerCase();
   const rows = quickAddTdRows(people).filter((row) => !q || String(row.person.name).toLowerCase().includes(q));
   rows.forEach((row) => { row.people = people; });
@@ -1268,7 +1290,14 @@ function quickAddBox(board) {
   box.append(head);
 
   const paint = (focusSearch) => {
-    const keep = focusSearch && typeof focusSearch === "number" ? focusSearch : null;
+    const keep = typeof focusSearch === "number" ? focusSearch : null;
+    const glass = document.getElementById("desk-glass-in");
+    const hold = keep != null && glass ? glass.scrollTop : null;
+    const pageHold = keep != null ? window.scrollY : null;
+    const stay = () => {
+      if (glass && hold != null) glass.scrollTop = hold;
+      if (pageHold != null) window.scrollTo(0, pageHold);
+    };
     // The second roster arrives after the first one already replaced this box.
     const targets = box.isConnected ? [box] : [...document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add")];
     targets.forEach((live) => {
@@ -1286,9 +1315,12 @@ function quickAddBox(board) {
       if (typeof betShotMount === "function") betShotMount();
       if (keep != null) {
         const field = next.querySelector(".quick-add-search");
-        if (!field) return;
-        field.focus();
-        try { field.setSelectionRange(keep, keep); } catch (error) {}
+        if (field) {
+          field.focus();
+          try { field.setSelectionRange(keep, keep); } catch (error) {}
+        }
+        stay();
+        requestAnimationFrame(stay);
         return;
       }
       quickAddReveal(next);
@@ -1320,11 +1352,12 @@ function quickAddBox(board) {
   }
 
   const all = quickAddPeople(board);
-  const people = quickAddScope(all, quickAdd.when);
+  const seeking = !!(quickAdd.q.trim() || quickAdd.player);
+  const people = seeking ? all : quickAddScope(all, quickAdd.when);
   const doneGames = quickAdd.when === "done" ? quickAddDoneList("") : [];
   const liveGames = quickAdd.when === "live" && typeof startGamesFor === "function" ? startGamesFor("live") : [];
   const posted = doneGames.length ? doneGames : liveGames;
-  const sports = posted.length ? [...new Set(posted.map((game) => game.sport).filter(Boolean))].sort() : quickAddSports(people);
+  const sports = posted.length && !seeking ? [...new Set(posted.map((game) => game.sport).filter(Boolean))].sort() : quickAddSports(seeking ? all : people);
   if (!sports.length) {
     const none = document.createElement("p");
     none.className = "quick-add-none";
@@ -1336,7 +1369,7 @@ function quickAddBox(board) {
     box.append(none);
     return box;
   }
-  if (quickAdd.sport && !sports.includes(quickAdd.sport)) quickAddReset({ when: true });
+  if (quickAdd.sport && !sports.includes(quickAdd.sport) && !seeking) quickAddReset({ when: true });
 
   const clearWho = () => {
     quickAdd.team = "";
@@ -1375,7 +1408,7 @@ function quickAddBox(board) {
   } else if (quickAdd.side && !game) quickAdd.side = "";
   if (quickAdd.sport !== "NFL") quickAdd.td = false;
   if (quickAdd.td) {
-    box.append(quickAddTdStep(people, board, paint));
+    box.append(quickAddTdStep(seeking ? all : people, board, paint));
     return box;
   }
 
@@ -1389,7 +1422,7 @@ function quickAddBox(board) {
   search.className = "quick-add-search";
   search.placeholder = quickAdd.team ? "Filter teams or players" : "Type a player, or pick a game";
   search.value = quickAdd.q;
-  search.addEventListener("input", () => { quickAdd.q = search.value; paint(search.selectionStart); });
+  search.addEventListener("input", () => { quickAdd.q = search.value; paint(search.selectionStart == null ? 0 : search.selectionStart); });
   const hide = document.createElement("label");
   hide.className = "quick-add-hide";
   const hideBox = document.createElement("input");
@@ -1432,7 +1465,7 @@ function quickAddBox(board) {
   const playerCap = quickAdd.team ? 160 : (quickAdd.q.trim() ? 60 : 24);
   const splitTeams = !!(quickAdd.team && game && game.match);
   // Games only, until a game is picked or a name is typed.
-  const listed = !quickAdd.team && !quickAdd.q.trim() ? [] : quickAddPlayers(people, quickAdd.sport, quickAdd.team, game, splitTeams);
+  const listed = !quickAdd.team && !quickAdd.q.trim() ? [] : quickAddPlayers(people, quickAdd.q.trim() ? "" : quickAdd.sport, quickAdd.team, game, splitTeams);
   const past = (quickAdd.when === "done" || quickAdd.when === "live") && game ? quickAddPastPeople(game, quickAdd.sport, listed) : [];
   const players = listed.concat(past).slice(0, playerCap);
   if (splitTeams) {
@@ -1527,7 +1560,8 @@ function quickAddBox(board) {
   who.append(whoHead, search, ...(quickAdd.team ? [hide] : []), picks);
   box.append(who);
 
-  const person = quickAddPerson(people.concat(past));
+  const person = quickAddPerson((quickAdd.player ? all : people).concat(past));
+  const propSport = person && quickAdd.sport && !(person.bets || []).some((bet) => quickAddOnSport(bet, quickAdd.sport)) ? "" : quickAdd.sport;
   const putStep = (step) => {
     const on = picks.querySelector(".quick-add-chip.on");
     const card = on && on.closest(".quick-add-team-card, .quick-add-team-block");
@@ -1542,7 +1576,7 @@ function quickAddBox(board) {
     return box;
   }
 
-  const props = quickAddPropList(person, quickAdd.sport, quickAdd.team);
+  const props = quickAddPropList(person, propSport, quickAdd.team);
   const whoId = person.key || person.name || "";
   if (quickAdd.propsFor !== whoId) {
     quickAdd.propsFor = whoId;
@@ -1560,7 +1594,7 @@ function quickAddBox(board) {
     quickAdd.added = "";
     paint();
   }, { rec: row.rec });
-  const hasBoard = (person.bets || []).some((bet) => quickAddOnPick(bet, quickAdd.sport, quickAdd.team));
+  const hasBoard = (person.bets || []).some((bet) => quickAddOnPick(bet, propSport, quickAdd.team));
   const looking = !props.length && !hasBoard && (board.quickWeek === "in" || (typeof findParts !== "undefined" && findParts.week && findParts.week.pending));
   const propEmpty = props.length ? [] : [quickAddLive(game) ? quickAddLiveForm(person, game) : Object.assign(document.createElement("p"), {
     className: "quick-add-none",
@@ -1590,7 +1624,7 @@ function quickAddBox(board) {
 
   if (!quickAdd.prop) return box;
 
-  const values = quickAddValues(person, quickAdd.sport, quickAdd.prop, quickAdd.team);
+  const values = quickAddValues(person, propSport, quickAdd.prop, quickAdd.team);
   const valueStep = document.createElement("div");
   valueStep.className = "quick-add-step";
   valueStep.dataset.quick = "value";
@@ -1650,7 +1684,7 @@ function quickAddBox(board) {
 }
 
 function quickAddLiveRefresh() {
-  if (quickAdd.when !== "live") return;
+  if (quickAdd.when !== "live" && quickAdd.when !== "week") return;
   document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add").forEach((node) => {
     const board = node.closest(".find-board") || document.querySelector("#desk-glass-in .find-board");
     if (!board || !node.parentNode) return;
