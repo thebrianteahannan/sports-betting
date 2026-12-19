@@ -527,7 +527,12 @@ def public_payload(board: dict[str, Any] | None = None) -> dict[str, Any]:
 
 if __name__ == "__main__":
     result = run()
+    errors = [str(item) for item in (result.get("errors") or [])]
+    games = len(result.get("games") or [])
     print(
-        f"games={len(result.get('games') or [])} "
+        f"games={games} "
         f"looks={result.get('lookCount')} errors={result.get('errors')}"
     )
+    missed = games == 0 or any(item.startswith("FanDuel:") or item.startswith("Beats:") for item in errors)
+    if missed:
+        raise SystemExit(1)

@@ -37,8 +37,15 @@ function dataMonitorNext(job) {
   return next > Date.now() ? next : 0;
 }
 
+function dataMonitorDue(job) {
+  const step = Number(job.intervalSec) * 1000;
+  const base = Number(job.lastAt) || Number(job.ranAt) || 0;
+  return !!(step && base && !job.running && Date.now() - base > step);
+}
+
 function dataMonitorTitle(job) {
   const name = job.name || "Process";
+  if (dataMonitorDue(job)) return `${name} · due now`;
   const next = dataMonitorNext(job);
   return next ? `${name} · next ${dataMonitorClock(next)}` : name;
 }

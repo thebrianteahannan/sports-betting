@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.brianhannan.nfl-bets-keep</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>/Users/brianhannan/Library/Application Support/nfl-bets-keep/keep-up.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/brianhannan/Library/Application Support/nfl-bets-keep</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>/Users/brianhannan/Library/Logs/nfl-bets-keep.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/brianhannan/Library/Logs/nfl-bets-keep.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>/Users/brianhannan</string>
+  </dict>
+</dict>
+</plist>
