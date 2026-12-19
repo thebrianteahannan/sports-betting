@@ -441,10 +441,11 @@
 .manage-board .find-chose i.game { color: #9fb3c8; font-size: 0.72em; font-weight: 700; white-space: nowrap; }
 .manage-board .find-chose i.prop { order: 2; flex: 0 1 auto; min-width: 0; color: #e7c15a; font-weight: 700; }
 .manage-board .find-chose i.px.rock, .manage-board .manage-bet-price i.px.rock, .manage-board .manage-slip-head i.px.rock { margin-left: 0.15rem; color: #e7c15a; font-style: normal; font-weight: 800; }
-.manage-board .find-chose i.mv { font-style: normal; font-weight: 800; }
+.manage-board .find-chose i.mv { order: 5; font-style: normal; font-weight: 800; white-space: nowrap; }
 .manage-board .find-chose i.mv.up { color: #3dff6e; }
 .manage-board .find-chose i.mv.down { color: #ff6b6b; }
-.manage-board .find-chose i.lk, .manage-board .manage-bet-price i.now { color: #e7c15a; font-style: normal; font-weight: 800; }
+.manage-board .find-chose i.lk { order: 5; color: #e7c15a; font-style: normal; font-weight: 800; white-space: nowrap; }
+.manage-board .manage-bet-price i.now { color: #e7c15a; font-style: normal; font-weight: 800; }
 .manage-board .manage-bet-price i.mv { font-style: normal; font-weight: 800; }
 .manage-board .manage-bet-price i.mv.up { color: #3dff6e; }
 .manage-board .manage-bet-price i.mv.down { color: #ff6b6b; }
@@ -1285,6 +1286,8 @@ body > .manage-lock-pop:not(.grid-bg):not(.aurora):not(.scan) { position: fixed;
   .manage-board .find-chose > span > i.prop { order: 2; }
   .manage-board .find-chose > span > i.px { order: 3; }
   .manage-board .find-chose > span > i.pct { order: 4; }
+  .manage-board .find-chose > span > i.mv,
+  .manage-board .find-chose > span > i.lk { order: 5; }
   .manage-board .find-chose > span > i.spot,
   .manage-board .find-chose > span > i.game,
   .manage-board .find-chose > span > .manage-change,

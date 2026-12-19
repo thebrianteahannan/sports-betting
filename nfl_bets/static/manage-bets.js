@@ -301,11 +301,17 @@ function manageName(text) {
 function manageOddsMove(leg) {
   const locked = Number(leg && leg.lockedOdds), live = Number(leg && leg.nowOdds);
   const now = locked && live ? live : Number(leg && leg.odds);
-  const was = locked && live ? locked : Number(leg && leg.addedOdds);
+  let was = locked && live ? locked : Number(leg && leg.addedOdds);
+  if (!(locked && live) && typeof saveSeenOdds === "function" && typeof saveList === "function" && typeof saveLegMark === "function") {
+    const seen = saveSeenOdds(saveList()).get(saveLegMark(leg));
+    if (seen) was = seen;
+  }
   if (!now || !was || now === was || typeof findRank !== "function") return "";
   const up = findRank(now) > findRank(was);
+  const delta = now - was;
+  const amount = delta > 0 ? `+${delta}` : String(delta);
   const said = was > 0 ? `+${was}` : String(was);
-  return `<i class="mv ${up ? "up" : "down"}" title="${locked ? "Locked" : "Was"} ${esc(said)}">${up ? "↑" : "↓"}</i>`;
+  return `<i class="mv ${up ? "up" : "down"}" title="${locked ? "Locked" : "Was"} ${esc(said)}">${up ? "↑" : "↓"} ${esc(amount)}</i>`;
 }
 
 function manageLockSaid(leg) {
@@ -321,8 +327,11 @@ function manageLiveSaid(row) {
   const live = savePrice(legs.map((leg) => ({ ...leg, odds: Number(leg.nowOdds) || Number(leg.odds) })));
   const locked = row.lockedOdds || savePrice(legs);
   if (!live || live === locked) return "";
-  const up = typeof findRank === "function" && manageParseOdds(live) != null && manageParseOdds(locked) != null && findRank(manageParseOdds(live)) > findRank(manageParseOdds(locked));
-  return `<i class="now">now ${esc(live)}</i><i class="mv ${up ? "up" : "down"}">${up ? "↑" : "↓"}</i>`;
+  const liveNum = manageParseOdds(live), lockNum = manageParseOdds(locked);
+  const up = typeof findRank === "function" && liveNum != null && lockNum != null && findRank(liveNum) > findRank(lockNum);
+  const delta = liveNum != null && lockNum != null ? liveNum - lockNum : 0;
+  const amount = delta > 0 ? `+${delta}` : String(delta);
+  return `<i class="now">now ${esc(live)}</i><i class="mv ${up ? "up" : "down"}">${up ? "↑" : "↓"}${delta ? ` ${esc(amount)}` : ""}</i>`;
 }
 
 function manageLegRead(leg) {
@@ -553,10 +562,10 @@ function manageLegLine(leg, legs, own, stake) {
     bits.game && bits.game !== bits.who && `<i class="game">${esc(bits.game)}</i>`,
     bits.prop && `<i class="prop">${esc(bits.prop)}</i>`,
     bits.odds && `<i class="px">${esc(bits.odds)}</i>`,
-    manageOddsMove(leg),
-    manageLockSaid(leg),
     typeof manageRockBit === "function" ? manageRockBit(leg, stake) : "",
     bits.pct && `<i class="pct">${esc(bits.pct)}</i>`,
+    manageOddsMove(leg),
+    manageLockSaid(leg),
     pick && ((typeof scriptGoldenTag === "function" && scriptGoldenTag(pick)) || (pick.tier !== "good" ? `<i class="manage-rec">Recommended</i>` : "")),
     manageSlipPace(leg),
   ].filter(Boolean).join("");
@@ -626,7 +635,7 @@ function manageFold(legs, odds, pct, pay, stake) {
   top.className = "manage-fold-line";
   const price = document.createElement("span");
   price.className = "manage-bet-price";
-  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, manageLiveSaid({ locked: legs.some((leg) => Number(leg.lockedOdds)), lockedOdds: odds, legs }), typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
+  price.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, manageLiveSaid({ locked: legs.some((leg) => Number(leg.lockedOdds)), lockedOdds: odds, legs }), pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
   if (typeof manageOddsBind === "function") manageOddsBind(price.querySelector(".px"), legs, top);
   top.append(price);
   const legsLine = document.createElement("div");
@@ -662,8 +671,8 @@ function manageSlip(row) {
   head.innerHTML = [
     odds && `<i class="px">${esc(odds)}</i>`,
     pct && `<i class="pct">${esc(pct)}</i>`,
-    cash && `<i class="pay">${manageStakePay(row, stake, cash)}</i>`,
     manageLiveSaid(row),
+    cash && `<i class="pay">${manageStakePay(row, stake, cash)}</i>`,
     typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : "",
     games.map((game) => `<i class="gm">${esc(game)}</i>`).join(""),
     manageSlipLive(legs),
@@ -694,7 +703,7 @@ function manageCard(row, n) {
   if (odds || pct || pay) {
     const head = document.createElement("p");
     head.className = "manage-bet-price";
-    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, pay && `<i class="pay">${pay}</i>`, manageLiveSaid(row), typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
+    head.innerHTML = [odds && `<i class="px">${esc(odds)}</i>`, pct && `<i class="pct">${esc(pct)}</i>`, manageLiveSaid(row), pay && `<i class="pay">${pay}</i>`, typeof manageRockParlay === "function" ? manageRockParlay(legs, stake, odds) : ""].filter(Boolean).join("");
     if (typeof manageOddsBind === "function") manageOddsBind(head.querySelector(".px"), legs, head);
     legsBox.append(head);
   }

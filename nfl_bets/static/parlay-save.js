@@ -278,6 +278,36 @@ function saveStampOdds(legs) {
   });
 }
 
+function saveLegMark(leg) {
+  return [leg && leg.label, leg && leg.match, leg && leg.market].map((part) => String(part || "").toLowerCase().replace(/\s+/g, " ").trim()).join("|");
+}
+
+function saveSeenOdds(list) {
+  const seen = new Map();
+  [...(list || [])].sort((a, b) => (Number(a && a.at) || 0) - (Number(b && b.at) || 0)).forEach((row) => {
+    (row.legs || []).forEach((leg) => {
+      const key = saveLegMark(leg), was = Number(leg.addedOdds) || Number(leg.odds);
+      if (key && was && !seen.has(key)) seen.set(key, was);
+    });
+  });
+  return seen;
+}
+
+function saveAlignOdds(list) {
+  const seen = saveSeenOdds(list);
+  let changed = false;
+  (list || []).forEach((row) => {
+    if (!row || row.locked) return;
+    (row.legs || []).forEach((leg) => {
+      const was = seen.get(saveLegMark(leg));
+      if (!was || Number(leg.addedOdds) === was) return;
+      leg.addedOdds = was;
+      changed = true;
+    });
+  });
+  return changed;
+}
+
 function saveOrderList(list) {
   let changed = false;
   (list || []).forEach((row) => {
@@ -292,7 +322,7 @@ function saveOrderList(list) {
       changed = true;
     }
   });
-  return changed;
+  return saveAlignOdds(list) || changed;
 }
 
 function saveSortOpen() {
@@ -376,6 +406,7 @@ async function saveRefreshOdds() {
       if (!row.locked && row.legOrder !== "hand") row.legs = saveSortLegs(row.legs);
       if (!row.locked && moved && row.slipOdds) { delete row.slipOdds; changed = true; }
     });
+    if (saveAlignOdds(list)) changed = true;
     if (!changed) return;
     saveStore(list);
     if (window.parlayOpenId && typeof parlayLeg !== "undefined") {
@@ -442,6 +473,7 @@ function saveNow() {
   window.parlayStake = stake;
   if (at >= 0 && list[at].slipOdds && saveSig(entry.legs) === saveSig(list[at].legs || [])) entry.slipOdds = list[at].slipOdds;
   if (at >= 0) list[at] = entry; else list.unshift(entry);
+  saveAlignOdds(list);
   saveStore(list);
   window.parlayOpenId = entry.id;
   return entry;
