@@ -41,7 +41,8 @@ async function saveSync() {
   } catch (error) { console.log("[parlay-save] could not load", error); }
 }
 
-const saveWait = setInterval(() => { if (window.memberReady) { clearInterval(saveWait); saveSync(); } }, 1000);
+const saveWait = setInterval(() => { if (window.memberReady) { clearInterval(saveWait); saveSync(); saveRefreshOdds(); } }, 1000);
+setInterval(() => { if (window.memberReady && document.visibilityState !== "hidden") saveRefreshOdds(); }, 120000);
 
 const saveGoId = (!new URLSearchParams(location.search).get("game") && new URLSearchParams(location.search).get("bet")) || "";
 if (saveGoId) {
@@ -259,6 +260,139 @@ function saveSig(legs) {
   return legs.map((bet) => parlayKey(bet)).sort().join("~");
 }
 
+function saveLegChance(leg) {
+  const n = Number(leg && leg.odds);
+  if (!n) return -1;
+  return n < 0 ? Math.abs(n) / (Math.abs(n) + 100) : 100 / (n + 100);
+}
+
+function saveSortLegs(legs) {
+  return [...(legs || [])].sort((a, b) => saveLegChance(b) - saveLegChance(a) || String(a.label || "").localeCompare(String(b.label || "")));
+}
+
+function saveStampOdds(legs) {
+  return (legs || []).map((leg) => {
+    const odds = Number(leg && leg.odds);
+    if (!odds || Number(leg.addedOdds)) return leg;
+    return { ...leg, addedOdds: odds };
+  });
+}
+
+function saveOrderList(list) {
+  let changed = false;
+  (list || []).forEach((row) => {
+    if (!row || row.locked || row.legOrder === "hand" || !(row.legs || []).length) return;
+    const stamped = saveStampOdds(row.legs);
+    const next = saveSortLegs(stamped);
+    if (stamped.some((leg, i) => leg !== row.legs[i]) || next.some((leg, i) => leg !== stamped[i] && String(leg.label || "") !== String((row.legs[i] || {}).label || ""))) {
+      row.legs = next;
+      changed = true;
+    } else if (stamped.some((leg, i) => Number(leg.addedOdds) !== Number((row.legs[i] || {}).addedOdds))) {
+      row.legs = stamped;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function saveSortOpen() {
+  if (typeof parlayLeg === "undefined" || parlayLeg.size < 2) return;
+  const open = saveList().find((row) => row.id === window.parlayOpenId);
+  if (open && (open.locked || open.legOrder === "hand")) return;
+  const legs = [...parlayLeg.values()];
+  const sorted = saveSortLegs(legs);
+  if (sorted.every((bet, i) => bet === legs[i])) return;
+  parlayLeg.clear();
+  sorted.forEach((bet) => parlayLeg.set(parlayKey(bet), bet));
+}
+
+function saveMarketSame(a, b) {
+  const fold = (text) => String(text || "").toLowerCase().replace(/\s+/g, " ").trim();
+  return !a || !b || fold(a) === fold(b);
+}
+
+function saveLiveBet(leg, people) {
+  const board = document.querySelector(".find-board");
+  const bets = (people || (board && board.people) || []).flatMap((person) => person.bets || []);
+  return bets.find((row) => row.label === leg.label && (!leg.match || row.match === leg.match) && saveMarketSame(row.market, leg.market) && Number(row.odds)) || null;
+}
+
+async function saveBoardPeople() {
+  const board = document.querySelector(".find-board");
+  const people = [...((board && board.people) || [])];
+  if (typeof loadFind !== "function") return people;
+  const parts = await Promise.all(["today", "week"].map((span) => loadFind(span).catch(() => null)));
+  parts.forEach((data) => ((data && data.people) || []).forEach((person) => people.push(person)));
+  return people;
+}
+
+function saveApplyOdds(leg, odds) {
+  const next = Number(odds);
+  if (!leg || !next) return false;
+  if (!Number(leg.addedOdds) && Number(leg.odds)) leg.addedOdds = Number(leg.odds);
+  if (Number(leg.odds) === next) return false;
+  leg.odds = next;
+  return true;
+}
+
+async function saveRefreshOdds() {
+  if (saveRefreshOdds.busy || typeof saveList !== "function") return;
+  if (saveRefreshOdds.at && Date.now() - saveRefreshOdds.at < 110000) return;
+  const list = saveList();
+  const rows = list.filter((row) => row && (row.legs || []).length);
+  if (!rows.length) return;
+  saveRefreshOdds.busy = true;
+  saveRefreshOdds.at = Date.now();
+  try {
+    let changed = saveOrderList(list);
+    let moved = false;
+    const missing = [];
+    const people = await saveBoardPeople();
+    rows.forEach((row) => (row.legs || []).forEach((leg) => {
+      if (row.locked && !Number(leg.lockedOdds) && Number(leg.odds)) { leg.lockedOdds = Number(leg.odds); changed = true; }
+      const live = saveLiveBet(leg, people);
+      if (live) {
+        if (row.locked) {
+          if (Number(leg.nowOdds) !== Number(live.odds)) { leg.nowOdds = Number(live.odds); changed = true; }
+        } else if (saveApplyOdds(leg, live.odds)) { changed = true; moved = true; }
+      } else missing.push(leg);
+    }));
+    for (let i = 0; i < missing.length; i += 8) {
+      const chunk = missing.slice(i, i + 8);
+      const response = await fetch("/api/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ list: "slip", legs: chunk }) });
+      if (!response.ok) break;
+      const data = await response.json();
+      const hits = (data && data.legs) || [];
+      chunk.forEach((leg) => {
+        const hit = hits.find((row) => String(row.label || "").toLowerCase() === String(leg.label || "").toLowerCase() && (!row.match || !leg.match || row.match === leg.match));
+        if (!hit) return;
+        const owner = rows.find((row) => (row.legs || []).includes(leg));
+        if (owner && owner.locked) {
+          if (Number(leg.nowOdds) !== Number(hit.odds)) { leg.nowOdds = Number(hit.odds); changed = true; }
+        } else if (saveApplyOdds(leg, hit.odds)) { changed = true; moved = true; }
+      });
+    }
+    rows.forEach((row) => {
+      if (!row.locked && row.legOrder !== "hand") row.legs = saveSortLegs(row.legs);
+      if (!row.locked && moved && row.slipOdds) { delete row.slipOdds; changed = true; }
+    });
+    if (!changed) return;
+    saveStore(list);
+    if (window.parlayOpenId && typeof parlayLeg !== "undefined") {
+      const open = list.find((row) => row.id === window.parlayOpenId);
+      if (open && !open.locked) {
+        parlayLeg.clear();
+        (open.legs || []).forEach((bet) => parlayLeg.set(parlayKey(bet), bet));
+      }
+    }
+    if (typeof paintParlay === "function") paintParlay();
+  } catch (error) {
+    console.log("[parlay-save] could not refresh odds", error);
+  } finally {
+    saveRefreshOdds.busy = false;
+  }
+}
+
 function parlayStakeOf() {
   const n = Number(window.parlayStake);
   if (n > 0) return n;
@@ -278,6 +412,9 @@ function saveNow() {
   const list = saveList();
   const entry = { id: window.parlayOpenId || `p${Date.now()}`, at: Date.now(), legs: [...parlayLeg.values()], picks: [...parlayPick.values()].map(({ bets, ...rest }) => rest) };
   const at = list.findIndex((row) => row.id === entry.id);
+  entry.legs = saveStampOdds(entry.legs);
+  if (!(at >= 0 && list[at].legOrder === "hand")) entry.legs = saveSortLegs(entry.legs);
+  else entry.legOrder = "hand";
   if (at >= 0 && list[at].group) entry.group = list[at].group;
   if (at >= 0 && list[at].slate) entry.slate = true;
   if (at >= 0 && list[at].slateId) entry.slateId = list[at].slateId;
@@ -326,6 +463,7 @@ function saveLock(id) {
   row.locked = true;
   row.lockedAt = Date.now();
   if (!row.lockedOdds) row.lockedOdds = savePrice(row.legs) || "";
+  (row.legs || []).forEach((leg) => { if (!Number(leg.lockedOdds) && Number(leg.odds)) leg.lockedOdds = Number(leg.odds); });
   saveStore(list);
   if (typeof bankSpend === "function") bankSpend(row);
   return row;
@@ -340,6 +478,11 @@ function saveUnlock(id, opts) {
   delete row.lockedOdds;
   delete row.lockedBook;
   delete row.lockedBonus;
+  (row.legs || []).forEach((leg) => {
+    if (Number(leg.nowOdds)) leg.odds = Number(leg.nowOdds);
+    delete leg.lockedOdds;
+    delete leg.nowOdds;
+  });
   saveStore(list);
   if (!(opts && opts.quiet) && typeof bankReturn === "function") bankReturn(id);
   return row;
@@ -719,6 +862,7 @@ async function saveFillOdds() {
 if (typeof paintParlay === "function") {
   const paintParlayBase = paintParlay;
   paintParlay = function () {
+    saveSortOpen();
     paintParlayBase.apply(this, arguments);
     saveFillOdds();
     const sig = saveSig([...parlayLeg.values()]), open = saveList().find((row) => row.id === window.parlayOpenId);

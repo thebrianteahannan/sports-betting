@@ -11,6 +11,16 @@
 .quick-add-hide input { accent-color: #3dff6e; }
 .find-board .quick-add-picks { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: flex-start; }
 .find-board .quick-add-td-go { margin-top: 0.55rem; }
+.find-board .quick-add-td-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.55rem; }
+:is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-td-select { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0.28rem 0.75rem !important; border: 1px solid #3dff6e !important; border-radius: 999px !important; background: transparent !important; box-shadow: none !important; color: #3dff6e !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: normal !important; text-transform: none !important; cursor: pointer; }
+:is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-td-select.on { background: rgba(61, 255, 110, 0.14) !important; }
+.find-board .quick-add-td-pick { display: flex; align-items: center; gap: 0.45rem; width: 100%; }
+.find-board .quick-add-td-pick > .quick-add-line { flex: 1 1 auto; min-width: 0; }
+.find-board .quick-add-td-pick .td-pick,
+#desk.tv-full #desk-glass .find-board .quick-add-td-pick .td-pick { display: none !important; width: 1.05rem !important; height: 1.05rem !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; flex: 0 0 auto !important; border: 0 !important; border-radius: 0.2rem !important; background: transparent !important; box-shadow: none !important; accent-color: #3dff6e; cursor: pointer; }
+.find-board .quick-add-step.quick-add-td-picking .td-pick,
+#desk.tv-full #desk-glass .find-board .quick-add-step.quick-add-td-picking .td-pick { display: inline-block !important; }
+:is(.rec-board, #choice-result) :is(.find-start, .find-new) .quick-add-go:disabled { opacity: 0.45; cursor: default; }
 .find-board .quick-add-line i.who { font-weight: 800; }
 .find-board .quick-add-line .desk-team-logo { width: 18px; height: 18px; margin: 0; object-fit: contain; flex: none; }
 /* Matchup chip owns the first row so team cards never sit beside it on a narrow screen. */

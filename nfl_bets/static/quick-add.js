@@ -1,6 +1,6 @@
 /** Quick add above Recommended: today/week → league → team or player → player → prop → value → current or new bet. */
 const QUICK_WHEN = [["live", "Live"], ["next", "Upcoming Today"], ["tomorrow", "Tomorrow"], ["week", "All This Week"]];
-const quickAdd = { when: "next", sport: "", team: "", side: "", player: "", prop: "", value: "", q: "", td: false };
+const quickAdd = { when: "next", sport: "", team: "", side: "", player: "", prop: "", value: "", q: "", td: false, tdPick: false, tdPicked: new Map() };
 let quickAddHideDef = true;
 try { quickAddHideDef = localStorage.getItem("quickAddHideDef") !== "0"; } catch (error) {}
 
@@ -19,6 +19,8 @@ function quickAddReset(keep) {
   quickAdd.q = "";
   quickAdd.added = "";
   quickAdd.td = false;
+  quickAdd.tdPick = false;
+  quickAdd.tdPicked = new Map();
 }
 
 function quickAddPick(key, side) {
@@ -1159,10 +1161,39 @@ function quickAddRefresh() {
   });
 }
 
-function quickAddFoldValue(bet) {
+function quickAddPutMany(board, fresh) {
+  if (!(quickAdd.tdPicked instanceof Map) || !quickAdd.tdPicked.size) return;
+  const hits = [...quickAdd.tdPicked.values()];
+  if (fresh && typeof parlayLeg !== "undefined" && parlayLeg.size && typeof saveNew === "function") saveNew();
+  else if (!fresh && typeof betCurrentOpen === "function") betCurrentOpen();
+  let last = null, n = 0;
+  hits.forEach(({ person, bet }) => {
+    if (!person || !bet || typeof parlayLeg === "undefined" || parlayLeg.size >= 8) return;
+    if (typeof parlayKey === "function" && parlayLeg.has(parlayKey(bet))) return;
+    if (person.kind === "player" && person.team && typeof clubOf !== "undefined") {
+      const bare = quickAddBare(person.name);
+      if (bare) clubOf.set(bare, person.team);
+      if (typeof clubRemember === "function") clubRemember();
+    }
+    if (typeof legSwapAdd === "function") legSwapAdd(person.kind === "player" ? person : null, bet);
+    else {
+      parlayLeg.set(parlayKey(bet), bet);
+      if (person.kind === "player" && !parlayPick.has(person.key) && parlayPick.size < 8) parlayPick.set(person.key, person);
+      if (typeof paintParlay === "function") paintParlay();
+    }
+    last = bet;
+    n += 1;
+  });
+  quickAdd.tdPick = false;
+  quickAdd.tdPicked = new Map();
+  quickAdd.player = "";
+  if (last) quickAddFoldValue(last, n > 1 ? `${n} anytime TDs` : "");
+}
+
+function quickAddFoldValue(bet, note) {
   quickAdd.prop = "";
   quickAdd.value = "";
-  quickAdd.added = (bet && bet.label) || "";
+  quickAdd.added = note || (bet && bet.label) || "";
   quickAdd.addedFlash = true;
   quickAddStay();
   document.querySelectorAll(".manage-add .quick-add, .find-new.on .quick-add, .find-start .quick-add").forEach((node) => {
@@ -1221,11 +1252,18 @@ function quickAddTdButton(row, on, go) {
 
 function quickAddTdStep(people, board, paint) {
   if (typeof teamTd === "function" && people && !people.tdBook) teamTd(people, "", "", "");
+  if (!(quickAdd.tdPicked instanceof Map)) quickAdd.tdPicked = new Map();
   const step = document.createElement("div");
-  step.className = "quick-add-step";
+  step.className = `quick-add-step${quickAdd.tdPick ? " quick-add-td-picking" : ""}`;
   step.dataset.quick = "td";
   const head = document.createElement("b");
   head.textContent = "Anytime TD";
+  const tools = document.createElement("div");
+  tools.className = "quick-add-td-tools";
+  const pickBtn = document.createElement("button");
+  pickBtn.type = "button";
+  pickBtn.className = `quick-add-td-select${quickAdd.tdPick ? " on" : ""}`;
+  pickBtn.textContent = quickAdd.tdPick ? "Cancel" : "Select multiple";
   const search = document.createElement("input");
   search.type = "search";
   search.className = "quick-add-search";
@@ -1237,6 +1275,54 @@ function quickAddTdStep(people, board, paint) {
   rows.forEach((row) => { row.people = people; });
   const lines = document.createElement("div");
   lines.className = "quick-add-lines";
+  const acts = document.createElement("div");
+  acts.className = "quick-add-acts";
+  const current = document.createElement("button");
+  current.type = "button";
+  current.className = "quick-add-go";
+  current.textContent = "Add to Current Bet";
+  const fresh = document.createElement("button");
+  fresh.type = "button";
+  fresh.className = "quick-add-go new";
+  fresh.textContent = "Add to New Bet";
+  const syncPick = () => {
+    const n = quickAdd.tdPicked.size;
+    step.classList.toggle("quick-add-td-picking", !!quickAdd.tdPick);
+    pickBtn.textContent = quickAdd.tdPick ? "Cancel" : "Select multiple";
+    pickBtn.classList.toggle("on", !!quickAdd.tdPick);
+    acts.hidden = quickAdd.tdPick ? n < 2 : !quickAdd.value;
+    current.disabled = quickAdd.tdPick && n < 2;
+    fresh.disabled = quickAdd.tdPick && n < 2;
+    lines.querySelectorAll(".td-pick").forEach((box) => {
+      const key = box.dataset.key || "";
+      box.checked = !!(key && quickAdd.tdPicked.has(key));
+      const line = box.parentNode && box.parentNode.querySelector(".quick-add-line");
+      if (line) {
+        const on = quickAdd.tdPick ? box.checked : (!!key && quickAdd.value === key);
+        line.classList.toggle("on", on);
+        line.setAttribute("aria-pressed", String(on));
+      }
+    });
+  };
+  const togglePick = (row, key, check) => {
+    if (!key) return;
+    if (quickAdd.tdPicked.has(key)) quickAdd.tdPicked.delete(key);
+    else if (quickAdd.tdPicked.size < 8) quickAdd.tdPicked.set(key, { person: row.person, bet: row.bet });
+    if (check) check.checked = quickAdd.tdPicked.has(key);
+    syncPick();
+  };
+  pickBtn.addEventListener("click", () => {
+    quickAdd.tdPick = !quickAdd.tdPick;
+    if (!quickAdd.tdPick) quickAdd.tdPicked.clear();
+    quickAdd.player = "";
+    quickAdd.prop = "";
+    quickAdd.value = "";
+    syncPick();
+  });
+  current.addEventListener("click", () => { if (quickAdd.tdPick) quickAddPutMany(board, false); else quickAddPut(board, false); });
+  fresh.addEventListener("click", () => { if (quickAdd.tdPick) quickAddPutMany(board, true); else quickAddPut(board, true); });
+  tools.append(pickBtn);
+  acts.append(current, fresh);
   if (!rows.length) {
     const none = document.createElement("p");
     none.className = "quick-add-none";
@@ -1245,7 +1331,25 @@ function quickAddTdStep(people, board, paint) {
   } else {
     rows.forEach((row) => {
       const key = typeof parlayKey === "function" ? parlayKey(row.bet) : "";
-      lines.append(quickAddTdButton(row, !!key && quickAdd.value === key, (side) => {
+      const wrap = document.createElement("div");
+      wrap.className = "quick-add-td-pick";
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.className = "td-pick";
+      check.dataset.key = key;
+      check.checked = !!(key && quickAdd.tdPicked.has(key));
+      check.setAttribute("aria-label", `Select ${row.person.name}`);
+      check.addEventListener("click", (event) => event.stopPropagation());
+      check.addEventListener("change", () => {
+        if (check.checked) {
+          if (quickAdd.tdPicked.size >= 8 && !quickAdd.tdPicked.has(key)) { check.checked = false; return; }
+          if (key) quickAdd.tdPicked.set(key, { person: row.person, bet: row.bet });
+        } else if (key) quickAdd.tdPicked.delete(key);
+        syncPick();
+      });
+      const on = quickAdd.tdPick ? check.checked : (!!key && quickAdd.value === key);
+      wrap.append(check, quickAddTdButton(row, on, (side) => {
+        if (quickAdd.tdPick) { togglePick(row, key, check); return; }
         quickAdd.player = row.person.key || "";
         quickAdd.side = side || "";
         quickAdd.prop = "touchdowns";
@@ -1253,31 +1357,19 @@ function quickAddTdStep(people, board, paint) {
         quickAdd.team = "";
         paint();
       }));
+      lines.append(wrap);
     });
   }
-  step.append(head, search, lines);
-  if (quickAdd.added && !quickAdd.value) {
+  step.append(head, tools, search, lines);
+  if (quickAdd.added && !quickAdd.value && !quickAdd.tdPick) {
     const note = document.createElement("p");
     note.className = quickAdd.addedFlash ? "quick-add-added find-flash" : "quick-add-added";
     quickAdd.addedFlash = false;
-    note.textContent = `${quickAdd.added} is on the bet. Pick the next leg.`;
+    note.textContent = /anytime TDs$/.test(quickAdd.added) ? `${quickAdd.added} are on the bet. Pick the next leg.` : `${quickAdd.added} is on the bet. Pick the next leg.`;
     step.insertBefore(note, lines);
   }
-  if (!quickAdd.value) return step;
-  const acts = document.createElement("div");
-  acts.className = "quick-add-acts";
-  const current = document.createElement("button");
-  current.type = "button";
-  current.className = "quick-add-go";
-  current.textContent = "Add to Current Bet";
-  current.addEventListener("click", () => quickAddPut(board, false));
-  const fresh = document.createElement("button");
-  fresh.type = "button";
-  fresh.className = "quick-add-go new";
-  fresh.textContent = "Add to New Bet";
-  fresh.addEventListener("click", () => quickAddPut(board, true));
-  acts.append(current, fresh);
   step.append(acts);
+  syncPick();
   return step;
 }
 
@@ -1393,6 +1485,8 @@ function quickAddBox(board) {
     tdRow.className = "quick-add-picks quick-add-td-go";
     tdRow.append(quickAddChip("Anytime TDs", !!quickAdd.td, () => {
       quickAdd.td = !quickAdd.td;
+      quickAdd.tdPick = false;
+      quickAdd.tdPicked = new Map();
       clearWho();
       paint();
     }));
@@ -1406,7 +1500,11 @@ function quickAddBox(board) {
     const sides = String(game.match || "").split(/\s+@\s+/).map((side) => side.trim());
     if (!sides.some((side) => quickAddClubMatch(side, quickAdd.side) || quickAddFold(side) === quickAddFold(quickAdd.side))) quickAdd.side = "";
   } else if (quickAdd.side && !game) quickAdd.side = "";
-  if (quickAdd.sport !== "NFL") quickAdd.td = false;
+  if (quickAdd.sport !== "NFL") {
+    quickAdd.td = false;
+    quickAdd.tdPick = false;
+    quickAdd.tdPicked = new Map();
+  }
   if (quickAdd.td) {
     box.append(quickAddTdStep(seeking ? all : people, board, paint));
     return box;
