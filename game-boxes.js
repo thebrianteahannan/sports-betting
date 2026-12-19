@@ -57,7 +57,7 @@ function readBox(doc, eventId) {
       return { id: String((row.athlete || {}).id || ""), name: (row.athlete || {}).displayName || "", pos: ((row.athlete || {}).position || {}).abbreviation || "", starter: !!row.starter, min: num("minutes"), pts: num("points"), reb: num("rebounds"), ast: num("assists"), fta: two(stats[at("freeThrowsMade-freeThrowsAttempted")])[1], pf: num("fouls"), fgm, fga, tpm, tpa };
     });
     const [fgm] = two(bag["fieldGoalsMade-fieldGoalsAttempted"]), [tpm] = two(bag["threePointFieldGoalsMade-threePointFieldGoalsAttempted"]);
-    return { id, name: (side.team || {}).displayName || "", abbr: (side.team || {}).abbreviation || "", pts: Number(comp.score) || 0, fgm, fga, tpm, tpa, fta, reb: Number(bag.totalRebounds) || 0, lead: Number(bag.largestLead) || 0, oreb: Number(bag.offensiveRebounds) || 0, tov: Number(bag.totalTurnovers || bag.turnovers) || 0, fouls: Number(bag.fouls) || 0, paint: Number(bag.pointsInPaint) || 0, fast: Number(bag.fastBreakPoints) || 0, blk: Number(bag.blocks) || 0, stl: Number(bag.steals) || 0, people };
+    return { id, name: (side.team || {}).displayName || "", abbr: (side.team || {}).abbreviation || "", homeAway: comp.homeAway || "", pts: Number(comp.score) || 0, fgm, fga, tpm, tpa, fta, reb: Number(bag.totalRebounds) || 0, lead: Number(bag.largestLead) || 0, oreb: Number(bag.offensiveRebounds) || 0, tov: Number(bag.totalTurnovers || bag.turnovers) || 0, fouls: Number(bag.fouls) || 0, paint: Number(bag.pointsInPaint) || 0, fast: Number(bag.fastBreakPoints) || 0, blk: Number(bag.blocks) || 0, stl: Number(bag.steals) || 0, people };
   });
   if (teams.length !== 2 || !teams.every((team) => team.fga)) return null;
   const poss = teams.reduce((sum, team) => sum + team.fga + 0.44 * team.fta - team.oreb + team.tov, 0) / 2;
@@ -134,8 +134,8 @@ async function gameBoxes(awayName, homeName, before) {
   const all = new Map();
   awayBoxes.concat(homeBoxes).forEach((box) => all.set(box.id, box));
   const data = {
-    away: { id: awayId, name: awayName, ...profile(mine(awayBoxes, awayId)), players: playerBook(mine(awayBoxes, awayId)), scores: mine(awayBoxes, awayId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss })) },
-    home: { id: homeId, name: homeName, ...profile(mine(homeBoxes, homeId)), players: playerBook(mine(homeBoxes, homeId)), scores: mine(homeBoxes, homeId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss })) },
+    away: { id: awayId, name: awayName, ...profile(mine(awayBoxes, awayId)), players: playerBook(mine(awayBoxes, awayId)), scores: mine(awayBoxes, awayId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss, home: row.team.homeAway === "home" })) },
+    home: { id: homeId, name: homeName, ...profile(mine(homeBoxes, homeId)), players: playerBook(mine(homeBoxes, homeId)), scores: mine(homeBoxes, homeId).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: row.box.poss, home: row.team.homeAway === "home" })) },
     base: profile(sideRows([...all.values()])),
     meet,
   };

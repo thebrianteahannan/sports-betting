@@ -40,7 +40,7 @@ async function buildSport(game, board, props, lines) {
   };
   const story = tellSport(game.sport, game, boxes, extra);
   try { story.bets = require("./sport-bets").sportBets(game.sport, boxes, extra.outs, props, game, extra.weather); } catch (error) { console.error("sport bets failed:", error); }
-  try { if (game.sport === "NFL") boxes.qbMeet = await require("./sport-boxes").qbMeet(boxes, extra.outs); } catch (error) { console.error("qb meetings failed:", error); }
+  try { if (game.sport === "NFL") { boxes.qbMeet = await require("./sport-boxes").qbMeet(boxes, extra.outs); await require("./sport-boxes").fillSky("NFL", boxes.qbMeet); } } catch (error) { console.error("qb meetings failed:", error); }
   try { story.lines = await require("./team-bets").teamBets(boxes, lines, { sport: game.sport, game, weather: extra.weather, outs: extra.outs }); } catch (error) { console.error("team bets failed:", error); }
   return story;
 }

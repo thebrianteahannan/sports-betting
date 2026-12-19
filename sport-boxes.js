@@ -80,7 +80,7 @@ function readSport(sport, doc, eventId) {
     (side.statistics || []).forEach((row) => { if (!(row.name in bag)) bag[row.name] = row.displayValue; });
     const comp = comps.find((row) => String((row.team || {}).id) === id) || {};
     const block = (box.players || []).find((row) => String((row.team || {}).id) === id) || {};
-    const base = { id, name: (side.team || {}).displayName || "", abbr: (side.team || {}).abbreviation || "", pts: num(comp.score), periods: (comp.linescores || []).map((row) => num(row.displayValue)) };
+    const base = { id, name: (side.team || {}).displayName || "", abbr: (side.team || {}).abbreviation || "", homeAway: comp.homeAway || "", pts: num(comp.score), periods: (comp.linescores || []).map((row) => num(row.displayValue)) };
     if (sport === "NFL") {
       const [, passAtt] = pair(bag.completionAttempts), [sacks] = pair(bag.sacksYardsLost), rz = pair(bag.redZoneAttempts), third = pair(bag.thirdDownEff);
       return { ...base, plays: num(bag.totalOffensivePlays), yards: num(bag.totalYards), passAtt, sacks, passYds: num(bag.netPassingYards), rushAtt: num(bag.rushingAttempts), rushYds: num(bag.rushingYards), to: num(bag.turnovers), drives: num(bag.totalDrives), top: clock(bag.possessionTime), rz, third, people: sheetOf(block).map(footPerson) };
@@ -89,7 +89,8 @@ function readSport(sport, doc, eventId) {
     return { ...base, shots: num(bag.shotsTotal), ppg: num(bag.powerPlayGoals), ppo: num(bag.powerPlayOpportunities), pen: num(bag.penalties), pim: num(bag.penaltyMinutes), hits: num(bag.hits), blk: num(bag.blockedShots), people: people.filter((one) => one.pos !== "G"), goalies: people.filter((one) => one.pos === "G" && one.toi > 0) };
   });
   if (teams.length !== 2 || !teams.every((team) => (sport === "NFL" ? team.plays : team.shots))) return null;
-  return { id: eventId, sport, teams };
+  const venue = (doc.gameInfo || {}).venue || {}, place = venue.address || {};
+  return { id: eventId, sport, teams, when: Date.parse(((((doc.header || {}).competitions || [])[0] || {}).date) || ""), venue: { id: venue.id || "", indoor: venue.indoor, city: place.city || "", state: place.state || "", zip: place.zipCode || "" } };
 }
 
 async function boxOf(sport, eventId) {
@@ -150,7 +151,7 @@ async function lastBoxes(sport, id, before) {
   const year = new Date(before || Date.now()).getFullYear();
   const back = sport === "NHL" ? year : year - 1;
   const rows = now.length >= Math.min(4, LAST[sport]) ? now : now.concat(await played(sport, id, back).catch(() => []).then((more) => more.filter((ev) => early(ev) && !now.some((row) => row.id === ev.id))));
-  const boxes = (await Promise.all(rows.slice(0, LAST[sport]).map((ev) => boxOf(sport, ev.id)))).filter(Boolean);
+  const boxes = (await Promise.all(rows.slice(0, LAST[sport]).map(async (ev) => { const box = await boxOf(sport, ev.id); return box ? { ...box, when: ev.when || box.when } : null; }))).filter(Boolean);
   return { boxes, lastAt: (rows[0] || {}).when || null };
 }
 
@@ -167,7 +168,7 @@ async function meetSchedule(sport, id, season) {
     const sides = comp.competitors || [];
     const mine = sides.find((side) => String((side.team || {}).id) === String(id)) || {};
     const foe = sides.find((side) => String((side.team || {}).id) !== String(id)) || {};
-    return { id: String(ev.id), when: Date.parse(ev.date || ""), foe: String((foe.team || {}).id || ""), mine: { id: String(id), name: (mine.team || {}).displayName || "", pts: scoreOf(mine) }, other: { id: String((foe.team || {}).id || ""), name: (foe.team || {}).displayName || "", pts: scoreOf(foe) } };
+    return { id: String(ev.id), when: Date.parse(ev.date || ""), foe: String((foe.team || {}).id || ""), mine: { id: String(id), name: (mine.team || {}).displayName || "", homeAway: mine.homeAway || "", pts: scoreOf(mine) }, other: { id: String((foe.team || {}).id || ""), name: (foe.team || {}).displayName || "", homeAway: foe.homeAway || "", pts: scoreOf(foe) } };
   });
 }
 
@@ -193,6 +194,69 @@ async function meetBoxes(sport, awayId, homeId, before) {
   const seen = new Set();
   const rows = lists.flat().filter((ev) => ev.foe === String(homeId) && (!before || ev.when < before) && !seen.has(ev.id) && seen.add(ev.id)).sort((a, b) => b.when - a.when);
   return loadMeets(sport, rows);
+}
+
+async function venueIndoor(sport, venue) {
+  if (venue && (venue.indoor === true || venue.indoor === false)) return venue.indoor;
+  if (!venue || !venue.id || !PATHS[sport]) return null;
+  const [kind, league] = PATHS[sport].split("/");
+  const data = await json(`https://sports.core.api.espn.com/v2/sports/${kind}/leagues/${league}/venues/${venue.id}?lang=en&region=us`).catch(() => ({}));
+  return data.indoor === true || data.indoor === false ? data.indoor : null;
+}
+
+async function placePoint(city, state, zip) {
+  if (!city) return null;
+  const key = `geo|${city}|${state || ""}|${zip || ""}`;
+  const hit = MEM.get(key);
+  if (hit && Date.now() - hit.at < HOUR) return hit.data;
+  const data = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=8&country=US`, { signal: AbortSignal.timeout(8000) }).then((res) => res.json()).catch(() => ({}));
+  const rows = data.results || [];
+  const row = rows.find((one) => zip && (one.postcodes || []).includes(String(zip))) || rows.find((one) => state && String(one.admin1 || "").toLowerCase() === String(state).toLowerCase()) || rows[0];
+  const point = row && Number.isFinite(row.latitude) ? { lat: row.latitude, lon: row.longitude } : null;
+  MEM.set(key, { at: Date.now(), data: point });
+  return point;
+}
+
+async function skyAt(lat, lon, when) {
+  const day = new Date(when).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const hour = new Date(when).toLocaleString("sv-SE", { timeZone: "America/New_York" }).slice(0, 13).replace(" ", "T");
+  const key = `sky|${lat}|${lon}|${day}`;
+  const hit = MEM.get(key);
+  let data = hit && Date.now() - hit.at < HOUR ? hit.data : null;
+  if (!data) {
+    const old = Date.now() - when > 6 * 86400000;
+    const url = old
+      ? `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${day}&end_date=${day}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York`
+      : `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m&past_days=16&forecast_days=1&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York`;
+    data = await fetch(url, { signal: AbortSignal.timeout(8000) }).then((res) => res.json()).catch(() => null);
+    if (!data || !data.hourly) data = await fetch(url, { signal: AbortSignal.timeout(8000) }).then((res) => res.json()).catch(() => null);
+    if (data && data.hourly) MEM.set(key, { at: Date.now(), data });
+  }
+  const times = (data && data.hourly && data.hourly.time) || [];
+  const at = times.findIndex((stamp) => String(stamp).startsWith(hour));
+  if (at < 0) return null;
+  const precip = [0, 1, 2, 3].reduce((sum, add) => sum + (Number(data.hourly.precipitation[at + add]) || 0), 0);
+  const wind = Math.max(Number(data.hourly.wind_speed_10m[at]) || 0, Number(data.hourly.wind_gusts_10m[at]) || 0);
+  const temp = Number(data.hourly.temperature_2m[at]);
+  return Number.isFinite(temp) ? { temp, wind, precip } : null;
+}
+
+async function fillSky(sport, boxes) {
+  if (sport !== "NFL") return;
+  const rows = (boxes || []).filter(Boolean);
+  await Promise.all(rows.map(async (box) => { box.indoor = await venueIndoor(sport, box.venue); }));
+  const outdoor = rows.filter((box) => box.indoor === false && box.when && box.venue && box.venue.city);
+  const points = new Map();
+  for (const box of outdoor) {
+    const key = `${box.venue.city}|${box.venue.state || ""}|${box.venue.zip || ""}`;
+    if (!points.has(key)) points.set(key, await placePoint(box.venue.city, box.venue.state, box.venue.zip));
+  }
+  await Promise.all(outdoor.map(async (box) => {
+    const point = points.get(`${box.venue.city}|${box.venue.state || ""}|${box.venue.zip || ""}`);
+    if (!point) return;
+    box.sky = await skyAt(point.lat, point.lon, box.when);
+    if (!box.sky) box.sky = await skyAt(point.lat, point.lon, box.when);
+  }));
 }
 
 async function depthQbs(teamId) {
@@ -263,12 +327,13 @@ async function sportBoxes(sport, awayName, homeName, kickoff, before) {
   const all = new Map();
   awayLast.boxes.concat(homeLast.boxes, meet).forEach((box) => all.set(box.id, box));
   await positions(sport, [...all.values()]);
+  await fillSky(sport, [...all.values()]);
   const mine = (boxes, id) => sideRows(boxes).filter((row) => row.team.id === String(id));
   const start = Date.parse(kickoff || "") || before || Date.now();
-  const side = (id, name, last) => ({ id, name, ...profile(sport, mine(last.boxes, id)), players: playerBook(sport, mine(last.boxes, id)), goalies: sport === "NHL" ? goalieBook(mine(last.boxes, id)) : [], scores: mine(last.boxes, id).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: sport === "NFL" ? row.team.plays + row.foe.plays : row.team.shots + row.foe.shots })), rest: last.lastAt ? (start - last.lastAt) / 86400000 : null });
+  const side = (id, name, last) => ({ id, name, ...profile(sport, mine(last.boxes, id)), players: playerBook(sport, mine(last.boxes, id)), goalies: sport === "NHL" ? goalieBook(mine(last.boxes, id)) : [], scores: mine(last.boxes, id).map((row) => ({ id: row.box.id, foe: row.foe.id, pts: row.team.pts, allow: row.foe.pts, pace: sport === "NFL" ? row.team.plays + row.foe.plays : row.team.shots + row.foe.shots, home: row.team.homeAway === "home", indoor: row.box.indoor, sky: row.box.sky || null })), rest: last.lastAt ? (start - last.lastAt) / 86400000 : null });
   const data = { sport, away: side(awayId, awayName, awayLast), home: side(homeId, homeName, homeLast), base: profile(sport, sideRows(awayLast.boxes.concat(homeLast.boxes).filter((box, at, list) => list.findIndex((one) => one.id === box.id) === at))), meet, qbs: { away: awayQbs.length ? awayQbs : lastQbs(awayLast.boxes, awayId), home: homeQbs.length ? homeQbs : lastQbs(homeLast.boxes, homeId) } };
   MEM.set(key, { at: Date.now(), data });
   return data;
 }
 
-module.exports = { sportBoxes, readSport, iceGroup, footGroup, PATHS, qbMeet };
+module.exports = { sportBoxes, readSport, iceGroup, footGroup, PATHS, qbMeet, fillSky };

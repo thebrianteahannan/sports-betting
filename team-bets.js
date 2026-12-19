@@ -22,7 +22,7 @@ function sideOf(label, sides) {
 
 function scorePair(row) {
   if (Array.isArray(row)) return { pts: Number(row[0]), allow: Number(row[1]) };
-  return { id: row && row.id, foe: row && row.foe, pts: Number(row && row.pts), allow: Number(row && row.allow), pace: Number(row && row.pace), meet: !!(row && row.meet), qb: !!(row && row.qb) };
+  return { id: row && row.id, foe: row && row.foe, pts: Number(row && row.pts), allow: Number(row && row.allow), pace: Number(row && row.pace), meet: !!(row && row.meet), qb: !!(row && row.qb), home: row && row.home, indoor: row && row.indoor, sky: row && row.sky };
 }
 
 function meetPace(box, team, foe, sport) {
@@ -35,14 +35,14 @@ function meetScore(box, side, sport) {
   const team = ((box && box.teams) || []).find((row) => String(row.id) === String(side.id));
   const foe = ((box && box.teams) || []).find((row) => String(row.id) !== String(side.id));
   if (!team || !foe || !box.id) return null;
-  return { id: String(box.id), foe: foe.id, pts: Number(team.pts), allow: Number(foe.pts), pace: meetPace(box, team, foe, sport), meet: true };
+  return { id: String(box.id), foe: foe.id, pts: Number(team.pts), allow: Number(foe.pts), pace: meetPace(box, team, foe, sport), meet: true, home: team.homeAway === "home", indoor: box.indoor, sky: box.sky || null };
 }
 
 function qbScore(box, qbId, sport) {
   const team = ((box && box.teams) || []).find((row) => (row.people || []).some((one) => String(one.id) === String(qbId) && Number(one.passAtt) > 0));
   const foe = team && ((box && box.teams) || []).find((row) => row !== team);
   if (!team || !foe || !box.id) return null;
-  return { id: String(box.id), foe: foe.id, pts: Number(team.pts), allow: Number(foe.pts), pace: meetPace(box, team, foe, sport), qb: true };
+  return { id: String(box.id), foe: foe.id, pts: Number(team.pts), allow: Number(foe.pts), pace: meetPace(box, team, foe, sport), qb: true, home: team.homeAway === "home", indoor: box.indoor, sky: box.sky || null };
 }
 
 function sideGames(boxes, side, sport) {
@@ -71,6 +71,38 @@ function meetQbSay(boxes) {
     return `${left} vs ${right}, ${win}`;
   }).filter(Boolean);
   return bits.length ? `In these meetings: ${bits.join("; ")}.` : "";
+}
+
+function tonightSky(weather) {
+  const sky = String(weather || "");
+  if (!sky || /indoor|dome/i.test(sky)) return null;
+  const temp = Number((sky.match(/(-?\d+) degrees/) || [])[1]);
+  const wind = Number((sky.match(/(?:wind|gusts) (\d+) mph/) || [])[1]);
+  const wet = Number((sky.match(/(\d+)% chance/) || [])[1]);
+  if (!Number.isFinite(temp) && !Number.isFinite(wind) && !Number.isFinite(wet)) return null;
+  return { temp, wind, wet: Number.isFinite(wet) && wet >= 40 };
+}
+
+function splitSay(games, hit, weather, name, total) {
+  const bits = [];
+  if (!total) {
+    const away = games.filter((game) => game.home === false), home = games.filter((game) => game.home === true);
+    if (away.length) bits.push(`On the road ${away.filter(hit).length} of ${away.length}`);
+    if (home.length) bits.push(`at home ${home.filter(hit).length} of ${home.length}`);
+  }
+  const sky = tonightSky(weather);
+  if (sky) {
+    const outdoor = games.filter((game) => game.indoor === false && game.sky && Number.isFinite(Number(game.sky.temp)));
+    const add = (label, rows) => { if (rows.length) bits.push(`in ${label} games ${rows.filter(hit).length} of ${rows.length}`); };
+    if (Number.isFinite(sky.temp) && sky.temp <= 32) add("cold", outdoor.filter((game) => game.sky.temp <= 32));
+    if (Number.isFinite(sky.temp) && sky.temp >= 85) add("hot", outdoor.filter((game) => game.sky.temp >= 85));
+    if (Number.isFinite(sky.wind) && sky.wind >= 15) add("windy", outdoor.filter((game) => game.sky.wind >= 15));
+    if (sky.wet) add("wet", outdoor.filter((game) => Number(game.sky.precip) >= 0.02));
+    if (!(sky.temp <= 32) && !(sky.temp >= 85) && !(sky.wind >= 15) && !sky.wet) add("mild outdoor", outdoor.filter((game) => game.sky.temp > 32 && game.sky.temp < 85 && !(game.sky.wind >= 15) && !(Number(game.sky.precip) >= 0.02)));
+  }
+  if (!bits.length) return "";
+  const line = bits.map((bit) => bit.replace(/^./, (ch) => ch.toUpperCase())).join(". ");
+  return total ? `${line}.` : `${line} for the ${name}.`;
 }
 
 function qbVsSay(boxes, extra) {
@@ -163,7 +195,7 @@ function restyleTotals(boxes, board, sport, weather) {
       expected = scalePace(expected, row.pace, mid);
       if (!Number.isFinite(expected)) return;
       if (String(row.foe) === String(other) && row.id) meetIds.add(String(row.id));
-      games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(side.name) });
+      games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(side.name), home: row.home, indoor: row.indoor, sky: row.sky });
     });
   });
   (boxes.meet || []).forEach((box) => {
@@ -176,7 +208,7 @@ function restyleTotals(boxes, board, sport, weather) {
     if (!Number.isFinite(expected)) return;
     seen.add(String(box.id));
     meetIds.add(String(box.id));
-    games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(boxes.away.name) });
+    games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(boxes.away.name), home: row.home, indoor: row.indoor, sky: row.sky });
   });
   let qb = 0;
   (boxes.qbMeet || []).forEach((box) => {
@@ -191,7 +223,7 @@ function restyleTotals(boxes, board, sport, weather) {
     if (!Number.isFinite(expected)) return;
     seen.add(String(box.id));
     qb += 1;
-    games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(boxes.away.name) });
+    games.push({ restyled: tonight + (row.pts + row.allow - expected), raw: row.pts + row.allow, foeAllow: Number(foe.allow), side: nick(boxes.away.name), home: row.home, indoor: row.indoor, sky: row.sky });
   });
   return { tonight, games, meet: meetIds.size, qb };
 }
@@ -209,7 +241,7 @@ function restyleMargins(boxes, board, sport) {
       if (!past || !Number.isFinite(row.pts) || !Number.isFinite(row.allow)) return;
       const expected = expectedMargin(side, past, row.pace, mid);
       if (!Number.isFinite(expected)) return;
-      games.push({ restyled: tonight + (row.pts - row.allow - expected), raw: row.pts - row.allow });
+      games.push({ restyled: tonight + (row.pts - row.allow - expected), raw: row.pts - row.allow, home: row.home, indoor: row.indoor, sky: row.sky });
     });
     pack[String(side.id)] = { tonight, games, rows, meet: rows.filter((row) => row.meet || String(row.foe) === String(foe.id)).length, qb: rows.filter((row) => row.qb).length };
   });
@@ -306,7 +338,15 @@ async function teamBets(boxes, lines, extra) {
     if (now && now.edge >= edge) return;
     const over = /^over\b/i.test(read.text);
     const styleBit = /^total$/i.test(market) ? ` ${styleSay(style, boxes, board, over, read.rawHits, read.hits)}` : /^(spread|moneyline)$/i.test(market) ? ` ${marginSay(sides, read, board, read.rawHits, read.hits)}` : "";
-    const sideNote = /^(spread|moneyline)$/i.test(market) ? note : "";
+    const line = Number((String(read.text || "").match(/-?\d+(?:\.\d+)?/) || [])[0]);
+    const hit = /^total$/i.test(market)
+      ? (game) => (/^over\b/i.test(read.text) ? game.restyled > line : game.restyled < line)
+      : /^spread$/i.test(market)
+        ? (game) => game.restyled + line > 0
+        : (game) => game.restyled > 0;
+    const pack = /^total$/i.test(market) ? (style && style.games) || [] : (((margins && margins[String((sides.find((side) => side.name === read.who) || {}).id)]) || {}).games) || [];
+    const split = splitSay(pack, hit, extra && extra.weather, nick(read.who || read.team), /^total$/i.test(market));
+    const sideNote = [split, /^(spread|moneyline)$/i.test(market) ? note : ""].filter(Boolean).join(" ");
     const how = `${read.say(read.hits, read.n)} (${Math.round((read.hits / read.n) * 100)}%).${styleBit}${sideNote ? ` ${sideNote}` : ""} At ${money(odds)} the bet needs ${pct(bar)}. $5 wins $${wins(odds)}.`;
     best.set(market, { edge, pick: { label: row.label, market, odds, who: read.who, team: read.team, text: read.text, hits: read.hits, n: read.n, rawHits: read.rawHits, meet: read.meet || 0, qb: read.qb || 0, note: sideNote, need: pct(bar), kind: betKind(odds), basis: "math", tier: "rec", how, sport } });
   });
