@@ -10,6 +10,7 @@ async function json(url) {
   if (!res.ok) throw new Error(String(res.status));
   const data = await res.json();
   MEM.set(url, { at: Date.now(), data });
+  if (MEM.size > 40) MEM.delete(MEM.keys().next().value);
   return data;
 }
 

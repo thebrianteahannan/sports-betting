@@ -11,8 +11,9 @@ async function json(url) {
   const res = await fetch(url, { headers: { Accept: "application/json", Referer: "https://www.espn.com/", "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error(String(res.status));
   const data = await res.json();
+  if (url.includes("/summary?")) return data;
   MEM.set(url, { at: Date.now(), data });
-  if (MEM.size > 3000) MEM.delete(MEM.keys().next().value);
+  if (MEM.size > 80) MEM.delete(MEM.keys().next().value);
   return data;
 }
 

@@ -9,11 +9,25 @@ const PATHS = {
   MLB: "baseball/mlb", Baseball: "baseball/mlb",
 };
 const saved = new Map();
+const SAVED_MAX = 40;
+const SAVED_TTL = 10 * 60 * 1000;
 let snapCache = { at: 0, book: new Map() };
+
+function trimSaved() {
+  const now = Date.now();
+  for (const [url, hit] of saved) {
+    if (!hit || now - hit.at > SAVED_TTL) saved.delete(url);
+  }
+  while (saved.size > SAVED_MAX) {
+    const first = saved.keys().next().value;
+    if (first == null) break;
+    saved.delete(first);
+  }
+}
 
 async function readJson(url) {
   const hit = saved.get(url);
-  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
+  if (hit && Date.now() - hit.at < SAVED_TTL) return hit.data;
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json", Referer: "https://www.espn.com/" },
     signal: AbortSignal.timeout(12000),
@@ -21,6 +35,7 @@ async function readJson(url) {
   if (!res.ok) throw new Error("lookup failed");
   const data = await res.json();
   saved.set(url, { at: Date.now(), data });
+  trimSaved();
   return data;
 }
 

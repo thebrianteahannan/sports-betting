@@ -12,7 +12,15 @@ async function json(url) {
   const res = await fetch(url, { headers: { Accept: "application/json", Referer: "https://www.espn.com/", "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error(String(res.status));
   const data = await res.json();
+  if (url.includes("/summary?")) return data;
   MEM.set(url, { at: Date.now(), data });
+  const now = Date.now();
+  for (const [key, row] of MEM) if (!row || now - row.at > HOUR) MEM.delete(key);
+  while (MEM.size > 40) {
+    const first = MEM.keys().next().value;
+    if (first == null) break;
+    MEM.delete(first);
+  }
   return data;
 }
 
